@@ -1,0 +1,148 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux-x86_64
+            ext: tar.gz
+            bin_ext: ""
+          - os: windows-latest
+            platform: windows-x86_64
+            ext: zip
+            bin_ext: .exe
+          - os: macos-15
+            platform: macos-aarch64
+            ext: tar.gz
+            bin_ext: ""
+          - os: macos-15-intel
+            platform: macos-x86_64
+            ext: tar.gz
+            bin_ext: ""
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build all official plugins
+        run: |
+          cargo build --release \
+            -p ferret-plugin-docs \
+            -p ferret-plugin-svg \
+            -p ferret-plugin-office \
+            -p ferret-plugin-pdf \
+            -p ferret-plugin-markdown \
+            -p ferret-plugin-code
+
+      - name: Package plugins
+        shell: bash
+        run: |
+          set -euo pipefail
+          VER="${GITHUB_REF_NAME#v}"
+          mkdir -p dist
+          for pkg in ferret-plugin-docs ferret-plugin-svg ferret-plugin-office ferret-plugin-pdf ferret-plugin-markdown ferret-plugin-code; do
+            ID=$(grep -m1 '^id =' "crates/$pkg/plugin.toml" | sed -E 's/^id = "(.*)"/\1/')
+            STAGE="dist/stage-$ID"
+            mkdir -p "$STAGE"
+            cp "target/release/${pkg}${{ matrix.bin_ext }}" "$STAGE/"
+            cp "crates/$pkg/plugin.toml" "$STAGE/plugin.toml"
+            if [ -n "${{ matrix.bin_ext }}" ]; then
+              sed -i.bak -E "s/command = \[\"${pkg}\"\]/command = [\"${pkg}${{ matrix.bin_ext }}\"]/" "$STAGE/plugin.toml"
+              rm -f "$STAGE/plugin.toml.bak"
+              (cd "$STAGE" && 7z a -tzip "../../dist/${ID}-${VER}-${{ matrix.platform }}.zip" "${pkg}${{ matrix.bin_ext }}" plugin.toml >/dev/null)
+            else
+              tar -C "$STAGE" -czf "dist/${ID}-${VER}-${{ matrix.platform }}.tar.gz" "${pkg}" plugin.toml
+            fi
+            rm -rf "$STAGE"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugins-${{ matrix.platform }}
+          path: dist/*
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS and plugins.json
+        shell: bash
+        run: |
+          set -euo pipefail
+          VER="${GITHUB_REF_NAME#v}"
+          REPO="${GITHUB_REPOSITORY}"
+          TAG="${GITHUB_REF_NAME}"
+          (cd artifacts && sha256sum * > SHA256SUMS)
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, re, tomllib
+
+          ver = os.environ["GITHUB_REF_NAME"].lstrip("v")
+          repo = os.environ["GITHUB_REPOSITORY"]
+          tag = os.environ["GITHUB_REF_NAME"]
+          artifacts = pathlib.Path("artifacts")
+
+          hashes = {}
+          for f in sorted(artifacts.iterdir()):
+              if f.name == "SHA256SUMS" or f.is_dir():
+                  continue
+              hashes[f.name] = hashlib.sha256(f.read_bytes()).hexdigest()
+
+          plugins = []
+          for pkg in [
+              "ferret-plugin-docs",
+              "ferret-plugin-svg",
+              "ferret-plugin-office",
+              "ferret-plugin-pdf",
+              "ferret-plugin-markdown",
+              "ferret-plugin-code",
+          ]:
+              data = tomllib.loads(pathlib.Path(f"crates/{pkg}/plugin.toml").read_text())
+              pid = data["id"]
+              exts = []
+              for pv in data.get("previewers", []):
+                  exts.extend(pv.get("extensions", []))
+              assets = {}
+              prefix = f"{pid}-{ver}-"
+              for fname, sha in hashes.items():
+                  if not fname.startswith(prefix):
+                      continue
+                  rest = fname[len(prefix):]
+                  plat = re.sub(r"\.(tar\.gz|zip)$", "", rest)
+                  assets[plat] = {
+                      "url": f"https://github.com/{repo}/releases/download/{tag}/{fname}",
+                      "sha256": sha,
+                  }
+              plugins.append({
+                  "id": pid,
+                  "name": data["name"],
+                  "version": ver,
+                  "description": data.get("description", ""),
+                  "extensions": exts,
+                  "assets": assets,
+              })
+
+          (artifacts / "plugins.json").write_text(json.dumps({"plugins": plugins}, indent=2) + "\n")
+          PY
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          generate_release_notes: true
