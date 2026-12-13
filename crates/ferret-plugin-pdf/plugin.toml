@@ -1,0 +1,9 @@
+api = 1
+id = "official-pdf"
+name = "PDF Preview"
+version = "0.1.0"
+description = "Renders multi-page PDF previews using craft-pdf."
+command = ["ferret-plugin-pdf"]
+
+[[previewers]]
+extensions = ["pdf"]
