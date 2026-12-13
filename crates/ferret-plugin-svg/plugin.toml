@@ -1,0 +1,9 @@
+api = 1
+id = "official-svg"
+name = "SVG & Animated SVG"
+version = "0.1.0"
+description = "Renders static and SMIL/CSS-animated SVG and SVGZ files."
+command = ["ferret-plugin-svg"]
+
+[[previewers]]
+extensions = ["svg", "svgz"]
