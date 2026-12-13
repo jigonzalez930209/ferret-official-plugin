@@ -1,0 +1,9 @@
+api = 1
+id = "official-office"
+name = "Office & Spreadsheets"
+version = "0.1.0"
+description = "Read-only preview for spreadsheets (.xlsx, .xlsm, .xls, .ods) and presentations (.pptx, .ppt, .odp)."
+command = ["ferret-plugin-office"]
+
+[[previewers]]
+extensions = ["xlsx", "xlsm", "xls", "ods", "pptx", "ppt", "odp"]
