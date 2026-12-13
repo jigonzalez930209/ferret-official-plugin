@@ -58,7 +58,7 @@ fn rasterize_svg(xml: &str, fontdb: &Arc<fontdb::Database>) -> Result<(u32, u32,
 
     // Convert premultiplied RGBA to unmultiplied RGBA for PNG encoding.
     let mut rgba = pixmap.take();
-    for px in rgba.chunks_exact_mut(4) {
+    for px in rgba.as_chunks_mut::<4>().0 {
         let a = px[3];
         if a > 0 && a < 255 {
             let af = f32::from(a) / 255.0;
