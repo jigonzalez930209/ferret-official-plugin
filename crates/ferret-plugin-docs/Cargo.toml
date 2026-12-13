@@ -1,0 +1,20 @@
+[package]
+name = "ferret-plugin-docs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+ferret-plugin-sdk.workspace = true
+craft-wordmodel.workspace = true
+craft-docx.workspace = true
+craft-doc-binary.workspace = true
+craft-odf.workspace = true
+craft-rtf.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true
