@@ -1,0 +1,9 @@
+api = 1
+id = "official-markdown"
+name = "Markdown Preview"
+version = "0.1.0"
+description = "Rich Markdown preview with tables, task lists, blockquotes, and syntax-highlighted code blocks."
+command = ["ferret-plugin-markdown"]
+
+[[previewers]]
+extensions = ["md", "markdown", "mdx"]
