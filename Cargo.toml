@@ -1,0 +1,65 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/jigonzalez930209/ferret-official-plugin"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+unimplemented = "deny"
+todo = "deny"
+unreachable = "deny"
+
+[workspace.dependencies]
+ferret-plugin-sdk = { path = "crates/ferret-plugin-sdk" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+image = { version = "0.25", default-features = false, features = ["png"] }
+flate2 = "1"
+roxmltree = "0.21"
+usvg = "0.45"
+resvg = "0.45"
+tiny-skia = "0.11"
+fontdb = "0.23"
+pulldown-cmark = { version = "0.13", default-features = false }
+syntect = { version = "5.3", default-features = false, features = ["default-fancy"] }
+zip = { version = "4", default-features = false, features = ["deflate"] }
+tempfile = "3"
+
+craft-wordmodel = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1" }
+craft-docx = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1" }
+craft-doc-binary = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1" }
+craft-odf = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1", features = ["text"] }
+craft-rtf = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1", features = ["doc"] }
+craft-xlsx = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1" }
+craft-xls = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1" }
+craft-ods = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1" }
+craft-sheet = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1" }
+craft-pptx = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1" }
+craft-ppt-binary = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1" }
+craft-pdf = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1", features = ["raster"] }
+
+[profile.dev]
+incremental = false
+debug = false
+strip = "debuginfo"
+
+[patch.crates-io]
+hayro = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1" }
+hayro-interpret = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1" }
+hayro-syntax = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1" }
+hayro-jbig2 = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1" }
+vello_common = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1" }
+vello_cpu = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1" }
+kurbo = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1" }
