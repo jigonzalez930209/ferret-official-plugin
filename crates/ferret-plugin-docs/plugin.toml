@@ -1,0 +1,9 @@
+api = 1
+id = "official-docs"
+name = "Document Preview"
+version = "0.1.0"
+description = "Previews Word (.docx, .doc), OpenDocument (.odt, .fodt), and Rich Text (.rtf) documents."
+command = ["ferret-plugin-docs"]
+
+[[previewers]]
+extensions = ["docx", "doc", "odt", "fodt", "rtf"]
