@@ -1,0 +1,23 @@
+[package]
+name = "ferret-plugin-office"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+ferret-plugin-sdk.workspace = true
+craft-xlsx.workspace = true
+craft-xls.workspace = true
+craft-ods.workspace = true
+craft-sheet.workspace = true
+craft-pptx.workspace = true
+craft-ppt-binary.workspace = true
+roxmltree.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true
