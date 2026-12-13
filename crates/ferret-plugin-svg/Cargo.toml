@@ -1,0 +1,22 @@
+[package]
+name = "ferret-plugin-svg"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+ferret-plugin-sdk.workspace = true
+flate2.workspace = true
+fontdb.workspace = true
+resvg.workspace = true
+roxmltree.workspace = true
+tiny-skia.workspace = true
+svgtypes = "0.15"
+usvg.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true
