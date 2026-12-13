@@ -37,7 +37,7 @@ fn render(path: &Path, _dark: bool) -> Result<Response, String> {
             .map_err(|e| format!("PDF page {} render error: {e:?}", i + 1))?;
         let mut rgba = raster.bytes().to_vec();
         // Un-premultiply if needed (background is opaque white, so alpha == 255).
-        for px in rgba.chunks_exact_mut(4) {
+        for px in rgba.as_chunks_mut::<4>().0 {
             if px[3] > 0 && px[3] < 255 {
                 let af = f32::from(px[3]) / 255.0;
                 px[0] = (f32::from(px[0]) / af).min(255.0) as u8;
