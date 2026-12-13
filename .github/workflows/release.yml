@@ -37,14 +37,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
 
       - name: Build all official plugins
-        run: |
-          cargo build --release \
-            -p ferret-plugin-docs \
-            -p ferret-plugin-svg \
-            -p ferret-plugin-office \
-            -p ferret-plugin-pdf \
-            -p ferret-plugin-markdown \
-            -p ferret-plugin-code
+        run: cargo build --release -p ferret-plugin-docs -p ferret-plugin-svg -p ferret-plugin-office -p ferret-plugin-pdf -p ferret-plugin-markdown -p ferret-plugin-code
 
       - name: Package plugins
         shell: bash
