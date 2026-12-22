@@ -271,17 +271,20 @@ mod tests {
         let dir = repo();
         let root = dir.path();
         // Names git could read as options or patterns.
-        for f in ["-n", "*.txt", "b.txt", "with space"] {
+        for f in ["-n", "[b].txt", "b.txt", "with space"] {
             fs::write(root.join(f), format!("one\nin {f}\n")).unwrap();
         }
-        act(&[&root.join("*.txt"), &root.join("-n")], "stage", "", "").unwrap();
-        assert_eq!(git(root, &["diff", "--cached", "--name-only"]), "*.txt\n-n");
+        act(&[&root.join("[b].txt"), &root.join("-n")], "stage", "", "").unwrap();
+        assert_eq!(
+            git(root, &["diff", "--cached", "--name-only"]),
+            "-n\n[b].txt"
+        );
         act(&[&root.join("-n")], "unstage", "", "").unwrap();
         // Only what is staged.
         act(&[root], "commit", "", "first \"quoted\"").unwrap();
         assert_eq!(
             git(root, &["show", "--format=%s", "--name-only"]),
-            "first \"quoted\"\n\n*.txt"
+            "first \"quoted\"\n\n[b].txt"
         );
         // Nothing staged: everything.
         act(&[root], "commit", "", "-m").unwrap();

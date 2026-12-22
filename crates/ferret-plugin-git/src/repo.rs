@@ -201,15 +201,17 @@ fn hooks_in(dir: &Path) -> Vec<String> {
 }
 
 fn is_hook(path: &Path) -> bool {
-    if !path.is_file() || path.extension().is_some_and(|e| e == "sample") {
-        return false;
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::metadata(path).is_ok_and(|m| m.permissions().mode() & 0o111 != 0)
-    }
-    #[cfg(not(unix))]
+    path.is_file() && path.extension().is_none_or(|e| e != "sample") && can_run(path)
+}
+
+#[cfg(unix)]
+fn can_run(path: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(path).is_ok_and(|m| m.permissions().mode() & 0o111 != 0)
+}
+
+#[cfg(not(unix))]
+fn can_run(_: &Path) -> bool {
     true
 }
 
