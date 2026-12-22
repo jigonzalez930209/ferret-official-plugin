@@ -1,0 +1,10 @@
+api = 2
+id = "official-torrent"
+name = "Torrent Info"
+version = "0.3.0"
+description = "Shows the name, size, trackers and file list of a .torrent file."
+command = ["ferret-plugin-torrent"]
+requires = ["previewers", "blocks"]
+
+[[previewers]]
+extensions = ["torrent"]

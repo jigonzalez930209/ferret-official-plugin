@@ -1,0 +1,10 @@
+api = 2
+id = "official-font"
+name = "Font Preview"
+version = "0.3.0"
+description = "Shows a sample of TTF, OTF, WOFF and WOFF2 fonts."
+command = ["ferret-plugin-font"]
+requires = ["previewers", "blocks", "frames"]
+
+[[previewers]]
+extensions = ["ttf", "otf", "woff", "woff2"]

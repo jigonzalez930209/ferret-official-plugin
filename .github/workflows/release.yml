@@ -37,7 +37,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
 
       - name: Build all official plugins
-        run: cargo build --release -p ferret-plugin-docs -p ferret-plugin-svg -p ferret-plugin-office -p ferret-plugin-pdf -p ferret-plugin-markdown -p ferret-plugin-code
+        run: cargo build --release --workspace
 
       - name: Package plugins
         shell: bash
@@ -45,12 +45,14 @@ jobs:
           set -euo pipefail
           VER="${GITHUB_REF_NAME#v}"
           mkdir -p dist
-          for pkg in ferret-plugin-docs ferret-plugin-svg ferret-plugin-office ferret-plugin-pdf ferret-plugin-markdown ferret-plugin-code; do
+          for manifest in crates/*/plugin.toml; do
+            pkg=$(basename "$(dirname "$manifest")")
             ID=$(grep -m1 '^id =' "crates/$pkg/plugin.toml" | sed -E 's/^id = "(.*)"/\1/')
             STAGE="dist/stage-$ID"
             mkdir -p "$STAGE"
             cp "target/release/${pkg}${{ matrix.bin_ext }}" "$STAGE/"
-            cp "crates/$pkg/plugin.toml" "$STAGE/plugin.toml"
+            # Ferret compares this version with the catalog's to offer updates.
+            sed -E "s/^version = \".*\"/version = \"${VER}\"/" "$manifest" > "$STAGE/plugin.toml"
             if [ -n "${{ matrix.bin_ext }}" ]; then
               sed -i.bak -E "s/command = \[\"${pkg}\"\]/command = [\"${pkg}${{ matrix.bin_ext }}\"]/" "$STAGE/plugin.toml"
               rm -f "$STAGE/plugin.toml.bak"
@@ -99,15 +101,8 @@ jobs:
               hashes[f.name] = hashlib.sha256(f.read_bytes()).hexdigest()
 
           plugins = []
-          for pkg in [
-              "ferret-plugin-docs",
-              "ferret-plugin-svg",
-              "ferret-plugin-office",
-              "ferret-plugin-pdf",
-              "ferret-plugin-markdown",
-              "ferret-plugin-code",
-          ]:
-              data = tomllib.loads(pathlib.Path(f"crates/{pkg}/plugin.toml").read_text())
+          for manifest in sorted(pathlib.Path("crates").glob("*/plugin.toml")):
+              data = tomllib.loads(manifest.read_text())
               pid = data["id"]
               exts = []
               for pv in data.get("previewers", []):

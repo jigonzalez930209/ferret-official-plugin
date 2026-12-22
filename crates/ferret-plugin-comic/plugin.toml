@@ -1,0 +1,10 @@
+api = 2
+id = "official-comic"
+name = "Comic Books"
+version = "0.3.0"
+description = "Shows the pages of CBZ and CBR comics."
+command = ["ferret-plugin-comic"]
+requires = ["previewers", "frames", "pages"]
+
+[[previewers]]
+extensions = ["cbz", "cbr"]

@@ -1,0 +1,10 @@
+api = 2
+id = "official-html"
+name = "HTML Preview"
+version = "0.3.0"
+description = "Renders HTML files as headings, paragraphs, lists and code. Scripts and styles are dropped."
+command = ["ferret-plugin-html"]
+requires = ["previewers", "blocks"]
+
+[[previewers]]
+extensions = ["html", "htm", "xhtml"]

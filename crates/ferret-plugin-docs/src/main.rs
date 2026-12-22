@@ -76,6 +76,7 @@ fn paragraph_spans(para: &Paragraph) -> Vec<StyledSpan> {
                     color: None,
                     bold: run.props.bold.unwrap_or(false),
                     italic: run.props.italic.unwrap_or(false),
+                    ..Default::default()
                 });
             }
         }
@@ -136,6 +137,7 @@ fn document_to_response(doc: &Document) -> Response {
                         index: None,
                         checked: None,
                         spans: paragraph_spans(para),
+                        depth: 0,
                     });
                 } else {
                     blocks.push(PreviewBlock::Paragraph {

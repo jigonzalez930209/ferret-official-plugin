@@ -2,6 +2,7 @@
 
 use std::fs;
 use std::path::Path;
+use std::sync::OnceLock;
 
 use ferret_plugin_sdk::{PreviewBlock, Response, StyledSpan, run_preview_plugin};
 use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
@@ -25,7 +26,13 @@ fn render(path: &Path, dark: bool) -> Result<Response, String> {
         &raw
     };
     let text = String::from_utf8_lossy(slice);
-    Ok(parse_markdown(&text, dark))
+    let mut resp = parse_markdown(&text, dark);
+    if raw.len() > MAX_BYTES || resp.blocks.len() >= MAX_BLOCKS {
+        resp.blocks.push(PreviewBlock::note(
+            "Preview truncated: show the source to read the rest.",
+        ));
+    }
+    Ok(resp)
 }
 
 fn heading_level(level: HeadingLevel) -> u8 {
@@ -39,9 +46,19 @@ fn heading_level(level: HeadingLevel) -> u8 {
     }
 }
 
+/// Loading the grammars takes a while: once per run, and only when there is code.
+fn grammars() -> &'static (SyntaxSet, ThemeSet) {
+    static SETS: OnceLock<(SyntaxSet, ThemeSet)> = OnceLock::new();
+    SETS.get_or_init(|| {
+        (
+            two_face::syntax::extra_newlines(),
+            ThemeSet::load_defaults(),
+        )
+    })
+}
+
 fn highlight_code(code: &str, lang: Option<&str>, dark: bool) -> PreviewBlock {
-    let ps = SyntaxSet::load_defaults_newlines();
-    let ts = ThemeSet::load_defaults();
+    let (ps, ts) = grammars();
     let theme_name = if dark {
         "base16-ocean.dark"
     } else {
@@ -58,7 +75,7 @@ fn highlight_code(code: &str, lang: Option<&str>, dark: bool) -> PreviewBlock {
     {
         let mut hl = HighlightLines::new(syntax, theme);
         for line in LinesWithEndings::from(code) {
-            let spans = match hl.highlight_line(line, &ps) {
+            let spans = match hl.highlight_line(line, ps) {
                 Ok(ranges) => ranges
                     .into_iter()
                     .filter_map(|(style, part)| {
@@ -72,6 +89,7 @@ fn highlight_code(code: &str, lang: Option<&str>, dark: bool) -> PreviewBlock {
                             color: Some(format!("#{:02x}{:02x}{:02x}", fg.r, fg.g, fg.b)),
                             bold: style.font_style.contains(FontStyle::BOLD),
                             italic: style.font_style.contains(FontStyle::ITALIC),
+                            ..Default::default()
                         })
                     })
                     .collect(),
@@ -100,6 +118,7 @@ fn parse_markdown(input: &str, dark: bool) -> Response {
     let mut blocks: Vec<PreviewBlock> = Vec::new();
     let mut bold = false;
     let mut italic = false;
+    let mut link_url: Option<String> = None;
     let mut in_heading: Option<u8> = None;
     let mut heading_text = String::new();
     let mut in_quote = false;
@@ -109,9 +128,9 @@ fn parse_markdown(input: &str, dark: bool) -> Response {
     let mut in_para = false;
 
     let mut list_stack: Vec<(bool, u32)> = Vec::new();
-    let mut in_item = false;
-    let mut item_checked: Option<bool> = None;
-    let mut item_spans: Vec<StyledSpan> = Vec::new();
+    // Text of the innermost item not shown yet: pushed when the item ends, or before
+    // whatever is nested in it.
+    let mut items: Vec<Item> = Vec::new();
 
     let mut in_table = false;
     let mut in_table_head = false;
@@ -141,7 +160,7 @@ fn parse_markdown(input: &str, dark: bool) -> Response {
                 }
             }
             Event::Start(Tag::Paragraph) => {
-                if !in_item && !in_quote {
+                if items.is_empty() && !in_quote {
                     in_para = true;
                     para_spans.clear();
                 }
@@ -149,7 +168,7 @@ fn parse_markdown(input: &str, dark: bool) -> Response {
             Event::End(TagEnd::Paragraph) => {
                 if in_para {
                     in_para = false;
-                    let spans = std::mem::take(&mut para_spans);
+                    let spans = finalize_spans(std::mem::take(&mut para_spans));
                     if !spans.is_empty() {
                         blocks.push(PreviewBlock::Paragraph { spans });
                     }
@@ -167,6 +186,7 @@ fn parse_markdown(input: &str, dark: bool) -> Response {
                 }
             }
             Event::Start(Tag::CodeBlock(kind)) => {
+                flush_item(&mut items, &mut blocks);
                 let lang = match kind {
                     CodeBlockKind::Fenced(info) => {
                         let tok = info.split_whitespace().next().unwrap_or("");
@@ -182,6 +202,7 @@ fn parse_markdown(input: &str, dark: bool) -> Response {
                 }
             }
             Event::Start(Tag::List(start)) => {
+                flush_item(&mut items, &mut blocks);
                 let ordered = start.is_some();
                 let first = start.unwrap_or(1) as u32;
                 list_stack.push((ordered, first));
@@ -190,30 +211,28 @@ fn parse_markdown(input: &str, dark: bool) -> Response {
                 list_stack.pop();
             }
             Event::Start(Tag::Item) => {
-                in_item = true;
-                item_checked = None;
-                item_spans.clear();
-            }
-            Event::End(TagEnd::Item) => {
-                in_item = false;
-                let spans = std::mem::take(&mut item_spans);
-                let (ordered, idx) = match list_stack.last_mut() {
+                let depth = list_stack.len().saturating_sub(1).min(8) as u8;
+                let (ordered, index) = match list_stack.last_mut() {
                     Some((ordered, next)) => {
-                        let current = *next;
-                        *next += 1;
-                        (*ordered, Some(current))
+                        *next = next.saturating_add(1);
+                        (*ordered, *next - 1)
                     }
-                    None => (false, None),
+                    None => (false, 1),
                 };
-                blocks.push(PreviewBlock::Item {
-                    ordered,
-                    index: if ordered { idx } else { None },
-                    checked: item_checked.take(),
-                    spans,
+                items.push(Item {
+                    index: ordered.then_some(index),
+                    depth,
+                    ..Default::default()
                 });
             }
+            Event::End(TagEnd::Item) => {
+                flush_item(&mut items, &mut blocks);
+                items.pop();
+            }
             Event::TaskListMarker(checked) => {
-                item_checked = Some(checked);
+                if let Some(item) = items.last_mut() {
+                    item.checked = Some(checked);
+                }
             }
             Event::Start(Tag::Table(_)) => {
                 in_table = true;
@@ -256,6 +275,11 @@ fn parse_markdown(input: &str, dark: bool) -> Response {
             Event::End(TagEnd::Strong) => bold = false,
             Event::Start(Tag::Emphasis) => italic = true,
             Event::End(TagEnd::Emphasis) => italic = false,
+            Event::Start(Tag::Link { dest_url, .. }) => {
+                let url = dest_url.trim();
+                link_url = is_safe_url(url).then(|| url.to_owned());
+            }
+            Event::End(TagEnd::Link) => link_url = None,
             Event::Rule => blocks.push(PreviewBlock::Rule),
             Event::Code(text) => {
                 let s = text.as_ref();
@@ -271,9 +295,11 @@ fn parse_markdown(input: &str, dark: bool) -> Response {
                         color: Some(inline_code_color.to_owned()),
                         bold,
                         italic,
+                        url: link_url.clone(),
+                        ..Default::default()
                     };
-                    if in_item {
-                        item_spans.push(span);
+                    if let Some(item) = items.last_mut() {
+                        item.spans.push(span);
                     } else if in_para {
                         para_spans.push(span);
                     }
@@ -295,9 +321,11 @@ fn parse_markdown(input: &str, dark: bool) -> Response {
                         color: None,
                         bold,
                         italic,
+                        url: link_url.clone(),
+                        ..Default::default()
                     };
-                    if in_item {
-                        item_spans.push(span);
+                    if let Some(item) = items.last_mut() {
+                        item.spans.push(span);
                     } else if in_para {
                         para_spans.push(span);
                     }
@@ -308,8 +336,8 @@ fn parse_markdown(input: &str, dark: bool) -> Response {
                     buf.push('\n');
                 } else if in_quote {
                     quote_text.push(' ');
-                } else if in_item {
-                    item_spans.push(StyledSpan::plain(" "));
+                } else if let Some(item) = items.last_mut() {
+                    item.spans.push(StyledSpan::plain(" "));
                 } else if in_para {
                     para_spans.push(StyledSpan::plain(" "));
                 }
@@ -321,6 +349,148 @@ fn parse_markdown(input: &str, dark: bool) -> Response {
     Response {
         blocks,
         ..Default::default()
+    }
+}
+
+#[derive(Default)]
+struct Item {
+    index: Option<u32>,
+    checked: Option<bool>,
+    depth: u8,
+    spans: Vec<StyledSpan>,
+    /// Its bullet is already there: later text is a paragraph of the same item.
+    shown: bool,
+}
+
+fn flush_item(items: &mut [Item], blocks: &mut Vec<PreviewBlock>) {
+    let Some(item) = items.last_mut() else {
+        return;
+    };
+    let spans = finalize_spans(std::mem::take(&mut item.spans));
+    if spans.iter().all(|s| s.text.trim().is_empty()) {
+        return;
+    }
+    blocks.push(if item.shown {
+        PreviewBlock::Paragraph { spans }
+    } else {
+        PreviewBlock::Item {
+            ordered: item.index.is_some(),
+            index: item.index,
+            checked: item.checked,
+            spans,
+            depth: item.depth,
+        }
+    });
+    item.shown = true;
+}
+
+fn is_safe_url(url: &str) -> bool {
+    let u = url.trim();
+    u.starts_with("https://") || u.starts_with("http://") || u.starts_with("mailto:")
+}
+
+fn finalize_spans(raw: Vec<StyledSpan>) -> Vec<StyledSpan> {
+    let mut with_hl = Vec::with_capacity(raw.len());
+    for span in raw {
+        split_highlights(&span, &mut with_hl);
+    }
+    let mut out = Vec::with_capacity(with_hl.len());
+    for span in with_hl {
+        if span.url.is_some() {
+            out.push(span);
+            continue;
+        }
+        split_autolinks(&span, &mut out);
+    }
+    out.retain(|s| !s.text.is_empty());
+    out
+}
+
+fn split_highlights(span: &StyledSpan, out: &mut Vec<StyledSpan>) {
+    let mut rest = span.text.as_str();
+    while let Some(open) = rest.find("==") {
+        let before = &rest[..open];
+        let after_open = &rest[open + 2..];
+        if let Some(close) = after_open.find("==")
+            && close > 0
+        {
+            if !before.is_empty() {
+                out.push(StyledSpan {
+                    text: before.to_owned(),
+                    ..span.clone()
+                });
+            }
+            out.push(StyledSpan {
+                text: after_open[..close].to_owned(),
+                highlight: true,
+                ..span.clone()
+            });
+            rest = &after_open[close + 2..];
+        } else {
+            break;
+        }
+    }
+    if !rest.is_empty() {
+        out.push(StyledSpan {
+            text: rest.to_owned(),
+            ..span.clone()
+        });
+    }
+}
+
+fn split_autolinks(span: &StyledSpan, out: &mut Vec<StyledSpan>) {
+    let mut rest = span.text.as_str();
+    while let Some(pos) = find_http_start(rest) {
+        let before = &rest[..pos];
+        if !before.is_empty() {
+            out.push(StyledSpan {
+                text: before.to_owned(),
+                ..span.clone()
+            });
+        }
+        let candidate = &rest[pos..];
+        let raw_end = candidate
+            .find(char::is_whitespace)
+            .unwrap_or(candidate.len());
+        let raw_url = &candidate[..raw_end];
+        let url = raw_url.trim_end_matches(['.', ',', ';', ':', '!', '?', ')', ']']);
+        if url.len() > "https://".len()
+            || (url.starts_with("http://") && url.len() > "http://".len())
+        {
+            out.push(StyledSpan {
+                text: url.to_owned(),
+                url: Some(url.to_owned()),
+                ..span.clone()
+            });
+            let trail = &raw_url[url.len()..];
+            if !trail.is_empty() {
+                out.push(StyledSpan {
+                    text: trail.to_owned(),
+                    ..span.clone()
+                });
+            }
+        } else {
+            out.push(StyledSpan {
+                text: raw_url.to_owned(),
+                ..span.clone()
+            });
+        }
+        rest = &candidate[raw_end..];
+    }
+    if !rest.is_empty() {
+        out.push(StyledSpan {
+            text: rest.to_owned(),
+            ..span.clone()
+        });
+    }
+}
+
+fn find_http_start(s: &str) -> Option<usize> {
+    match (s.find("https://"), s.find("http://")) {
+        (Some(a), Some(b)) => Some(a.min(b)),
+        (Some(a), None) => Some(a),
+        (None, Some(b)) => Some(b),
+        (None, None) => None,
     }
 }
 
@@ -367,6 +537,58 @@ fn main() {}
         );
         assert!(
             matches!(&resp.blocks[4], PreviewBlock::Code { language: Some(l), .. } if l == "rust")
+        );
+    }
+
+    #[test]
+    fn links_autolinks_and_highlights() {
+        let resp = parse_markdown(
+            "See [Ferret](https://example.com) and https://docs.rs/ and ==important== with **bold**.",
+            true,
+        );
+        let PreviewBlock::Paragraph { spans } = &resp.blocks[0] else {
+            panic!("expected paragraph");
+        };
+        assert!(
+            spans
+                .iter()
+                .any(|s| s.text == "Ferret" && s.url.as_deref() == Some("https://example.com"))
+        );
+        assert!(
+            spans
+                .iter()
+                .any(|s| s.text == "https://docs.rs/"
+                    && s.url.as_deref() == Some("https://docs.rs/"))
+        );
+        assert!(spans.iter().any(|s| s.text == "important" && s.highlight));
+        assert!(spans.iter().any(|s| s.text == "bold" && s.bold));
+    }
+
+    #[test]
+    fn nested_items_keep_their_text() {
+        let resp = parse_markdown("1. a\n   - b\n     ```sh\n     x\n     ```\n2. c\n", true);
+        let shown: Vec<_> = resp
+            .blocks
+            .iter()
+            .map(|b| match b {
+                PreviewBlock::Item {
+                    index,
+                    spans,
+                    depth,
+                    ..
+                } => (spans[0].text.as_str(), *index, *depth),
+                PreviewBlock::Code { .. } => ("code", None, 0),
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        assert_eq!(
+            shown,
+            [
+                ("a", Some(1), 0),
+                ("b", None, 1),
+                ("code", None, 0),
+                ("c", Some(2), 0)
+            ]
         );
     }
 }

@@ -1,0 +1,21 @@
+[package]
+name = "ferret-plugin-package"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+ferret-plugin-sdk.workspace = true
+serde_json.workspace = true
+zip.workspace = true
+flate2.workspace = true
+tar.workspace = true
+lzma-rust2.workspace = true
+ruzstd.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

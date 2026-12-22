@@ -1,9 +1,10 @@
-api = 1
+api = 2
 id = "official-code"
 name = "Code Syntax Highlighting"
-version = "0.1.0"
+version = "0.3.0"
 description = "Syntax-highlighted plain-text code preview for major programming languages."
 command = ["ferret-plugin-code"]
+requires = ["previewers", "blocks"]
 
 [[previewers]]
 extensions = [
@@ -12,7 +13,7 @@ extensions = [
     "java", "kt", "kts", "cs", "rb", "php",
     "sh", "bash", "zsh", "fish",
     "toml", "yaml", "yml", "json", "jsonc", "xml",
-    "html", "htm", "css", "scss", "sass", "less",
+    "css", "scss", "sass", "less",
     "sql", "lua", "zig", "swift", "dart", "ex", "exs", "hs", "ml", "mli",
     "r", "scala", "vue", "svelte", "dockerfile", "makefile", "cmake",
     "ini", "cfg", "conf", "diff", "patch", "proto", "graphql", "tf", "nix"

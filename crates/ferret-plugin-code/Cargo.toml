@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 ferret-plugin-sdk.workspace = true
 syntect.workspace = true
+two-face.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

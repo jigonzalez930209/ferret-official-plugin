@@ -1,9 +1,17 @@
 //! Shared JSON-RPC 2.0 stdio SDK for official Ferret preview plugins.
-use std::io::{self, BufRead, Write};
+#![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
+
+pub mod html;
+
+use std::io::{self, BufRead, Read, Write};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde::{Deserialize, Serialize};
+
+/// Longest side of a preview frame: enough for the expanded view, quick to encode.
+pub const MAX_FRAME_SIDE: u32 = 1600;
 
 static FRAME_SEQ: AtomicU64 = AtomicU64::new(0);
 
@@ -14,6 +22,8 @@ pub struct StyledSpan {
     pub color: Option<String>,
     pub bold: bool,
     pub italic: bool,
+    pub highlight: bool,
+    pub url: Option<String>,
 }
 
 impl StyledSpan {
@@ -23,6 +33,8 @@ impl StyledSpan {
             color: None,
             bold: false,
             italic: false,
+            highlight: false,
+            url: None,
         }
     }
 }
@@ -60,8 +72,85 @@ pub enum PreviewBlock {
         index: Option<u32>,
         checked: Option<bool>,
         spans: Vec<StyledSpan>,
+        /// Nesting level (0 = top); hosts that do not know it show a flat list.
+        #[serde(default)]
+        depth: u8,
     },
     Rule,
+}
+
+impl PreviewBlock {
+    pub fn heading(level: u8, text: impl Into<String>) -> Self {
+        Self::Heading {
+            level,
+            text: text.into(),
+        }
+    }
+
+    pub fn text(text: impl Into<String>) -> Self {
+        Self::Paragraph {
+            spans: vec![StyledSpan::plain(text)],
+        }
+    }
+
+    /// `label: value`, with the label in bold.
+    pub fn field(label: &str, value: impl Into<String>) -> Self {
+        Self::Paragraph {
+            spans: vec![
+                StyledSpan {
+                    text: format!("{label}: "),
+                    bold: true,
+                    ..Default::default()
+                },
+                StyledSpan::plain(value),
+            ],
+        }
+    }
+
+    pub fn note(text: impl Into<String>) -> Self {
+        Self::Quote { text: text.into() }
+    }
+
+    /// Unstyled lines in a monospace box.
+    pub fn code<'a>(language: Option<&str>, lines: impl IntoIterator<Item = &'a str>) -> Self {
+        Self::Code {
+            language: language.map(ToOwned::to_owned),
+            lines: lines
+                .into_iter()
+                .map(|l| vec![StyledSpan::plain(l)])
+                .collect(),
+        }
+    }
+}
+
+/// `1536` → `1.5 KB`.
+pub fn human_size(bytes: u64) -> String {
+    const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
+    let mut value = bytes as f64;
+    let mut unit = 0;
+    while value >= 1024.0 && unit + 1 < UNITS.len() {
+        value /= 1024.0;
+        unit += 1;
+    }
+    if unit == 0 {
+        format!("{bytes} B")
+    } else {
+        format!("{value:.1} {}", UNITS[unit])
+    }
+}
+
+/// Reads at most `limit` bytes and fails on more, so a small archive entry that
+/// inflates to gigabytes cannot exhaust the memory.
+pub fn read_limited(reader: impl Read, limit: u64, what: &str) -> Result<Vec<u8>, String> {
+    let mut buf = Vec::new();
+    reader
+        .take(limit.saturating_add(1))
+        .read_to_end(&mut buf)
+        .map_err(|e| format!("Cannot read {what}: {e}"))?;
+    if buf.len() as u64 > limit {
+        return Err(format!("{what} is too large to preview"));
+    }
+    Ok(buf)
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -133,6 +222,29 @@ pub fn write_rgba_png(
     Ok(path)
 }
 
+/// Writes `img` as a still frame, scaled down to [`MAX_FRAME_SIDE`].
+pub fn image_frame(
+    prefix: &str,
+    idx: usize,
+    img: image::DynamicImage,
+    label: Option<String>,
+) -> Result<ImageFrame, String> {
+    let img = if img.width().max(img.height()) > MAX_FRAME_SIDE {
+        img.thumbnail(MAX_FRAME_SIDE, MAX_FRAME_SIDE)
+    } else {
+        img
+    };
+    let rgba = img.into_rgba8();
+    let (width, height) = rgba.dimensions();
+    Ok(ImageFrame {
+        path: write_rgba_png(prefix, idx, width, height, rgba.as_raw())?,
+        delay_ms: 0,
+        width,
+        height,
+        label,
+    })
+}
+
 /// Runs a single-request JSON-RPC 2.0 `preview/render` loop over stdin/stdout.
 pub fn run_preview_plugin(handler: impl Fn(&Path, bool) -> Result<Response, String>) {
     let stdin = io::stdin();
@@ -151,7 +263,12 @@ pub fn run_preview_plugin(handler: impl Fn(&Path, bool) -> Result<Response, Stri
                 write_error(id, -32602, "Missing params.path".to_owned());
                 return;
             };
-            match handler(&path, req.params.dark) {
+            // A damaged file must not take the plugin down without an answer.
+            let outcome = catch_unwind(AssertUnwindSafe(|| handler(&path, req.params.dark)))
+                .unwrap_or_else(|_| {
+                    Err("This file is damaged or uses an unsupported feature".into())
+                });
+            match outcome {
                 Ok(resp) => {
                     let out = RpcReply {
                         jsonrpc: "2.0",
@@ -194,5 +311,26 @@ fn write_error(id: serde_json::Value, code: i32, message: String) {
         let mut stdout = io::stdout().lock();
         let _ = writeln!(stdout, "{json}");
         let _ = stdout.flush();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sizes_and_limits() {
+        assert_eq!(human_size(999), "999 B");
+        assert_eq!(human_size(1536), "1.5 KB");
+        assert_eq!(read_limited(&b"abcd"[..], 4, "x").unwrap(), b"abcd");
+        assert!(read_limited(&b"abcde"[..], 4, "x").is_err());
+    }
+
+    #[test]
+    fn big_images_are_scaled_down() {
+        let img = image::DynamicImage::new_rgb8(4000, 1000);
+        let frame = image_frame("test", 0, img, None).unwrap();
+        assert_eq!((frame.width, frame.height), (1600, 400));
+        std::fs::remove_file(frame.path).unwrap();
     }
 }

@@ -6,11 +6,10 @@ use std::path::Path;
 use ferret_plugin_sdk::{PreviewBlock, Response, StyledSpan, run_preview_plugin};
 use syntect::easy::HighlightLines;
 use syntect::highlighting::{FontStyle, ThemeSet};
-use syntect::parsing::SyntaxSet;
 use syntect::util::LinesWithEndings;
 
-const MAX_BYTES: usize = 512 * 1024;
-const MAX_LINES: usize = 500;
+const MAX_BYTES: usize = 256 * 1024;
+const MAX_LINES: usize = 2000;
 
 fn main() {
     run_preview_plugin(render);
@@ -29,7 +28,7 @@ fn render(path: &Path, dark: bool) -> Result<Response, String> {
 }
 
 fn highlight_source(path: &Path, source: &str, dark: bool, truncated_bytes: bool) -> Response {
-    let ps = SyntaxSet::load_defaults_newlines();
+    let ps = two_face::syntax::extra_newlines();
     let ts = ThemeSet::load_defaults();
     let theme_name = if dark {
         "base16-ocean.dark"
@@ -47,6 +46,12 @@ fn highlight_source(path: &Path, source: &str, dark: bool, truncated_bytes: bool
         .or_else(|| {
             let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
             ps.find_syntax_by_extension(&name.to_ascii_lowercase())
+        })
+        .or_else(|| {
+            source
+                .lines()
+                .next()
+                .and_then(|line| ps.find_syntax_by_first_line(line))
         })
         .unwrap_or_else(|| ps.find_syntax_plain_text());
 
@@ -77,6 +82,7 @@ fn highlight_source(path: &Path, source: &str, dark: bool, truncated_bytes: bool
                             color: Some(format!("#{:02x}{:02x}{:02x}", fg.r, fg.g, fg.b)),
                             bold: style.font_style.contains(FontStyle::BOLD),
                             italic: style.font_style.contains(FontStyle::ITALIC),
+                            ..Default::default()
                         })
                     })
                     .collect(),
