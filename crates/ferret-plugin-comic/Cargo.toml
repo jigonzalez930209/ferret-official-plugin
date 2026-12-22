@@ -1,0 +1,18 @@
+[package]
+name = "ferret-plugin-comic"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+ferret-plugin-sdk.workspace = true
+zip.workspace = true
+rars.workspace = true
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

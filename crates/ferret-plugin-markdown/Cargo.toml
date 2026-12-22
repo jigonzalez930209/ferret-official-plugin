@@ -9,6 +9,7 @@ license.workspace = true
 ferret-plugin-sdk.workspace = true
 pulldown-cmark.workspace = true
 syntect.workspace = true
+two-face.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

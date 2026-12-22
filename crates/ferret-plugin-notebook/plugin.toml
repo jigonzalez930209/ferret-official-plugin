@@ -1,0 +1,10 @@
+api = 2
+id = "official-notebook"
+name = "Jupyter Notebooks"
+version = "0.3.0"
+description = "Shows notebook cells, source and text outputs."
+command = ["ferret-plugin-notebook"]
+requires = ["previewers", "blocks"]
+
+[[previewers]]
+extensions = ["ipynb"]
