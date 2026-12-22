@@ -1,0 +1,10 @@
+api = 2
+id = "official-bills"
+name = "Electronic Invoices"
+version = "0.6.0"
+description = "Electronic invoices as people read them: Facturae, UBL, CFDI, Factur-X, FatturaPA and KSeF. Many of them, as an Excel table."
+command = ["ferret-plugin-bills"]
+requires = ["previewers", "blocks"]
+
+[[previewers]]
+extensions = ["xml", "xsig"]

@@ -1,7 +1,7 @@
 api = 2
 id = "official-sqlite"
 name = "SQLite Databases"
-version = "0.5.0"
+version = "0.6.0"
 description = "Shows tables, schema and a sample of rows from a SQLite database."
 command = ["ferret-plugin-sqlite"]
 requires = ["previewers", "blocks"]

@@ -1,0 +1,64 @@
+api = 3
+id = "official-docker"
+name = "Docker"
+version = "0.6.0"
+description = "The services of a Docker Compose project: how they are, start, stop and read their logs."
+command = ["ferret-plugin-docker"]
+requires = ["blocks", "actions", "result-actions", "beside"]
+permissions = ["exec"]
+
+[[actions]]
+id = "state"
+title = "Docker: Services"
+titles = { es = "Docker: servicios" }
+when = "background"
+beside = ["compose.yaml", "compose.yml", "docker-compose.yml", "docker-compose.yaml"]
+icon = "container"
+toolbar = true
+reads = true
+timeout_secs = 60
+
+[[actions]]
+id = "state-file"
+title = "Docker: Services"
+titles = { es = "Docker: servicios" }
+when = "file"
+extensions = ["compose.yaml", "compose.yml", "docker-compose.yml", "docker-compose.yaml"]
+icon = "container"
+reads = true
+timeout_secs = 60
+
+# Buttons ---------------------------------------------------------------------
+
+[[actions]]
+id = "start"
+title = "Start"
+titles = { es = "Iniciar" }
+when = "result"
+icon = "play"
+timeout_secs = 600
+
+[[actions]]
+id = "stop"
+title = "Stop"
+titles = { es = "Detener" }
+when = "result"
+icon = "square"
+timeout_secs = 300
+
+[[actions]]
+id = "restart"
+title = "Restart"
+titles = { es = "Reiniciar" }
+when = "result"
+icon = "refresh-cw"
+timeout_secs = 300
+
+[[actions]]
+id = "logs"
+title = "Logs"
+titles = { es = "Registros" }
+when = "result"
+icon = "scroll-text"
+reads = true
+timeout_secs = 60

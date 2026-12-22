@@ -6,11 +6,13 @@ Mira dentro de una hoja de cálculo o una presentación sin abrir Office.
 
 | Archivo | Qué se muestra |
 |---|---|
-| `.xlsx`, `.xlsm`, `.xls`, `.ods` | Las 8 primeras hojas, con hasta 60 filas y 16 columnas cada una |
-| `.pptx`, `.ppt`, `.odp` | El texto de las 40 primeras diapositivas |
+| `.xlsx`, `.xlsm`, `.xls`, `.ods` | Las 12 primeras hojas, con hasta 200 filas y 24 columnas cada una |
+| `.pptx`, `.ppt`, `.odp` | Las 40 primeras diapositivas, con su diseño |
 
 ## Conviene saber
 
 - **Las macros no se ejecutan nunca**, ni las de un `.xlsm`.
-- De las diapositivas se ve lo que dicen, no su diseño.
+- Las diapositivas están quietas: sin animaciones, vídeos ni sonidos.
+- Si no tienes un tipo de letra de las diapositivas, se usa uno parecido.
 - Para los documentos de Word hay otro complemento, **Document Preview**.
+- Usa los motores de DeckCraft y GridCraft, de [ArtCraft](https://github.com/storytold/artcraft).

@@ -1,0 +1,113 @@
+# For Ferret 0.24 or newer. An older one reads plugin.toml.
+api = 3
+id = "official-pdf"
+name = "PDF"
+version = "0.6.0"
+description = "Shows the pages of a PDF, and merges, splits, turns, shrinks and protects PDFs."
+command = ["ferret-plugin-pdf"]
+requires = ["previewers", "blocks", "frames", "pages", "actions", "input", "result-actions"]
+permissions = ["write"]
+
+[[previewers]]
+extensions = ["pdf"]
+
+[[actions]]
+id = "tools"
+title = "PDF Tools…"
+titles = { es = "Herramientas PDF…" }
+when = "file"
+extensions = ["pdf"]
+icon = "file-text"
+reads = true
+timeout_secs = 300
+
+[[actions]]
+id = "from-images"
+title = "Create PDF from Images"
+titles = { es = "Crear PDF con las imágenes" }
+when = "file"
+extensions = ["png", "jpg", "jpeg", "webp", "bmp", "tif", "tiff", "gif"]
+icon = "file-image"
+timeout_secs = 300
+
+# Buttons of the window of the tools ------------------------------------------
+
+[[actions]]
+id = "merge"
+title = "Merge"
+titles = { es = "Unir" }
+when = "result"
+icon = "combine"
+timeout_secs = 300
+
+[[actions]]
+id = "extract"
+title = "Extract Pages…"
+titles = { es = "Extraer páginas…" }
+when = "result"
+icon = "file-output"
+input = "Pages to keep, for example 1-3, 5"
+inputs = { es = "Páginas que quieres, por ejemplo 1-3, 5" }
+timeout_secs = 300
+
+[[actions]]
+id = "remove"
+title = "Remove Pages…"
+titles = { es = "Quitar páginas…" }
+when = "result"
+icon = "file-minus"
+input = "Pages to take away, for example 2, 7-9"
+inputs = { es = "Páginas que sobran, por ejemplo 2, 7-9" }
+timeout_secs = 300
+
+[[actions]]
+id = "split"
+title = "One File per Page"
+titles = { es = "Un archivo por página" }
+when = "result"
+icon = "scissors"
+timeout_secs = 300
+
+[[actions]]
+id = "rotate-right"
+title = "Turn Right"
+titles = { es = "Girar a la derecha" }
+when = "result"
+icon = "rotate-cw"
+timeout_secs = 300
+
+[[actions]]
+id = "rotate-left"
+title = "Turn Left"
+titles = { es = "Girar a la izquierda" }
+when = "result"
+icon = "rotate-ccw"
+timeout_secs = 300
+
+[[actions]]
+id = "compress"
+title = "Make Smaller"
+titles = { es = "Reducir tamaño" }
+when = "result"
+icon = "shrink"
+timeout_secs = 600
+
+[[actions]]
+id = "protect"
+title = "Protect with a Password…"
+titles = { es = "Proteger con contraseña…" }
+when = "result"
+icon = "lock"
+input = "Password. If you forget it, the new file cannot be opened"
+inputs = { es = "Contraseña. Si la olvidas, el archivo nuevo no se podrá abrir" }
+timeout_secs = 300
+
+[[actions]]
+id = "unlock"
+title = "Remove the Password…"
+titles = { es = "Quitar la contraseña…" }
+when = "result"
+icon = "lock-open"
+input = "The password it has now"
+inputs = { es = "La contraseña que tiene ahora" }
+timeout_secs = 300

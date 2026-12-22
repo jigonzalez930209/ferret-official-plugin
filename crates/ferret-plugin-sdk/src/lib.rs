@@ -181,6 +181,44 @@ pub fn human_size(bytes: u64) -> String {
     }
 }
 
+/// The text in the language of Ferret: English or Spanish.
+pub fn tr<'a>(language: &str, english: &'a str, spanish: &'a str) -> &'a str {
+    if language == "es" { spanish } else { english }
+}
+
+/// `3 pages`: a number with its word, as `(one, many)` in English and in Spanish.
+pub fn trn(language: &str, n: usize, english: (&str, &str), spanish: (&str, &str)) -> String {
+    let (one, many) = if language == "es" { spanish } else { english };
+    format!("{n} {}", if n == 1 { one } else { many })
+}
+
+/// `path`, or `name (2).ext` and so on when there is already one.
+pub fn free_name(path: &Path) -> PathBuf {
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+    let ext = path
+        .extension()
+        .map(|e| format!(".{}", e.to_string_lossy()));
+    let ext = ext.unwrap_or_default();
+    let mut free = path.to_path_buf();
+    let mut n = 2;
+    while free.symlink_metadata().is_ok() {
+        free.set_file_name(format!("{stem} ({n}){ext}"));
+        n += 1;
+    }
+    free
+}
+
+/// Writes a file that must not exist yet: nothing is ever replaced. One that fails
+/// halfway is not left behind.
+pub fn save_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let fail = |e: io::Error| format!("Cannot write {}: {e}", path.display());
+    let mut file = std::fs::File::create_new(path).map_err(fail)?;
+    file.write_all(bytes).map_err(|e| {
+        let _ = std::fs::remove_file(path);
+        fail(e)
+    })
+}
+
 /// Reads at most `limit` bytes and fails on more, so a small archive entry that
 /// inflates to gigabytes cannot exhaust the memory.
 pub fn read_limited(reader: impl Read, limit: u64, what: &str) -> Result<Vec<u8>, String> {
@@ -306,6 +344,51 @@ pub fn image_frame(
     })
 }
 
+/// The first `count` pages, drawn by several threads at once.
+pub fn draw_pages(
+    prefix: &str,
+    count: usize,
+    draw: impl Fn(usize) -> Result<image::DynamicImage, String> + Sync,
+) -> Result<Vec<ImageFrame>, String> {
+    let threads = std::thread::available_parallelism()
+        .map_or(2, usize::from)
+        .clamp(1, 6)
+        .min(count.max(1));
+    let one = |i: usize| Ok::<_, String>((i, image_frame(prefix, i, draw(i)?, None)?));
+    let mut frames = std::thread::scope(|scope| {
+        let one = &one;
+        let workers: Vec<_> = (0..threads)
+            .map(|t| scope.spawn(move || (t..count).step_by(threads).map(one).collect::<Vec<_>>()))
+            .collect();
+        let mut all = Vec::new();
+        for w in workers {
+            all.extend(w.join().map_err(|_| "Cannot draw a page".to_owned())?);
+        }
+        all.into_iter().collect::<Result<Vec<_>, String>>()
+    })?;
+    frames.sort_by_key(|f| f.0);
+    Ok(frames.into_iter().map(|f| f.1).collect())
+}
+
+/// The text of a document, with a form feed where each page begins: Ferret finds in it
+/// the page of a word.
+pub fn paged_text<S: AsRef<str>>(pages: impl IntoIterator<Item = S>) -> String {
+    /// Ferret keeps 256 KB.
+    const MOST: usize = 250 * 1024;
+    let mut out = String::new();
+    for (i, page) in pages.into_iter().enumerate() {
+        if i > 0 {
+            out.push_str("\n\u{c}");
+        }
+        let page = page.as_ref().trim_end();
+        if out.len() + page.len() > MOST {
+            break;
+        }
+        out.extend(page.chars().filter(|c| *c != '\u{c}'));
+    }
+    out
+}
+
 /// Answers one `preview/render` request from stdin.
 pub fn run_preview_plugin(handler: impl Fn(&Path, bool) -> Result<Response, String>) {
     run_plugin(&["preview/render"], |_, params| {
@@ -389,6 +472,31 @@ mod tests {
         assert_eq!(human_size(1536), "1.5 KB");
         assert_eq!(read_limited(&b"abcd"[..], 4, "x").unwrap(), b"abcd");
         assert!(read_limited(&b"abcde"[..], 4, "x").is_err());
+    }
+
+    #[test]
+    fn nothing_is_replaced() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("a.b.pdf");
+        assert_eq!(free_name(&file), file);
+        save_new(&file, b"1").unwrap();
+        let second = free_name(&file);
+        assert_eq!(second, dir.path().join("a.b (2).pdf"));
+        assert!(save_new(&file, b"2").is_err());
+        assert_eq!(std::fs::read(&file).unwrap(), b"1");
+    }
+
+    #[test]
+    fn languages() {
+        assert_eq!(tr("es", "a", "b"), "b");
+        assert_eq!(
+            trn("en", 1, ("page", "pages"), ("página", "páginas")),
+            "1 page"
+        );
+        assert_eq!(
+            trn("es", 2, ("page", "pages"), ("página", "páginas")),
+            "2 páginas"
+        );
     }
 
     #[test]

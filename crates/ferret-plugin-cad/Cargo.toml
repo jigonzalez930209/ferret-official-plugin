@@ -1,0 +1,22 @@
+[package]
+name = "ferret-plugin-cad"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+ferret-plugin-sdk.workspace = true
+cadcraft-color.workspace = true
+cadcraft-doc.workspace = true
+cadcraft-fonts.workspace = true
+cadcraft-geom.workspace = true
+cadcraft-io.workspace = true
+cadcraft-render.workspace = true
+image.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

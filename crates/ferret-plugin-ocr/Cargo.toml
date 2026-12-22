@@ -1,0 +1,19 @@
+[package]
+name = "ferret-plugin-ocr"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+ferret-plugin-sdk.workspace = true
+image = { workspace = true, features = ["jpeg", "webp", "bmp", "tiff", "gif"] }
+craft-pdf.workspace = true
+rten.workspace = true
+rten-tensor.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

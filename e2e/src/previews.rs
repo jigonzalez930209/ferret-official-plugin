@@ -1,0 +1,142 @@
+//! Every format of every plugin: a good file, half of it, and nothing.
+use std::path::Path;
+
+use ferret_plugins::{PluginError, Response};
+
+use crate::bench::{Bench, said};
+
+pub fn run(b: &mut Bench) {
+    let extensions: Vec<String> = b
+        .plugin
+        .manifest
+        .previewers
+        .iter()
+        .flat_map(|p| p.extensions.clone())
+        .collect();
+    let id = b.id().to_owned();
+    for ext in extensions {
+        let whole = matches!(ext.as_str(), "dockerfile" | "makefile");
+        let name = if whole {
+            ext.clone()
+        } else {
+            format!("Muestra ñ.{ext}")
+        };
+        let path = match (id.as_str(), ext.as_str()) {
+            ("official-code", _) => b.write(&name, code(&ext)),
+            ("official-bills", _) => b.sample("invoice.xml", &name),
+            _ => b.sample(&format!("sample.{ext}"), &name),
+        };
+        let answer = b.preview(&path);
+        match answer {
+            Ok(answer) => good(b, &id, &ext, &answer),
+            Err(e) => b.check(false, format!(".{ext}: {e}")),
+        }
+        damaged(b, &path, &ext);
+    }
+    if id == "official-bills" {
+        // An `.xml` that is not one leaves its place to another plugin.
+        let other = b.write("other.xml", "<config><port>80</port></config>");
+        let empty = b
+            .preview(&other)
+            .is_ok_and(|r| r.blocks.is_empty() && r.text.is_none() && r.frames.is_empty());
+        b.check(empty, "it shows an .xml that is not an invoice");
+    }
+}
+
+fn good(b: &mut Bench, id: &str, ext: &str, answer: &Response) {
+    let word = match id {
+        // They are drawn.
+        "official-svg" | "official-font" | "official-comic" | "official-raw" | "official-psd"
+        | "official-model" | "official-pdf" => None,
+        "official-code" => None,
+        "official-parquet" => Some("bool_col"),
+        "official-cert" => Some("ferret-test"),
+        "official-bills" => Some("Total"),
+        "official-office" if matches!(ext, "ppt" | "pptx") => Some("first slide"),
+        "official-office" if ext == "xls" => Some("Test spreadsheet"),
+        _ => Some("kiwi"),
+    };
+    if let Some(word) = word {
+        b.says(&format!(".{ext}"), answer, word);
+    }
+    let drawn = match id {
+        "official-svg" | "official-font" | "official-raw" | "official-psd" | "official-pdf"
+        | "official-docs" | "official-cad" => 1,
+        "official-comic" => 2,
+        "official-model" => 48,
+        "official-office" if matches!(ext, "ppt" | "pptx") => 2,
+        _ => 0,
+    };
+    b.check(
+        answer.frames.len() >= drawn,
+        format!(".{ext}: {} pictures, not {drawn}", answer.frames.len()),
+    );
+    if id == "official-code" {
+        let shown = said(answer);
+        b.check(
+            shown.contains("kiwi") && shown.contains("color: Some"),
+            format!(".{ext} has no colors"),
+        );
+    }
+    // The pages of the only `.cbr` there is are of one color.
+    if let Some(first) = answer.frames.first().filter(|_| ext != "cbr") {
+        b.check(
+            painted(&first.path),
+            format!(".{ext}: the picture is empty"),
+        );
+    }
+    for frame in &answer.frames {
+        let _ = std::fs::remove_file(&frame.path);
+    }
+}
+
+/// Whether a picture has something besides its background.
+fn painted(path: &Path) -> bool {
+    let Ok(picture) = image::open(path) else {
+        return false;
+    };
+    let picture = picture.into_rgba8();
+    let first = picture.get_pixel(0, 0);
+    picture.pixels().any(|p| p != first)
+}
+
+/// Half a file and an empty one: any answer will do, except none.
+fn damaged(b: &mut Bench, path: &Path, ext: &str) {
+    let bytes = std::fs::read(path).expect("the sample");
+    for (what, body) in [("half", &bytes[..bytes.len() / 2]), ("an empty", &[])] {
+        std::fs::write(path, body).expect("the damaged sample");
+        let answer = b.preview(path);
+        if let Ok(r) = &answer {
+            for frame in &r.frames {
+                let _ = std::fs::remove_file(&frame.path);
+            }
+        }
+        let ok = matches!(answer, Ok(_) | Err(PluginError::Remote(_)));
+        let why = answer.err().map(|e| e.to_string()).unwrap_or_default();
+        // What a program writes when it breaks is not an answer.
+        let ok = ok && !why.contains("panicked at") && !why.contains("overflowed its stack");
+        b.check(ok, format!("{what} .{ext}: {why}"));
+    }
+}
+
+/// Some lines with a comment, a text and a number: each language paints some of them.
+fn code(ext: &str) -> String {
+    match ext {
+        "json" | "jsonc" => "{\n  \"kiwi\": 1,\n  \"b\": [true, null]\n}\n".into(),
+        "toml" | "ini" | "cfg" | "conf" => "[kiwi]\n# note\nname = \"x\"\nn = 1\n".into(),
+        "yaml" | "yml" => "# note\nkiwi:\n  - \"a\"\n  - 1\n".into(),
+        "xml" | "vue" | "svelte" => "<!-- note -->\n<kiwi a=\"1\">text</kiwi>\n".into(),
+        "css" | "scss" | "sass" | "less" => ".kiwi {\n  color: #fff;\n  width: 10px;\n}\n".into(),
+        "sql" => "-- note\nSELECT kiwi, 1 FROM fruit WHERE a = 'x';\n".into(),
+        "diff" | "patch" => "--- a/kiwi\n+++ b/kiwi\n@@ -1 +1 @@\n-old\n+new\n".into(),
+        "dockerfile" => "# note\nFROM alpine:3\nRUN echo \"kiwi\"\n".into(),
+        "makefile" => "# note\nkiwi: a.c\n\tcc -o $@ $<\n".into(),
+        "cmake" => "# note\nset(KIWI \"kiwi\")\nif(KIWI)\nendif()\n".into(),
+        "py" | "rb" | "sh" | "bash" | "zsh" | "fish" | "r" | "ex" | "exs" | "tf" | "nix"
+        | "graphql" => "# note\nkiwi = \"a text\"\nif kiwi\n  return 1\nend\n".into(),
+        "lua" | "hs" => "-- note\nkiwi = \"a text\"\nn = 1\n".into(),
+        "ml" | "mli" => "(* note *)\nlet kiwi = \"a text\"\nlet n = 1\n".into(),
+        "php" => "<?php\n// note\n$kiwi = \"a text\";\nreturn 1;\n".into(),
+        _ => "// note\nint kiwi = 1;\nreturn \"a text\";\n".into(),
+    }
+}

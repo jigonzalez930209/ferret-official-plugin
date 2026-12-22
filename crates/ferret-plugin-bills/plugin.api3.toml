@@ -1,0 +1,30 @@
+# For Ferret 0.24 or newer. An older one reads plugin.toml.
+api = 3
+id = "official-bills"
+name = "Electronic Invoices"
+version = "0.6.0"
+description = "Electronic invoices as people read them: Facturae, UBL, CFDI, Factur-X, FatturaPA and KSeF. Many of them, as an Excel table."
+command = ["ferret-plugin-bills"]
+requires = ["previewers", "blocks", "actions", "result-actions"]
+permissions = ["write"]
+
+[[previewers]]
+extensions = ["xml", "xsig"]
+
+[[actions]]
+id = "show"
+title = "Electronic Invoices…"
+titles = { es = "Facturas electrónicas…" }
+when = "file"
+extensions = ["xml", "xsig", "pdf"]
+icon = "receipt-text"
+reads = true
+timeout_secs = 300
+
+[[actions]]
+id = "table"
+title = "Save as an Excel Table"
+titles = { es = "Guardar como tabla de Excel" }
+when = "result"
+icon = "table"
+timeout_secs = 300

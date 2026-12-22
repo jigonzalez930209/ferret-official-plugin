@@ -1,0 +1,485 @@
+//! Every action of every plugin, in the order a person would use them.
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+
+use ferret_plugins::PreviewBlock;
+
+use crate::bench::{Bench, said};
+
+const IMAGES: [&str; 8] = ["png", "jpg", "jpeg", "webp", "bmp", "tif", "tiff", "gif"];
+const PDF: &[u8] = b"%PDF-";
+
+pub fn run(b: &mut Bench) {
+    match b.id() {
+        "official-bills" => bills(b),
+        "official-compare" => compare(b),
+        "official-docker" => docker(b),
+        "official-encrypt" => encrypt(b),
+        "official-git" => git(b),
+        "official-media" => media(b),
+        "official-ocr" => ocr(b),
+        "official-origin" => origin(b),
+        "official-pdf" => pdf(b),
+        // The others only have previews. A new action without its case is told at the end.
+        _ => {}
+    }
+}
+
+fn bills(b: &mut Bench) {
+    let xml = b.sample("invoice.xml", "Factura 1.xml");
+    let signed = b.sample("invoice.xml", "Factura 2.xsig");
+    let pdf = b.sample("invoice.pdf", "Factura 3.pdf");
+    for file in [&xml, &signed, &pdf] {
+        let shown = b.act("show", &[file], "");
+        b.says("show", &shown, "Total");
+    }
+    let shown = b.act("show", &[&xml, &signed, &pdf], "");
+    b.check(
+        shown.actions.iter().any(|a| a == "table"),
+        "three invoices do not offer the table",
+    );
+    b.makes("table", &[&xml, &signed, &pdf], "", b"PK");
+}
+
+fn compare(b: &mut Bench) {
+    let one = b.write("one.txt", "apple\nkiwi\n");
+    let two = b.write("two.txt", "apple\nkiwi and pear\n");
+    let shown = b.act("compare", &[&one, &two], "");
+    b.says("compare", &shown, "pear");
+    let word = b.sample("sample.docx", "a.docx");
+    let open = b.sample("sample.odt", "a.odt");
+    let shown = b.act("compare", &[&word, &open], "");
+    b.says("a .docx with its .odt", &shown, "text is the same");
+    let sheet = b.sample("sample.xlsx", "a.xlsx");
+    let shown = b.act("compare", &[&sheet, &word], "");
+    b.says("a sheet with a document", &shown, "Kiwi report");
+    let pdf = b.sample("sample.pdf", "a.pdf");
+    let shown = b.act("compare", &[&pdf, &word], "");
+    b.check(
+        !shown.blocks.is_empty(),
+        "a PDF with a document shows nothing",
+    );
+}
+
+fn encrypt(b: &mut Bench) {
+    let password = "una contraseña larga";
+    let file = b.write("carta.txt", "a secret about the kiwi");
+    let locked = b.makes("encrypt", &[&file], password, b"age-encryption.org/v1");
+    let bad = b.try_act("decrypt", &[&locked], "", "another password");
+    b.check(bad.is_err(), "it opens with another password");
+    let open = b.makes("decrypt", &[&locked], password, b"a secret");
+    let same = std::fs::read(open).ok() == std::fs::read(&file).ok();
+    b.check(same, "what comes back is not the same");
+    let inside = b.write("carpeta/dentro/a.txt", "x");
+    let folder = inside
+        .parent()
+        .and_then(Path::parent)
+        .expect("the folder")
+        .to_owned();
+    let locked = b.makes("encrypt", &[&folder], password, b"age-encryption.org/v1");
+    b.makes("decrypt", &[&locked], password, b"PK");
+}
+
+fn ocr(b: &mut Bench) {
+    for ext in IMAGES {
+        let name = format!("ticket.{ext}");
+        // The same pixels: here it is about what each format is called.
+        let path = b.sample("ticket.png", &name);
+        let shown = b.act("show", &[&path], "");
+        b.says(&name, &shown, "TOTAL");
+    }
+    let page = b.sample("sample.pdf", "page.pdf");
+    let shown = b.act("show", &[&page], "");
+    b.says("a PDF", &shown, "kiwi");
+    let path = b.work.join("ticket.png");
+    b.makes("save", &[&path], "", b"");
+}
+
+fn origin(b: &mut Bench) {
+    let signed = b.sample("signed.jpg", "signed.jpg");
+    let shown = b.act("origin", &[&signed], "");
+    b.says("a signed picture", &shown, "C2PA Test Signing Cert");
+    let def = b.plugin.manifest.actions[0].clone();
+    for ext in &def.extensions {
+        let from = match ext.as_str() {
+            "heic" => "heif",
+            other => other,
+        };
+        let path = b.sample(&format!("sample.{from}"), &format!("a.{ext}"));
+        let shown = b.act("origin", &[&path], "");
+        b.check(!shown.blocks.is_empty(), format!("nothing about a .{ext}"));
+    }
+}
+
+fn pdf(b: &mut Bench) {
+    let one = b.sample("sample.pdf", "uno.pdf");
+    let two = b.sample("invoice.pdf", "dos.pdf");
+    let shown = b.act("tools", &[&one, &two], "");
+    b.check(
+        shown.actions.iter().any(|a| a == "merge"),
+        "two PDFs do not offer to merge them",
+    );
+    let shown = b.act("tools", &[&one], "");
+    b.check(
+        shown.actions.len() >= 7,
+        format!("one PDF only offers {:?}", shown.actions),
+    );
+    let all = b.makes("merge", &[&one, &two], "", PDF);
+    let shown = b.act("tools", &[&all], "");
+    b.says("the merged PDF", &shown, "3");
+    b.makes("extract", &[&all], "1, 3", PDF);
+    b.makes("remove", &[&all], "2", PDF);
+    b.makes("split", &[&all], "", b"");
+    b.makes("rotate-right", &[&one], "", PDF);
+    b.makes("rotate-left", &[&one], "", PDF);
+    let photo = b.sample("sample.bmp", "foto.bmp");
+    let scan = b.makes("from-images", &[&photo], "", PDF);
+    // It may have nothing to gain, and then it says so.
+    let small = b.act("compress", &[&scan], "");
+    b.check(
+        small.message.is_some() || !small.blocks.is_empty(),
+        "compress says nothing",
+    );
+    let locked = b.makes("protect", &[&one], "a password", PDF);
+    b.check(
+        b.plugin
+            .render_preview(&locked, false, std::time::Duration::from_secs(15))
+            .is_err(),
+        "it shows a PDF with a password",
+    );
+    b.makes("unlock", &[&locked], "a password", PDF);
+    for ext in IMAGES {
+        let path = b.sample(&format!("sample.{ext}"), &format!("imagen {ext}.{ext}"));
+        b.makes("from-images", &[&path], "", PDF);
+    }
+}
+
+fn media(b: &mut Bench) {
+    if !works("ffmpeg", &["-version"]) {
+        return b.skip("there is no FFmpeg on this computer");
+    }
+    let def = b
+        .plugin
+        .manifest
+        .actions
+        .iter()
+        .find(|a| a.id == "tools")
+        .expect("its tools")
+        .clone();
+    for ext in &def.extensions {
+        let path = match ext.as_str() {
+            "mpg" | "mpeg" | "wmv" | "flv" | "3gp" | "aac" | "wma" => {
+                let path = b.work.join(format!("a.{ext}"));
+                let from = b.sample("sample.mp4", "from.mp4");
+                let made = Command::new("ffmpeg")
+                    .args(["-v", "error", "-y", "-nostdin", "-i"])
+                    .arg(from)
+                    .args(["-t", "1", "-ar", "44100"])
+                    .args(if ext == "3gp" {
+                        &["-c:v", "mpeg4", "-c:a", "aac"][..]
+                    } else {
+                        &[]
+                    })
+                    .arg(&path)
+                    .status();
+                b.check(
+                    made.is_ok_and(|s| s.success()),
+                    format!("this FFmpeg cannot make a .{ext}"),
+                );
+                path
+            }
+            _ => b.sample(&format!("sample.{ext}"), &format!("a.{ext}")),
+        };
+        let shown = b.act("tools", &[&path], "");
+        b.check(
+            shown.actions.len() >= 2,
+            format!(".{ext} offers {:?}", shown.actions),
+        );
+    }
+    let video = b.sample("sample.mp4", "Vídeo de prueba.mp4");
+    let mp4 = b"\0\0\0";
+    let small = b.makes("smaller", &[&video], "", mp4);
+    let size = |p: &Path| std::fs::metadata(p).map_or(0, |m| m.len());
+    b.check(size(&small) < size(&video), "the small one is not smaller");
+    let film = b.sample("sample.webm", "película.webm");
+    b.makes("mp4", &[&film], "", mp4);
+    b.makes("cut", &[&video], "0:01-0:02", mp4);
+    b.makes("sound", &[&video], "", b"");
+    b.makes("mute", &[&video], "", mp4);
+    b.makes("gif", &[&video], "0:00-0:02", b"GIF89a");
+    b.makes("picture", &[&video], "0:01", b"\x89PNG");
+}
+
+fn docker(b: &mut Bench) {
+    // An older computer has Docker without Compose.
+    if !works("docker", &["compose", "version"]) || !works("docker", &["info"]) {
+        return b.skip("Docker is not running on this computer");
+    }
+    let var = |name: &str, other: &str| std::env::var(name).unwrap_or_else(|_| other.into());
+    let image = var("E2E_DOCKER_IMAGE", "busybox:latest");
+    let command = var("E2E_DOCKER_COMMAND", "sh -c 'echo kiwi; sleep 600'");
+    let body = format!(
+        "name: ferret-e2e-{}\nservices:\n  fruit:\n    image: {image}\n    command: {command}\n    stop_grace_period: 1s\n",
+        std::process::id()
+    );
+    let names = b.plugin.manifest.actions[0].beside.clone();
+    let mut folder = b.work.clone();
+    for name in names {
+        let file = b.write(&format!("en {name}/{name}"), &body);
+        folder = file.parent().expect("its folder").to_owned();
+        let shown = b.act("state-file", &[&file], "");
+        b.says(&name, &shown, "fruit");
+    }
+    let state = b.act("state", &[&folder], "");
+    b.check(
+        state.actions == ["start"],
+        format!("before starting it offers {:?}", state.actions),
+    );
+    let state = b.act("start", &[&folder], "");
+    b.says("start", &state, "Running");
+    // What it writes takes a moment.
+    let mut logs = b.act("logs", &[&folder], "");
+    for _ in 0..20 {
+        if said(&logs).contains("kiwi") || cfg!(windows) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        logs = b.act("logs", &[&folder], "");
+    }
+    b.says("logs", &logs, if cfg!(windows) { "fruit" } else { "kiwi" });
+    let state = b.act("restart", &[&folder], "");
+    b.says("restart", &state, "Running");
+    let state = b.act("stop", &[&folder], "");
+    b.says("stop", &state, "Stopped");
+    // Only the project made here.
+    let down = Command::new("docker")
+        .args(["compose", "down", "--timeout", "1"])
+        .current_dir(&folder)
+        .output();
+    b.check(
+        down.is_ok_and(|o| o.status.success()),
+        "the containers of the test were not removed",
+    );
+}
+
+/// The server of a repository for this test, stopped at the end.
+struct Server(Option<Child>);
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        if let Some(child) = &mut self.0 {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
+
+fn git(b: &mut Bench) {
+    let work = b.work.clone();
+    let run = |dir: &Path, args: &[&str]| {
+        let out = Command::new("git")
+            .args(args)
+            .current_dir(dir)
+            .output()
+            .expect("git");
+        assert!(
+            out.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8_lossy(&out.stdout).trim().to_owned()
+    };
+    let who = |dir: &Path| {
+        for (key, value) in [
+            ("user.name", "Test"),
+            ("user.email", "t@example.com"),
+            ("commit.gpgsign", "false"),
+            ("core.autocrlf", "false"),
+        ] {
+            run(dir, &["config", key, value]);
+        }
+    };
+    run(&work, &["init", "-q", "--bare", "-b", "main", "server.git"]);
+    // From its sandbox a plugin cannot write in another folder, but it can go online.
+    let (_server, address) = if cfg!(windows) {
+        (
+            Server(None),
+            work.join("server.git").to_string_lossy().into_owned(),
+        )
+    } else {
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .and_then(|l| l.local_addr())
+            .expect("a free port")
+            .port();
+        // Itself, and not through `git`, which would leave it running when stopped.
+        let child = Command::new(Path::new(&run(&work, &["--exec-path"])).join("git-daemon"))
+            .args([
+                "--reuseaddr",
+                "--export-all",
+                "--enable=receive-pack",
+                "--listen=127.0.0.1",
+            ])
+            .arg(format!("--port={port}"))
+            .arg(format!("--base-path={}", work.display()))
+            .arg(&work)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("git daemon");
+        let server = Server(Some(child));
+        for _ in 0..100 {
+            if std::net::TcpStream::connect(("127.0.0.1", port)).is_ok() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        (server, format!("git://127.0.0.1:{port}/server.git"))
+    };
+    let (ours, theirs) = (work.join("nuestro"), work.join("suyo"));
+    for dir in [&ours, &theirs] {
+        std::fs::create_dir(dir).expect("a folder");
+    }
+    b.act("clone", &[&theirs], &address);
+    let theirs = theirs.join("server");
+    who(&theirs);
+
+    b.act("init", &[&ours], "");
+    run(&ours, &["symbolic-ref", "HEAD", "refs/heads/main"]);
+    who(&ours);
+    let file = ours.join("fruta.txt");
+    let edit = |text: &str| std::fs::write(&file, text).expect("the file");
+    edit("kiwi\n");
+    b.act("stage", &[&file], "");
+    b.check(
+        run(&ours, &["status", "--porcelain"]).starts_with("A "),
+        "stage does not prepare the file",
+    );
+    b.act("unstage", &[&file], "");
+    b.check(
+        run(&ours, &["status", "--porcelain"]).starts_with("??"),
+        "unstage does not take it back",
+    );
+    b.act("commit", &[&ours], "la primera");
+    b.check(
+        run(&ours, &["log", "-1", "--format=%s"]) == "la primera",
+        "commit makes no commit",
+    );
+    edit("kiwi\npera\n");
+    let shown = b.act("changes", &[&file], "");
+    b.says("changes", &shown, "pera");
+    b.act("commit", &[&ours], "la segunda");
+    let shown = b.act("history", &[&file], "");
+    b.says("history", &shown, "la segunda");
+    let shown = b.act("blame", &[&file], "");
+    b.says("blame", &shown, "Test");
+
+    let graph = b.act("graph", &[&ours], "");
+    let rows = graph.blocks.iter().find_map(|x| match x {
+        PreviewBlock::Graph { rows, .. } => Some(rows.clone()),
+        _ => None,
+    });
+    let rows = rows.unwrap_or_default();
+    b.check(
+        rows.len() == 2,
+        format!("the graph has {} rows, not 2", rows.len()),
+    );
+    let first = run(&ours, &["rev-parse", "HEAD~1"]);
+    let shown = b.act_on("show", &[&ours], &first, "");
+    b.says("show", &shown, "fruta.txt");
+    b.act("trust", &[&ours], "");
+
+    b.act("new-branch", &[&ours], "rama");
+    std::fs::write(ours.join("otra.txt"), "x").expect("a file");
+    b.act("commit", &[&ours], "en la rama");
+    let branch = run(&ours, &["rev-parse", "HEAD"]);
+    b.act_on("switch", &[&ours], "refs/heads/main", "");
+    b.check(
+        !ours.join("otra.txt").exists(),
+        "switch does not change the branch",
+    );
+    b.act_on("cherry-pick", &[&ours], &branch, "");
+    b.check(ours.join("otra.txt").exists(), "cherry-pick brings nothing");
+    let picked = run(&ours, &["rev-parse", "HEAD"]);
+    b.act_on("revert", &[&ours], &picked, "");
+    b.check(!ours.join("otra.txt").exists(), "revert undoes nothing");
+    b.act_on("merge", &[&ours], "refs/heads/rama", "");
+    b.act_on("delete-branch", &[&ours], "refs/heads/rama", "");
+    b.check(
+        !run(&ours, &["branch"]).contains("rama"),
+        "delete-branch deletes nothing",
+    );
+    b.act_on("tag-here", &[&ours], &first, "v1");
+    b.act_on("branch-here", &[&ours], &first, "vieja");
+    b.check(
+        run(&ours, &["rev-parse", "v1", "vieja"])
+            .lines()
+            .all(|l| l == first),
+        "the tag and the branch are not there",
+    );
+    b.act_on("checkout-here", &[&ours], &first, "");
+    b.act_on("switch", &[&ours], "refs/heads/main", "");
+
+    edit("kiwi\npera\nuva\n");
+    b.act("stash", &[&ours], "");
+    b.check(
+        run(&ours, &["status", "--porcelain"]).is_empty(),
+        "stash leaves changes",
+    );
+    b.act("stash-pop", &[&ours], "");
+    b.check(
+        std::fs::read_to_string(&file).is_ok_and(|t| t.contains("uva")),
+        "stash-pop brings nothing",
+    );
+    b.act("commit", &[&ours], "con uva");
+
+    run(&ours, &["remote", "add", "origin", &address]);
+    b.act("push", &[&ours], "");
+    b.act("fetch", &[&theirs], "");
+    b.act("pull", &[&theirs], "");
+    b.check(theirs.join("fruta.txt").is_file(), "pull brings nothing");
+
+    // Two changes to the same line: the merge stops and is left.
+    b.act_on("switch", &[&ours], "refs/heads/vieja", "");
+    edit("otro kiwi\n");
+    b.act("commit", &[&ours], "conflicto");
+    b.act_on("switch", &[&ours], "refs/heads/main", "");
+    edit("mi kiwi\n");
+    b.act("commit", &[&ours], "conflicto mío");
+    let _ = b.try_act("merge", &[&ours], "refs/heads/vieja", "");
+    b.check(
+        ours.join(".git/MERGE_HEAD").exists(),
+        "there is no conflict to leave",
+    );
+    b.act("abort", &[&ours], "");
+    b.check(
+        !ours.join(".git/MERGE_HEAD").exists(),
+        "abort leaves the merge there",
+    );
+
+    let folder: PathBuf = ours.clone();
+    let shown = b
+        .plugin
+        .render_preview(&folder, true, std::time::Duration::from_secs(15));
+    b.previewed_folder();
+    match shown {
+        Ok(shown) => b.says("the preview of a repository", &shown, "main"),
+        Err(e) => b.check(false, format!("the preview of a repository: {e}")),
+    }
+    edit("cambiado\n");
+    let marks = b
+        .plugin
+        .folder_marks(&ours, std::time::Duration::from_secs(15));
+    b.check(
+        marks.is_ok_and(|m| m.contains_key("fruta.txt")),
+        "a changed file has no mark",
+    );
+}
+
+fn works(program: &str, args: &[&str]) -> bool {
+    let out = Command::new(program)
+        .args(args)
+        .stdin(Stdio::null())
+        .output();
+    out.is_ok_and(|o| o.status.success())
+}

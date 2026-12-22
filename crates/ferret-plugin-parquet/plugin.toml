@@ -1,7 +1,7 @@
 api = 2
 id = "official-parquet"
 name = "Parquet Data"
-version = "0.5.0"
+version = "0.6.0"
 description = "Shows the schema and the first rows of Parquet files."
 command = ["ferret-plugin-parquet"]
 requires = ["previewers", "blocks"]

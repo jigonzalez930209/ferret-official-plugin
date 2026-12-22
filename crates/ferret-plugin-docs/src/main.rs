@@ -1,159 +1,80 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
+//! Documents of a word processor as their pages, drawn by the engine of WordCraft.
 
-use std::fs;
 use std::path::Path;
 
-use craft_wordmodel::{Block, Document, Paragraph, Table};
-use ferret_plugin_sdk::{PreviewBlock, Response, StyledSpan, run_preview_plugin};
+use ferret_plugin_sdk::{Response, draw_pages, paged_text, run_plugin, tr};
+use image::{DynamicImage, RgbaImage};
+use wordcraft_doc::StoryRef;
+use wordcraft_layout::{DocLayout, LayoutCache, LayoutOptions, layout};
+use wordcraft_render::{RenderOptions, render_page};
 
-const MAX_BLOCKS: usize = 200;
+/// Pages shown at once.
+const MAX_PAGES: usize = 30;
+/// Enough to read them at full window.
+const WIDTH: f32 = 1100.0;
 
 fn main() {
-    run_preview_plugin(render);
+    run_plugin(&["preview/render"], |_, params| {
+        let path = params.path.as_deref().ok_or("Missing params.path")?;
+        render(path, &params.ferret.language)
+    });
 }
 
-fn render(path: &Path, _dark: bool) -> Result<Response, String> {
-    let bytes = fs::read(path).map_err(|e| format!("Cannot read {}: {e}", path.display()))?;
-    let ext = path
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or("")
-        .to_ascii_lowercase();
-    let doc = parse_document(&ext, &bytes)?;
-    Ok(document_to_response(&doc))
-}
-
-fn parse_document(ext: &str, bytes: &[u8]) -> Result<Document, String> {
-    match ext {
-        "docx" => {
-            craft_docx::read_with_password(bytes, None).map_err(|e| format!("DOCX error: {e}"))
+fn render(path: &Path, lang: &str) -> Result<Response, String> {
+    let doc = wordcraft_engine::io::open_path(path).map_err(|e| {
+        if wordcraft_engine::io::needs_password(&e) {
+            let why = tr(
+                lang,
+                "This document is protected with a password: open it to see it.",
+                "Este documento está protegido con contraseña: ábrelo para verlo.",
+            );
+            return why.to_owned();
         }
-        "doc" => craft_doc_binary::read(bytes).map_err(|e| format!("DOC error: {e}")),
-        "odt" => craft_odf::text::import(bytes),
-        "fodt" => craft_odf::text::import_flat(bytes),
-        "rtf" => craft_rtf::doc::import(bytes),
-        _ => Err(format!("Unsupported document extension: .{ext}")),
-    }
-}
-
-fn heading_level(para: &Paragraph) -> Option<u8> {
-    if let Some(lvl) = para.props.outline_level {
-        return Some(lvl.saturating_add(1).min(6));
-    }
-    let style = para.props.style.as_deref()?;
-    let lower = style.to_ascii_lowercase();
-    if let Some(rest) = lower.strip_prefix("heading") {
-        let num = rest.trim().parse::<u8>().unwrap_or(1);
-        return Some(num.clamp(1, 6));
-    }
-    if lower == "title" {
-        return Some(1);
-    }
-    if lower == "subtitle" {
-        return Some(2);
-    }
-    None
-}
-
-fn paragraph_spans(para: &Paragraph) -> Vec<StyledSpan> {
-    if para.runs.is_empty() {
-        let text = para.plain_text();
-        if text.is_empty() {
-            return Vec::new();
-        }
-        return vec![StyledSpan::plain(text)];
-    }
-    let text = para.plain_text();
-    let mut spans = Vec::new();
-    let mut offset = 0usize;
-    for run in &para.runs {
-        let end = offset.saturating_add(run.len).min(text.len());
-        if end > offset {
-            let slice = &text[offset..end];
-            if !slice.is_empty() {
-                spans.push(StyledSpan {
-                    text: slice.to_owned(),
-                    color: None,
-                    bold: run.props.bold.unwrap_or(false),
-                    italic: run.props.italic.unwrap_or(false),
-                    ..Default::default()
-                });
-            }
-        }
-        offset = end;
-    }
-    if offset < text.len() {
-        let tail = &text[offset..];
-        if !tail.is_empty() {
-            spans.push(StyledSpan::plain(tail));
-        }
-    }
-    spans
-}
-
-fn table_to_block(table: &Table) -> PreviewBlock {
-    let mut headers = Vec::new();
-    let mut rows = Vec::new();
-    for (r_idx, row) in table.rows.iter().take(60).enumerate() {
-        let cells: Vec<String> = row
-            .cells
-            .iter()
-            .take(16)
-            .map(|cell| {
-                cell.blocks
-                    .iter()
-                    .filter_map(|b| b.as_para().map(Paragraph::plain_text))
-                    .collect::<Vec<_>>()
-                    .join(" ")
-            })
-            .collect();
-        if r_idx == 0 {
-            headers = cells;
-        } else {
-            rows.push(cells);
-        }
-    }
-    PreviewBlock::Table {
-        title: None,
-        headers,
-        rows,
-    }
-}
-
-fn document_to_response(doc: &Document) -> Response {
-    let mut blocks = Vec::new();
-    for block in doc.body.iter().take(MAX_BLOCKS) {
-        match block.as_ref() {
-            Block::Para(para) => {
-                let plain = para.plain_text();
-                if plain.trim().is_empty() {
-                    continue;
-                }
-                if let Some(level) = heading_level(para) {
-                    blocks.push(PreviewBlock::Heading { level, text: plain });
-                } else if para.props.numbering.is_some() || para.props.list_item.is_some() {
-                    blocks.push(PreviewBlock::Item {
-                        ordered: false,
-                        index: None,
-                        checked: None,
-                        spans: paragraph_spans(para),
-                        depth: 0,
-                    });
-                } else {
-                    blocks.push(PreviewBlock::Paragraph {
-                        spans: paragraph_spans(para),
-                    });
-                }
-            }
-            Block::Table(table) => {
-                blocks.push(table_to_block(table));
-            }
-        }
-    }
-    Response {
-        blocks,
+        format!("Cannot read this document: {e}")
+    })?;
+    let options = LayoutOptions {
+        proofing: false,
+        // As it would be printed, with the changes accepted.
+        hide_deleted: true,
         ..Default::default()
+    };
+    let DocLayout { pages, index, .. } = layout(&doc, &mut LayoutCache::new(), &options);
+    let frames = draw_pages("document", pages.len().min(MAX_PAGES), |i| {
+        let page = &pages[i];
+        let scale = (WIDTH / page.w.max(1.0)).clamp(0.25, 3.0);
+        let drawn = render_page(&doc, page, scale, &RenderOptions::default());
+        RgbaImage::from_raw(drawn.width, drawn.height, drawn.to_straight())
+            .map(DynamicImage::ImageRgba8)
+            .ok_or_else(|| "Cannot draw a page".into())
+    })?;
+    // Each paragraph, also those of the tables, in the page where it begins.
+    let mut text = vec![String::new(); pages.len()];
+    let mut now = 0;
+    for path in doc.para_paths(StoryRef::Body) {
+        let Some(para) = doc.para(StoryRef::Body, &path) else {
+            continue;
+        };
+        if let Some((page, _)) = index.get(&(StoryRef::Body, path)).and_then(|p| p.first()) {
+            now = (*page).min(pages.len().saturating_sub(1));
+        }
+        // A page break inside it takes the rest to the next page.
+        for (i, piece) in para.plain_text().split('\u{c}').enumerate() {
+            if i > 0 {
+                now = (now + 1).min(pages.len().saturating_sub(1));
+            }
+            if let Some(out) = text.get_mut(now) {
+                out.push_str(piece);
+                out.push('\n');
+            }
+        }
     }
+    Ok(Response {
+        text: Some(paged_text(text)),
+        frames,
+        total_pages: u32::try_from(pages.len()).ok(),
+        ..Default::default()
+    })
 }
 
 #[cfg(test)]
@@ -161,17 +82,26 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parses_rtf_into_styled_blocks() {
+    fn a_document_as_its_pages() {
         let dir = tempfile::tempdir().unwrap();
         let rtf = dir.path().join("sample.rtf");
-        fs::write(&rtf, r"{\rtf1\ansi Hello \b Bold\b0  World}").unwrap();
-        let resp = render(&rtf, false).unwrap();
-        assert!(!resp.blocks.is_empty());
-        let PreviewBlock::Paragraph { spans } = &resp.blocks[0] else {
-            panic!("expected paragraph");
-        };
-        let joined: String = spans.iter().map(|s| s.text.as_str()).collect();
-        assert!(joined.contains("Hello"), "got: {joined}");
-        assert!(joined.contains("Bold"), "got: {joined}");
+        std::fs::write(
+            &rtf,
+            r"{\rtf1\ansi Hello \b Bold\b0  World\par\page Second one\par}",
+        )
+        .unwrap();
+        let resp = render(&rtf, "en").unwrap();
+        assert_eq!((resp.frames.len(), resp.total_pages), (2, Some(2)));
+        let text = resp.text.unwrap();
+        let pages: Vec<_> = text.split('\u{c}').collect();
+        assert!(pages[0].contains("Hello Bold World"), "{text:?}");
+        assert!(pages[1].contains("Second one"), "{text:?}");
+        // Paper is white and has something written.
+        let page = image::open(&resp.frames[0].path).unwrap().to_rgba8();
+        assert_eq!(page.get_pixel(2, 2).0, [255; 4]);
+        assert!(page.pixels().any(|p| p.0[0] < 100));
+        for f in resp.frames {
+            std::fs::remove_file(f.path).unwrap();
+        }
     }
 }

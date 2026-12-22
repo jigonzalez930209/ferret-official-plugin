@@ -1,65 +1,100 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+//! PDFs: their pages as pictures, and tools to merge, split, turn, shrink and protect them.
+
+mod pages;
+mod shrink;
+mod tools;
+
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
 
 use craft_pdf::interpret::InterpreterSettings;
 use craft_pdf::raster::{Options as RasterOptions, RenderCache, render as render_page};
-use ferret_plugin_sdk::{ImageFrame, Response, run_preview_plugin, write_rgba_png};
+use ferret_plugin_sdk::{Response, draw_pages, paged_text, run_plugin, tr};
+use image::{DynamicImage, RgbaImage};
 
-const MAX_PAGES: usize = 20;
-const TARGET_WIDTH: f32 = 880.0;
+const MAX_PAGES: usize = 30;
+const TARGET_WIDTH: f32 = 1100.0;
 
 fn main() {
-    run_preview_plugin(render);
+    run_plugin(&["preview/render", "action/run"], |method, params| {
+        if method == "action/run" {
+            return tools::run(params);
+        }
+        let path = params.path.as_deref().ok_or("Missing params.path")?;
+        render(path, &params.ferret.language)
+    });
 }
 
-fn render(path: &Path, _dark: bool) -> Result<Response, String> {
+fn render(path: &Path, lang: &str) -> Result<Response, String> {
     let bytes = fs::read(path).map_err(|e| format!("Cannot read {}: {e}", path.display()))?;
-    let pdf = craft_pdf::open(Arc::new(bytes), None).map_err(|e| format!("PDF open error: {e}"))?;
+    let bytes = Arc::new(bytes);
+    let pdf = craft_pdf::open(bytes.clone(), None).map_err(|e| {
+        // Its own words for a password are for programmers.
+        if format!("{e:?}").contains("Password") {
+            let why = tr(
+                lang,
+                "It is protected with a password. To see it here, remove it with PDF Tools… in its menu",
+                "Está protegido con contraseña. Para verlo aquí, quítasela con Herramientas PDF… en su menú",
+            );
+            return why.to_owned();
+        }
+        format!("PDF open error: {e}")
+    })?;
     let pages = pdf.pages();
     let total = pages.len();
-    let cache = RenderCache::new();
     let settings = InterpreterSettings::default();
-
-    let mut frames = Vec::with_capacity(total.min(MAX_PAGES));
-    for (i, page) in pages.iter().take(MAX_PAGES).enumerate() {
-        let (pw, _ph) = page.render_dimensions();
-        let base_w = pw.max(1.0);
-        let scale = (TARGET_WIDTH / base_w).clamp(0.5, 2.5);
+    let draw = |i: usize| {
+        let cache = RenderCache::new();
+        let page = &pages[i];
+        let (width, _) = page.render_dimensions();
+        let scale = (TARGET_WIDTH / width.max(1.0)).clamp(0.5, 2.5);
         let opts = RasterOptions {
             scale: [scale, scale],
             background: [255, 255, 255, 255],
             ..RasterOptions::default()
         };
+        // Over white paper nothing is left to see through.
         let raster = render_page(page, &cache, &settings, &opts)
             .map_err(|e| format!("PDF page {} render error: {e:?}", i + 1))?;
-        let mut rgba = raster.bytes().to_vec();
-        // Un-premultiply if needed (background is opaque white, so alpha == 255).
-        for px in rgba.as_chunks_mut::<4>().0 {
-            if px[3] > 0 && px[3] < 255 {
-                let af = f32::from(px[3]) / 255.0;
-                px[0] = (f32::from(px[0]) / af).min(255.0) as u8;
-                px[1] = (f32::from(px[1]) / af).min(255.0) as u8;
-                px[2] = (f32::from(px[2]) / af).min(255.0) as u8;
-            }
-        }
-        let frame_path = write_rgba_png("pdf", i, raster.width, raster.height, &rgba)?;
-        frames.push(ImageFrame {
-            path: frame_path,
-            delay_ms: 0,
-            width: raster.width,
-            height: raster.height,
-            label: Some(format!("Page {} of {total}", i + 1)),
-        });
-    }
-
+        RgbaImage::from_raw(raster.width, raster.height, raster.bytes().to_vec())
+            .map(DynamicImage::ImageRgba8)
+            .ok_or_else(|| "Cannot draw a page".into())
+    };
+    let shown = total.min(MAX_PAGES);
+    let frames = draw_pages("pdf", shown, draw)?;
     Ok(Response {
+        text: text(&bytes, shown),
         frames,
         total_pages: Some(total as u32),
         ..Default::default()
     })
+}
+
+/// The text of the pages shown, to find words in it and to copy it.
+fn text(bytes: &[u8], pages: usize) -> Option<String> {
+    /// Over this, reading everything again would take too long for a preview.
+    const MOST: usize = 40 << 20;
+    if bytes.len() > MOST {
+        return None;
+    }
+    // It must not take the pages away when it does not understand something.
+    let found = std::panic::catch_unwind(|| {
+        let doc = lopdf::Document::load_mem(bytes).ok()?;
+        let page = |n: usize| {
+            u32::try_from(n)
+                .ok()
+                .and_then(|n| doc.extract_text(&[n]).ok())
+                .unwrap_or_default()
+        };
+        Some(paged_text((1..=pages).map(page)))
+    });
+    found
+        .ok()
+        .flatten()
+        .filter(|t| t.chars().any(char::is_alphanumeric))
 }
 
 #[cfg(test)]
@@ -79,7 +114,7 @@ trailer<</Size 5/Root 1 0 R>>\nstartxref\n270\n%%EOF\n";
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("test.pdf");
         fs::write(&file, pdf_bytes).unwrap();
-        let resp = render(&file, false).unwrap();
+        let resp = render(&file, "en").unwrap();
         assert_eq!(resp.total_pages, Some(1));
         assert_eq!(resp.frames.len(), 1);
         assert!(resp.frames[0].path.is_file());

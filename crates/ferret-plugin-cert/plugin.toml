@@ -1,7 +1,7 @@
 api = 2
 id = "official-cert"
 name = "Certificates"
-version = "0.5.0"
+version = "0.6.0"
 description = "Shows subject, issuer, validity and fingerprint of PEM/DER certificates and chains. Private keys are never displayed."
 command = ["ferret-plugin-cert"]
 requires = ["previewers", "blocks"]

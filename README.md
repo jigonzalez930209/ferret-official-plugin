@@ -1,15 +1,24 @@
 # Ferret Official Plugins
 
-Official native preview plugins for [Ferret](https://github.com/jigonzalez930209/ferret), distributed as prebuilt binaries per OS and architecture.
+Official native plugins for [Ferret](https://github.com/jigonzalez930209/ferret), distributed as prebuilt binaries per OS and architecture.
 
 ## Included Plugins
 
 | Plugin | ID | Supported Formats |
 | --- | --- | --- |
-| Document Preview | `official-docs` | `.docx`, `.doc`, `.odt`, `.fodt`, `.rtf` |
+| Document Preview | `official-docs` | `.docx`, `.doc`, `.odt`, `.fodt`, `.rtf`, page by page |
 | SVG & Animated SVG | `official-svg` | `.svg`, `.svgz` (static & SMIL/CSS animated) |
-| Office & Spreadsheets | `official-office` | `.xlsx`, `.xlsm`, `.xls`, `.ods`, `.pptx`, `.ppt`, `.odp` |
-| PDF Preview | `official-pdf` | `.pdf` (multi-page rasterized) |
+| Office & Spreadsheets | `official-office` | `.xlsx`, `.xlsm`, `.xls`, `.ods` with their formats; `.pptx`, `.ppt`, `.odp` as slides |
+| PDF | `official-pdf` | `.pdf`: its pages, and tools to merge, extract, split, turn, shrink, protect and make one from images |
+| Text in Images | `official-ocr` | The text of images and scanned PDFs, read on the computer |
+| Electronic Invoices | `official-bills` | `.xml`, `.xsig` and PDFs with one inside: Facturae, UBL, CII / Factur-X, CFDI, FatturaPA, KSeF; many as an Excel table |
+| CAD Plans | `official-cad` | `.dxf`, `.dwg`: the drawing and its sheets |
+| Video and Audio | `official-media` | Make smaller, convert to MP4, cut, take out or remove the sound, GIF, picture. Needs FFmpeg |
+| Docker | `official-docker` | The services of a Compose project: state, start, stop, restart, logs. Needs Docker |
+| Origin of a Picture | `official-origin` | Content Credentials (C2PA) of pictures, videos, sounds and PDFs, and labels of AI generators, checked offline |
+| Encrypt with a Password | `official-encrypt` | Files and folders, in the open [`age`](https://age-encryption.org) format |
+| Compare Files | `official-compare` | Two texts, documents, PDFs or sheets, line by line |
+| 3D Models | `official-model` | `.stl`, `.3mf`, `.obj`, `.glb`, `.gltf`, `.ply` |
 | Markdown Preview | `official-markdown` | `.md`, `.markdown`, `.mdx` |
 | HTML Preview | `official-html` | `.html`, `.htm`, `.xhtml` |
 | Code Syntax Highlighting | `official-code` | Rust, Python, JS/TS, Go, C/C++, Java, Kotlin, C#, Ruby, PHP, Shell, TOML, YAML, JSON, CSS, SQL, Zig, Swift, and more |
@@ -50,6 +59,18 @@ and the last commits):
 It needs Git 2.31 or newer. It never asks for a password: use an SSH agent or a credential
 helper.
 
+## Third-party parts
+
+`official-ocr` includes two models of [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)
+(PP-OCRv5 mobile detection and Latin recognition), under the Apache License 2.0. Where they
+come from is in [`models/README.md`](crates/ferret-plugin-ocr/models/README.md).
+
+`official-docs`, `official-office` and `official-cad` draw with the engines of
+[ArtCraft](https://github.com/storytold/artcraft): WordCraft, DeckCraft, GridCraft and CADCraft.
+
+`official-origin` includes the trust lists of the C2PA Conformance Program, under CC BY 4.0.
+Where they come from is in [`trust/README.md`](crates/ferret-plugin-origin/trust/README.md).
+
 ## Development
 
 ```sh
@@ -60,6 +81,25 @@ cargo test --workspace
 
 To try every plugin inside Ferret, run `scripts/test-official-plugins.sh` from a
 [Ferret](https://github.com/jigonzalez930209/ferret) checkout next to this one.
+
+### End to end
+
+`e2e/` tries the plugins as people get them: packed as in a release, opened by the code of
+Ferret and in its sandbox. Each format is previewed and each action is run, and what it makes
+is checked. A plugin with a format or an action that nobody tries fails.
+
+```sh
+cargo build --release --workspace
+e2e/local.sh                    # all of them, with the Ferret next to this checkout
+e2e/local.sh official-pdf       # only one
+```
+
+On GitHub, [`e2e.yml`](.github/workflows/e2e.yml) does it on clean machines with Ubuntu 22.04,
+24.04 and 26.04 and Windows Server 2022 and 2025, and also inside the window of Ferret. A
+release publishes the same packages that were tried, and only if everything passes.
+
+For a new format, add `e2e/fixtures/sample.<ext>`; for a new action, its case in
+`e2e/src/actions.rs`.
 
 A plugin is a crate with a `plugin.toml` in `crates/`; the release workflow packages all
 of them and writes the tag's version in their manifests.

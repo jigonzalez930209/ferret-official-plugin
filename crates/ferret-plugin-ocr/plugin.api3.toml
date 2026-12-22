@@ -1,0 +1,26 @@
+# For Ferret 0.24 or newer. An older one reads plugin.toml.
+api = 3
+id = "official-ocr"
+name = "Text in Images"
+version = "0.6.0"
+description = "Copies the text of photos, screenshots and scanned PDFs. It reads it on this computer: nothing is sent anywhere."
+command = ["ferret-plugin-ocr"]
+requires = ["actions", "result-actions"]
+permissions = ["write"]
+
+[[actions]]
+id = "show"
+title = "Read the Text"
+titles = { es = "Leer el texto" }
+when = "file"
+extensions = ["png", "jpg", "jpeg", "webp", "bmp", "tif", "tiff", "gif", "pdf"]
+icon = "scan-text"
+timeout_secs = 600
+
+[[actions]]
+id = "save"
+title = "Save as a Text File"
+titles = { es = "Guardar como archivo de texto" }
+when = "result"
+icon = "download"
+timeout_secs = 600

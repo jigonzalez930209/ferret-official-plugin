@@ -1,7 +1,7 @@
 api = 2
 id = "official-docs"
 name = "Document Preview"
-version = "0.5.0"
+version = "0.6.0"
 description = "Previews Word (.docx, .doc), OpenDocument (.odt, .fodt), and Rich Text (.rtf) documents."
 command = ["ferret-plugin-docs"]
 requires = ["previewers", "blocks"]

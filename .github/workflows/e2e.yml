@@ -1,0 +1,191 @@
+# The plugins as people get them: packed as in a release and installed on clean machines
+# of each system, where every format and every action is tried. A release waits for this.
+name: End to end
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ferret:
+        description: Branch or tag of Ferret to test with. Empty, that of e2e/Cargo.toml
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        description: The version of the packages
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: package (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest one: what is built on a newer system does not start on it.
+          - { os: ubuntu-22.04, platform: linux-x86_64, exe: "" }
+          - { os: windows-2022, platform: windows-x86_64, exe: .exe }
+          # macOS is paused, as in Ferret.
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      ferret: ${{ steps.ferret.outputs.ref }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: v0-rust-${{ matrix.os }}
+          workspaces: |
+            .
+            e2e
+      - name: The Ferret to test with
+        id: ferret
+        env:
+          ASKED: ${{ inputs.ferret }}
+        run: |
+          ref=$(sed -nE 's/^ferret-plugins = .*(tag|rev) = "([^"]+)".*/\2/p' e2e/Cargo.toml)
+          if [ -n "$ASKED" ]; then
+            [[ $ASKED =~ ^[A-Za-z0-9._/-]+$ ]]
+            rev=$(git ls-remote https://github.com/jigonzalez930209/ferret "$ASKED" | cut -f1 | head -1)
+            sed -i -E "s/(tag|rev) = \"$ref\"/rev = \"${rev:?there is no $ASKED}\"/" e2e/Cargo.toml
+            ref=$rev
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+      - run: cargo build --release --workspace
+      - run: cargo clippy --release --manifest-path e2e/Cargo.toml -- -D warnings
+      - run: cargo build --release --manifest-path e2e/Cargo.toml
+      - name: Pack them
+        env:
+          VERSION: ${{ inputs.version || '0.0.0' }}
+        run: |
+          scripts/package.sh "$VERSION" ${{ matrix.platform }}
+          mkdir tester
+          cp -r e2e/target/release/e2e${{ matrix.exe }} e2e/fixtures tester/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: plugins-${{ matrix.platform }}
+          path: dist/*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tester-${{ matrix.platform }}
+          path: tester
+          retention-days: 3
+
+  machine:
+    name: ${{ matrix.system }}
+    needs: package
+    strategy:
+      # What fails on one system says nothing of the others.
+      fail-fast: false
+      matrix:
+        include:
+          - { system: Ubuntu 22.04, os: ubuntu-22.04, platform: linux-x86_64 }
+          - { system: Ubuntu 24.04, os: ubuntu-24.04, platform: linux-x86_64 }
+          - { system: Ubuntu 26.04, os: ubuntu-26.04, platform: linux-x86_64 }
+          - system: Windows Server 2022
+            os: windows-2022
+            platform: windows-x86_64
+            image: mcr.microsoft.com/windows/nanoserver:ltsc2022
+          - system: Windows Server 2025
+            os: windows-2025
+            platform: windows-x86_64
+            image: mcr.microsoft.com/windows/nanoserver:ltsc2025
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Neither the code nor Rust: only what a person would have.
+      - uses: actions/download-artifact@v8
+        with:
+          name: plugins-${{ matrix.platform }}
+          path: packages
+      - uses: actions/download-artifact@v8
+        with:
+          name: tester-${{ matrix.platform }}
+          path: tester
+      - name: What the plugins use (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bubblewrap ffmpeg git
+          # Ubuntu 24.04 and newer do not let bubblewrap make its sandbox without this.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          chmod +x tester/e2e
+          docker pull --quiet busybox:latest
+      - name: What the plugins use (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          choco install ffmpeg --yes --no-progress
+          docker pull --quiet ${{ matrix.image }}
+      - name: Try every plugin
+        env:
+          E2E_SYSTEM: ${{ matrix.system }}
+          E2E_STRICT: "1"
+          E2E_DOCKER_IMAGE: ${{ matrix.image || 'busybox:latest' }}
+          E2E_DOCKER_COMMAND: ${{ runner.os == 'Windows' && 'ping -t localhost' || 'sh -c "echo kiwi; sleep 600"' }}
+        run: tester/e2e packages tester/fixtures
+
+  app:
+    name: inside Ferret (${{ matrix.platform }})
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, platform: linux-x86_64 }
+          - { os: windows-2022, platform: windows-x86_64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Its samples come from the crates of the plugins.
+      - uses: actions/checkout@v7
+        with:
+          path: plugins
+      - uses: actions/checkout@v7
+        with:
+          repository: jigonzalez930209/ferret
+          ref: ${{ needs.package.outputs.ferret }}
+          path: ferret
+      - uses: actions/download-artifact@v8
+        with:
+          name: plugins-${{ matrix.platform }}
+          path: packages
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ferret
+      - name: What Ferret and the plugins use
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bubblewrap ffmpeg libxkbcommon-dev libwayland-dev mesa-vulkan-drivers
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - name: From the menu to the new file, in the window
+        env:
+          FERRET_OFFICIAL_PACKAGES: ${{ github.workspace }}/packages
+          FERRET_SHOTS: ${{ github.workspace }}/shots
+        run: |
+          mkdir -p shots
+          ferret/scripts/test-official-plugins.sh plugins
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: shots-${{ matrix.platform }}
+          path: shots
+          retention-days: 7
