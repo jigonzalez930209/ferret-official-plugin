@@ -1,7 +1,7 @@
 api = 2
 id = "official-csv"
 name = "CSV & Tables"
-version = "0.3.0"
+version = "0.4.0"
 description = "Shows CSV, TSV and JSON Lines files as a table."
 command = ["ferret-plugin-csv"]
 requires = ["previewers", "blocks"]

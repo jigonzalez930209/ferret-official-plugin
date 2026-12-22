@@ -1,7 +1,7 @@
 api = 2
 id = "official-git"
 name = "Git Viewer"
-version = "0.3.0"
+version = "0.4.0"
 description = "Shows branch, status and recent commits when a Git repository folder is selected."
 command = ["ferret-plugin-git"]
 requires = ["previewers", "blocks", "directories"]

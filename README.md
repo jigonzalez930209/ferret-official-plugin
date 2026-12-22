@@ -25,9 +25,30 @@ Official native preview plugins for [Ferret](https://github.com/jigonzalez930209
 | Parquet Data | `official-parquet` | `.parquet` (schema and first rows) |
 | Layered Images | `official-psd` | `.psd`, `.psb`, `.xcf`, `.kra`, `.ora` |
 | Certificates | `official-cert` | `.pem`, `.crt`, `.cer`, `.der` (private keys are never shown) |
-| Git Viewer | `official-git` | Git repository folders (never runs programs named in the repository's config) |
+| Git | `official-git` | Branches as a graph, the state of each file, commit, pull, push, branches, merges, stash, history, changes and blame. See [below](#git) |
 
 Install directly from Ferret via **Settings -> Plugins -> Official Plugins -> Refresh catalog**.
+
+## Git
+
+With Ferret 0.24 or newer (an older one only shows a preview with the branch, the state
+and the last commits):
+
+- **Graph**: every branch keeps its lane and color, as in
+  [Git Herder](https://github.com/jigonzalez930209/git-herder). Click a commit to see its
+  files; right-click for its actions; double-click a branch to switch to it.
+- **Folders**: each file shows its state (`M` modified, `A` added, `U` untracked, `!`
+  conflict), and a folder with changes inside has a dot.
+- **Actions**: stage, unstage, commit, fetch, pull, push, new branch or tag, switch, merge,
+  cherry-pick, revert, put changes aside and back, abort, clone and create.
+- **Nothing is lost**: there is no reset or force push, and only merged branches can be
+  deleted.
+- **Repositories are not trusted**: looking at one never runs the programs its config or
+  its hooks name. Before changing it, the plugin lists them and asks. The answer is
+  forgotten when the plugin is updated.
+
+It needs Git 2.31 or newer. It never asks for a password: use an SSH agent or a credential
+helper.
 
 ## Development
 
