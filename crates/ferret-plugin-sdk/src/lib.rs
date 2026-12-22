@@ -3,6 +3,7 @@
 
 pub mod html;
 
+use std::collections::BTreeMap;
 use std::io::{self, BufRead, Read, Write};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
@@ -77,6 +78,47 @@ pub enum PreviewBlock {
         depth: u8,
     },
     Rule,
+    /// A history with branches (only for a host with the `graph` capability).
+    Graph {
+        headers: Vec<String>,
+        rows: Vec<GraphRow>,
+    },
+}
+
+/// A row of a graph: its lines go from the top to the centre and from there to the
+/// bottom, as `[from lane, to lane, color]`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GraphRow {
+    pub id: String,
+    pub text: String,
+    pub lane: u16,
+    pub color: u16,
+    pub top: Vec<[u16; 3]>,
+    pub bottom: Vec<[u16; 3]>,
+    pub hollow: bool,
+    pub pending: bool,
+    pub badges: Vec<GraphBadge>,
+    pub columns: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GraphBadge {
+    pub id: String,
+    pub text: String,
+    /// `current`, `branch`, `remote`, `tag`, `stash` or `other`.
+    pub kind: String,
+}
+
+/// A short text next to the name of a file: `kind` is `success`, `warning`, `danger`
+/// or `muted`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Mark {
+    pub text: String,
+    pub kind: String,
+    pub tip: Option<String>,
 }
 
 impl PreviewBlock {
@@ -172,6 +214,11 @@ pub struct Response {
     pub blocks: Vec<PreviewBlock>,
     pub frames: Vec<ImageFrame>,
     pub total_pages: Option<u32>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub marks: BTreeMap<String, Mark>,
+    /// Ids of the actions to offer as buttons above the result.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub actions: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -179,14 +226,28 @@ struct RpcRequest {
     id: Option<serde_json::Value>,
     method: String,
     #[serde(default)]
-    params: PreviewParams,
+    params: Params,
 }
 
-#[derive(Default, Deserialize)]
+/// What a request is about; each method fills only its own fields.
+#[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
-struct PreviewParams {
-    path: Option<PathBuf>,
-    dark: bool,
+pub struct Params {
+    pub path: Option<PathBuf>,
+    pub dark: bool,
+    pub action: String,
+    pub paths: Vec<PathBuf>,
+    pub target: Option<String>,
+    pub input: Option<String>,
+    pub ferret: Host,
+}
+
+/// What the Ferret that asks can do.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Host {
+    pub capabilities: Vec<String>,
+    pub language: String,
 }
 
 #[derive(Serialize)]
@@ -245,8 +306,16 @@ pub fn image_frame(
     })
 }
 
-/// Runs a single-request JSON-RPC 2.0 `preview/render` loop over stdin/stdout.
+/// Answers one `preview/render` request from stdin.
 pub fn run_preview_plugin(handler: impl Fn(&Path, bool) -> Result<Response, String>) {
+    run_plugin(&["preview/render"], |_, params| {
+        let path = params.path.as_deref().ok_or("Missing params.path")?;
+        handler(path, params.dark)
+    });
+}
+
+/// Answers one request from stdin, of any of `methods`.
+pub fn run_plugin(methods: &[&str], handler: impl Fn(&str, &Params) -> Result<Response, String>) {
     let stdin = io::stdin();
     let mut line = String::new();
     if stdin.lock().read_line(&mut line).is_err() || line.trim().is_empty() {
@@ -255,16 +324,12 @@ pub fn run_preview_plugin(handler: impl Fn(&Path, bool) -> Result<Response, Stri
     let reply = match serde_json::from_str::<RpcRequest>(&line) {
         Ok(req) => {
             let id = req.id.unwrap_or(serde_json::Value::Null);
-            if req.method != "preview/render" {
+            if !methods.contains(&req.method.as_str()) {
                 write_error(id, -32601, format!("Unsupported method: {}", req.method));
                 return;
             }
-            let Some(path) = req.params.path else {
-                write_error(id, -32602, "Missing params.path".to_owned());
-                return;
-            };
             // A damaged file must not take the plugin down without an answer.
-            let outcome = catch_unwind(AssertUnwindSafe(|| handler(&path, req.params.dark)))
+            let outcome = catch_unwind(AssertUnwindSafe(|| handler(&req.method, &req.params)))
                 .unwrap_or_else(|_| {
                     Err("This file is damaged or uses an unsupported feature".into())
                 });

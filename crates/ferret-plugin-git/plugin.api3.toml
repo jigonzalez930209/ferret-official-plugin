@@ -1,0 +1,261 @@
+# For Ferret 0.24 or newer. An older one reads plugin.toml, which only has the preview.
+api = 3
+id = "official-git"
+name = "Git"
+version = "0.4.0"
+description = "The branches of a repository as a graph, the state of each file, and commit, pull, push, branches, merges, history and changes."
+command = ["ferret-plugin-git"]
+requires = ["previewers", "blocks", "directories", "actions", "graph", "marks", "repository", "input", "result-actions"]
+permissions = ["exec", "write", "network"]
+marks = true
+
+[[previewers]]
+directories = true
+
+# The folder open in Ferret ---------------------------------------------------
+
+[[actions]]
+id = "graph"
+title = "Git: Branches and History"
+titles = { es = "Git: ramas e historial" }
+when = "background"
+repository = "inside"
+icon = "git-graph"
+toolbar = true
+reads = true
+
+[[actions]]
+id = "commit"
+title = "Commit…"
+titles = { es = "Confirmar (commit)…" }
+when = "background"
+repository = "inside"
+icon = "git-commit-horizontal"
+input = "Message (commits what is staged, or everything if nothing is)"
+inputs = { es = "Mensaje (confirma lo preparado, o todo si no hay nada preparado)" }
+timeout_secs = 300
+
+[[actions]]
+id = "pull"
+title = "Pull"
+titles = { es = "Traer (pull)" }
+when = "background"
+repository = "inside"
+icon = "arrow-down"
+timeout_secs = 300
+
+[[actions]]
+id = "push"
+title = "Push"
+titles = { es = "Enviar (push)" }
+when = "background"
+repository = "inside"
+icon = "arrow-up"
+timeout_secs = 300
+
+[[actions]]
+id = "init"
+title = "Create Git Repository Here"
+titles = { es = "Crear un repositorio Git aquí" }
+when = "background"
+repository = "outside"
+icon = "git-branch"
+
+[[actions]]
+id = "clone"
+title = "Clone Git Repository…"
+titles = { es = "Clonar un repositorio Git…" }
+when = "background"
+repository = "outside"
+icon = "download"
+input = "Address (https://… or git@…)"
+inputs = { es = "Dirección (https://… o git@…)" }
+timeout_secs = 600
+
+# Selected files and folders --------------------------------------------------
+
+[[actions]]
+id = "stage"
+title = "Git: Stage"
+titles = { es = "Git: preparar" }
+when = "any"
+repository = "inside"
+icon = "plus"
+
+[[actions]]
+id = "unstage"
+title = "Git: Unstage"
+titles = { es = "Git: quitar de lo preparado" }
+when = "any"
+repository = "inside"
+icon = "minus"
+
+[[actions]]
+id = "changes"
+title = "Git: Show Changes"
+titles = { es = "Git: ver cambios" }
+when = "any"
+repository = "inside"
+icon = "file-diff"
+reads = true
+
+[[actions]]
+id = "history"
+title = "Git: History"
+titles = { es = "Git: historial" }
+when = "any"
+repository = "inside"
+icon = "history"
+reads = true
+
+[[actions]]
+id = "blame"
+title = "Git: Who Changed Each Line"
+titles = { es = "Git: quién cambió cada línea" }
+when = "file"
+repository = "inside"
+icon = "user"
+reads = true
+
+# Buttons over the graph ------------------------------------------------------
+
+[[actions]]
+id = "fetch"
+title = "Fetch"
+titles = { es = "Consultar (fetch)" }
+when = "result"
+repository = "inside"
+icon = "refresh-cw"
+timeout_secs = 300
+
+[[actions]]
+id = "new-branch"
+title = "New Branch…"
+titles = { es = "Rama nueva…" }
+when = "result"
+repository = "inside"
+icon = "git-branch"
+input = "Name"
+inputs = { es = "Nombre" }
+
+[[actions]]
+id = "stash"
+title = "Put Changes Aside"
+titles = { es = "Guardar cambios aparte" }
+when = "result"
+repository = "inside"
+icon = "archive"
+
+[[actions]]
+id = "stash-pop"
+title = "Bring Changes Back"
+titles = { es = "Recuperar lo guardado" }
+when = "result"
+repository = "inside"
+icon = "archive"
+
+[[actions]]
+id = "abort"
+title = "Abort"
+titles = { es = "Abortar" }
+when = "result"
+repository = "inside"
+icon = "circle-x"
+confirm = "The files go back to how they were before it started. What you fixed in the conflicts is lost."
+confirms = { es = "Los archivos vuelven a como estaban antes de empezar. Se pierde lo que hayas corregido en los conflictos." }
+
+[[actions]]
+id = "trust"
+title = "Trust This Repository"
+titles = { es = "Confiar en este repositorio" }
+when = "result"
+repository = "inside"
+icon = "check"
+confirm = "Its programs will run with your permissions when you commit, switch branch and so on."
+confirms = { es = "Sus programas se ejecutarán con tus permisos al confirmar, cambiar de rama, etc." }
+
+# Branches and tags in the graph (the first one also with a double click) ------
+
+[[actions]]
+id = "switch"
+title = "Switch to {name}"
+titles = { es = "Cambiar a {name}" }
+when = "badge"
+badges = ["branch", "remote"]
+repository = "inside"
+icon = "check"
+
+[[actions]]
+id = "merge"
+title = "Merge {name} into the Current Branch"
+titles = { es = "Fusionar {name} en la rama actual" }
+when = "badge"
+badges = ["branch", "remote", "tag"]
+repository = "inside"
+icon = "git-merge"
+
+[[actions]]
+id = "delete-branch"
+title = "Delete {name}"
+titles = { es = "Eliminar {name}" }
+when = "badge"
+badges = ["branch"]
+repository = "inside"
+icon = "trash-2"
+confirm = "The branch {name} is deleted from this computer, if all its commits are in another one."
+confirms = { es = "Se elimina la rama {name} de este equipo, si todos sus commits están en otra." }
+
+# Commits in the graph --------------------------------------------------------
+
+[[actions]]
+id = "show"
+title = "Show Changes"
+titles = { es = "Ver cambios" }
+when = "row"
+repository = "inside"
+icon = "file-diff"
+reads = true
+
+[[actions]]
+id = "branch-here"
+title = "New Branch Here…"
+titles = { es = "Rama nueva aquí…" }
+when = "row"
+repository = "inside"
+icon = "git-branch"
+input = "Name"
+inputs = { es = "Nombre" }
+
+[[actions]]
+id = "tag-here"
+title = "New Tag Here…"
+titles = { es = "Etiqueta nueva aquí…" }
+when = "row"
+repository = "inside"
+icon = "tag"
+input = "Name"
+inputs = { es = "Nombre" }
+
+[[actions]]
+id = "checkout-here"
+title = "Go to This Commit"
+titles = { es = "Ir a este commit" }
+when = "row"
+repository = "inside"
+icon = "git-commit-horizontal"
+
+[[actions]]
+id = "cherry-pick"
+title = "Copy {name} to the Current Branch"
+titles = { es = "Copiar {name} a la rama actual" }
+when = "row"
+repository = "inside"
+icon = "copy"
+
+[[actions]]
+id = "revert"
+title = "Undo {name} with a New Commit"
+titles = { es = "Deshacer {name} con un commit nuevo" }
+when = "row"
+repository = "inside"
+icon = "undo-2"

@@ -22,17 +22,18 @@ jobs:
             platform: windows-x86_64
             ext: zip
             bin_ext: .exe
-          - os: macos-15
-            platform: macos-aarch64
-            ext: tar.gz
-            bin_ext: ""
-          - os: macos-15-intel
-            platform: macos-x86_64
-            ext: tar.gz
-            bin_ext: ""
+          # macOS is paused, as in Ferret.
+          # - os: macos-15
+          #   platform: macos-aarch64
+          #   ext: tar.gz
+          #   bin_ext: ""
+          # - os: macos-15-intel
+          #   platform: macos-x86_64
+          #   ext: tar.gz
+          #   bin_ext: ""
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
 
@@ -53,17 +54,22 @@ jobs:
             cp "target/release/${pkg}${{ matrix.bin_ext }}" "$STAGE/"
             # Ferret compares this version with the catalog's to offer updates.
             sed -E "s/^version = \".*\"/version = \"${VER}\"/" "$manifest" > "$STAGE/plugin.toml"
+            # A second manifest, for the versions of Ferret that know more.
+            NEWER="crates/$pkg/plugin.api3.toml"
+            if [ -f "$NEWER" ]; then
+              sed -E "s/^version = \".*\"/version = \"${VER}\"/" "$NEWER" > "$STAGE/plugin.api3.toml"
+            fi
             if [ -n "${{ matrix.bin_ext }}" ]; then
-              sed -i.bak -E "s/command = \[\"${pkg}\"\]/command = [\"${pkg}${{ matrix.bin_ext }}\"]/" "$STAGE/plugin.toml"
-              rm -f "$STAGE/plugin.toml.bak"
-              (cd "$STAGE" && 7z a -tzip "../../dist/${ID}-${VER}-${{ matrix.platform }}.zip" "${pkg}${{ matrix.bin_ext }}" plugin.toml >/dev/null)
+              sed -i.bak -E "s/command = \[\"${pkg}\"\]/command = [\"${pkg}${{ matrix.bin_ext }}\"]/" "$STAGE"/plugin*.toml
+              rm -f "$STAGE"/*.bak
+              (cd "$STAGE" && 7z a -tzip "../../dist/${ID}-${VER}-${{ matrix.platform }}.zip" "${pkg}${{ matrix.bin_ext }}" plugin*.toml >/dev/null)
             else
-              tar -C "$STAGE" -czf "dist/${ID}-${VER}-${{ matrix.platform }}.tar.gz" "${pkg}" plugin.toml
+              tar -C "$STAGE" -czf "dist/${ID}-${VER}-${{ matrix.platform }}.tar.gz" "${pkg}" $(cd "$STAGE" && ls plugin*.toml)
             fi
             rm -rf "$STAGE"
           done
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: plugins-${{ matrix.platform }}
           path: dist/*
@@ -72,8 +78,8 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
           merge-multiple: true
@@ -130,7 +136,7 @@ jobs:
           (artifacts / "plugins.json").write_text(json.dumps({"plugins": plugins}, indent=2) + "\n")
           PY
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: artifacts/*
           generate_release_notes: true

@@ -965,7 +965,7 @@ checksum = "b97b65636e5b9ef369943878ac74335ba1c55c1cb6adbf1e2c293c624248d693"
 
 [[package]]
 name = "ferret-plugin-cert"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "ferret-plugin-sdk",
  "sha2",
@@ -975,7 +975,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-code"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "ferret-plugin-sdk",
  "syntect",
@@ -985,7 +985,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-comic"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "ferret-plugin-sdk",
  "image",
@@ -996,7 +996,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-csv"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "csv",
  "ferret-plugin-sdk",
@@ -1006,7 +1006,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-docs"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "craft-doc-binary",
  "craft-docx",
@@ -1019,7 +1019,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-epub"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "ferret-plugin-sdk",
  "image",
@@ -1030,7 +1030,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-font"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "ferret-plugin-sdk",
  "fontdue",
@@ -1041,7 +1041,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-git"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "ferret-plugin-sdk",
  "tempfile",
@@ -1049,7 +1049,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-html"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "ferret-plugin-sdk",
  "tempfile",
@@ -1057,7 +1057,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-markdown"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "ferret-plugin-sdk",
  "pulldown-cmark",
@@ -1068,7 +1068,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-notebook"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "ferret-plugin-sdk",
  "serde_json",
@@ -1077,7 +1077,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-office"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "craft-ods",
  "craft-ppt-binary",
@@ -1093,7 +1093,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-package"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "ferret-plugin-sdk",
  "flate2",
@@ -1107,7 +1107,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-parquet"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "ferret-plugin-sdk",
  "parquet",
@@ -1116,7 +1116,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-pdf"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "craft-pdf",
  "ferret-plugin-sdk",
@@ -1125,7 +1125,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-psd"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "ferret-plugin-sdk",
  "flate2",
@@ -1136,7 +1136,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-raw"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "ferret-plugin-sdk",
  "image",
@@ -1145,7 +1145,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-sdk"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "image",
  "serde",
@@ -1154,7 +1154,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-sqlite"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "ferret-plugin-sdk",
  "rusqlite",
@@ -1163,7 +1163,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-svg"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "ferret-plugin-sdk",
  "flate2",
@@ -1178,7 +1178,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-torrent"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "ferret-plugin-sdk",
  "tempfile",
