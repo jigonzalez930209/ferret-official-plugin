@@ -40,7 +40,8 @@ pub fn explained(error: String, l: Lang) -> String {
             "It needs to know who you are: set up an SSH key or a Git credential helper.",
             "Necesita saber quién eres: configura una clave SSH o un gestor de credenciales de Git.",
         )
-    } else if error.contains("divergent branches") {
+    } else if error.contains("divergent branches") || error.contains("Not possible to fast-forward")
+    {
         l.t(
             "Both sides have new commits: merge the remote branch from the graph.",
             "Hay commits nuevos en los dos lados: fusiona la rama remota desde el grafo.",

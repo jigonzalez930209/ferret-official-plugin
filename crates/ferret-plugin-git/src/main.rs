@@ -433,6 +433,8 @@ mod tests {
             "{seen}"
         );
         commit(&two, "c", "1", "apart");
+        // Without this, it depends on the config of the computer (Git for Windows merges).
+        run(&two, &["config", "pull.ff", "only"]);
         let e = act(&[&two], "pull", "", "").unwrap_err();
         assert!(e.starts_with("Both sides have new commits"), "{e}");
         act(&[&two], "merge", "refs/remotes/origin/main", "").unwrap();
