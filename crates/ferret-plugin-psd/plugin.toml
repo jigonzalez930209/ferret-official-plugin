@@ -1,7 +1,7 @@
 api = 2
 id = "official-psd"
 name = "Layered Images"
-version = "0.4.0"
+version = "0.5.0"
 description = "Shows Photoshop, GIMP, Krita and OpenRaster images flattened."
 command = ["ferret-plugin-psd"]
 requires = ["previewers", "frames", "blocks"]

@@ -51,7 +51,7 @@ jobs:
             ID=$(grep -m1 '^id =' "crates/$pkg/plugin.toml" | sed -E 's/^id = "(.*)"/\1/')
             STAGE="dist/stage-$ID"
             mkdir -p "$STAGE"
-            cp "target/release/${pkg}${{ matrix.bin_ext }}" "$STAGE/"
+            cp "target/release/${pkg}${{ matrix.bin_ext }}" crates/"$pkg"/help*.md "$STAGE/"
             # Ferret compares this version with the catalog's to offer updates.
             sed -E "s/^version = \".*\"/version = \"${VER}\"/" "$manifest" > "$STAGE/plugin.toml"
             # A second manifest, for the versions of Ferret that know more.
@@ -62,9 +62,9 @@ jobs:
             if [ -n "${{ matrix.bin_ext }}" ]; then
               sed -i.bak -E "s/command = \[\"${pkg}\"\]/command = [\"${pkg}${{ matrix.bin_ext }}\"]/" "$STAGE"/plugin*.toml
               rm -f "$STAGE"/*.bak
-              (cd "$STAGE" && 7z a -tzip "../../dist/${ID}-${VER}-${{ matrix.platform }}.zip" "${pkg}${{ matrix.bin_ext }}" plugin*.toml >/dev/null)
+              (cd "$STAGE" && 7z a -tzip "../../dist/${ID}-${VER}-${{ matrix.platform }}.zip" "${pkg}${{ matrix.bin_ext }}" plugin*.toml help*.md >/dev/null)
             else
-              tar -C "$STAGE" -czf "dist/${ID}-${VER}-${{ matrix.platform }}.tar.gz" "${pkg}" $(cd "$STAGE" && ls plugin*.toml)
+              tar -C "$STAGE" -czf "dist/${ID}-${VER}-${{ matrix.platform }}.tar.gz" "${pkg}" $(cd "$STAGE" && ls plugin*.toml help*.md)
             fi
             rm -rf "$STAGE"
           done
