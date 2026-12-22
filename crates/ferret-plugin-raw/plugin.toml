@@ -1,7 +1,7 @@
 api = 2
 id = "official-raw"
 name = "Camera RAW"
-version = "0.4.0"
+version = "0.5.0"
 description = "Shows the embedded JPEG preview of CR2, CR3, NEF, ARW, DNG, ORF, RW2 and RAF files."
 command = ["ferret-plugin-raw"]
 requires = ["previewers", "blocks", "frames"]
