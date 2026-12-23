@@ -129,12 +129,19 @@ jobs:
           # Ubuntu 24.04 and newer do not let bubblewrap make its sandbox without this.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
           chmod +x tester/e2e
-          docker pull --quiet busybox:latest
+          docker pull --quiet busybox:latest || { sleep 15; docker pull --quiet busybox:latest; }
       - name: What the plugins use (Windows)
         if: runner.os == 'Windows'
         run: |
-          choco install ffmpeg --yes --no-progress
-          docker pull --quiet ${{ matrix.image }}
+          again() { for _ in 1 2 3; do "$@" && return; sleep 15; done; return 1; }
+          again choco install ffmpeg --yes --no-progress
+          # Sometimes its service has not started yet.
+          for _ in $(seq 20); do
+            docker info >/dev/null 2>&1 && break
+            net start docker >/dev/null 2>&1 || true
+            sleep 3
+          done
+          again docker pull --quiet ${{ matrix.image }}
       - name: Try every plugin
         env:
           E2E_SYSTEM: ${{ matrix.system }}
