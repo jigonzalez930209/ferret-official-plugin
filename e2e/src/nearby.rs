@@ -3,10 +3,13 @@
 use std::collections::BTreeMap;
 use std::io::{Read as _, Write as _};
 use std::net::{Ipv4Addr, SocketAddrV4, TcpListener, TcpStream, UdpSocket};
-use std::path::Path;
-use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+#[cfg(target_os = "linux")]
+use std::{
+    path::Path,
+    process::{Child, Command, Stdio},
+};
 
 use ferret_plugins::{PreviewBlock, Response};
 use serde_json::{Value, json};
