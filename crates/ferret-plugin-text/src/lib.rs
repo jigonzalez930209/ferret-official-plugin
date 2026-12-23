@@ -1,4 +1,4 @@
-//! The text of a file, line by line, to compare it with that of another.
+//! The text of a file, line by line: documents, sheets, PDFs and plain text.
 use std::io::{Cursor, Read as _};
 use std::path::Path;
 

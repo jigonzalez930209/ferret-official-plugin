@@ -8,7 +8,9 @@
 //! needs its case. The table goes to `GITHUB_STEP_SUMMARY` when there is one.
 mod actions;
 mod bench;
+mod nearby;
 mod previews;
+mod talker;
 mod unpack;
 
 use std::path::PathBuf;

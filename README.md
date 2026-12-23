@@ -18,6 +18,9 @@ Official native plugins for [Ferret](https://github.com/jigonzalez930209/ferret)
 | Origin of a Picture | `official-origin` | Content Credentials (C2PA) of pictures, videos, sounds and PDFs, and labels of AI generators, checked offline |
 | Encrypt with a Password | `official-encrypt` | Files and folders, in the open [`age`](https://age-encryption.org) format |
 | Compare Files | `official-compare` | Two texts, documents, PDFs or sheets, line by line |
+| Local AI Assistant | `official-assistant` | Summarize, ask, suggest names and folders, with a model on the computer: Ollama, LM Studio, llama.cpp. It only proposes |
+| Send to a Nearby Device | `official-nearby` | Files and folders, to a phone or a computer with [LocalSend](https://localsend.org) |
+| Subtitles and Transcription | `official-transcribe` | What is said in videos and recordings, as `.srt` or `.txt`, and translated to English. Needs FFmpeg |
 | 3D Models | `official-model` | `.stl`, `.3mf`, `.obj`, `.glb`, `.gltf`, `.ply` |
 | Markdown Preview | `official-markdown` | `.md`, `.markdown`, `.mdx` |
 | HTML Preview | `official-html` | `.html`, `.htm`, `.xhtml` |

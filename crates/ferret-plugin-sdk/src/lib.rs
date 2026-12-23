@@ -8,6 +8,8 @@ use std::io::{self, BufRead, Read, Write};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
@@ -83,6 +85,27 @@ pub enum PreviewBlock {
         headers: Vec<String>,
         rows: Vec<GraphRow>,
     },
+    /// Things to choose from (only for a host with the `choices` capability).
+    Choices {
+        items: Vec<Choice>,
+    },
+}
+
+/// Something to choose: its button runs `action` with `id` as the target.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Choice {
+    pub id: String,
+    pub title: String,
+    pub detail: String,
+    pub action: String,
+}
+
+/// A file to rename or to move, which Ferret does if the user agrees.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Change {
+    pub from: PathBuf,
+    pub to: PathBuf,
 }
 
 /// A row of a graph: its lines go from the top to the centre and from there to the
@@ -257,6 +280,8 @@ pub struct Response {
     /// Ids of the actions to offer as buttons above the result.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub actions: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub changes: Vec<Change>,
 }
 
 #[derive(Deserialize)]
@@ -286,6 +311,40 @@ pub struct Params {
 pub struct Host {
     pub capabilities: Vec<String>,
     pub language: String,
+}
+
+impl Host {
+    /// Tells Ferret how far the work is, from 0 to 1 when it is known. It also shows that
+    /// the plugin is alive: its time to answer starts again.
+    pub fn progress(&self, done: Option<f32>, text: &str) {
+        static LAST: Mutex<Option<(Instant, String)>> = Mutex::new(None);
+        if !self.capabilities.iter().any(|c| c == "progress") {
+            return;
+        }
+        let mut last = LAST.lock().unwrap_or_else(PoisonError::into_inner);
+        let soon = Duration::from_millis(100);
+        if matches!(&*last, Some((at, said)) if at.elapsed() < soon && said == text) {
+            return;
+        }
+        *last = Some((Instant::now(), text.to_owned()));
+        let line = serde_json::json!({
+            "method": "progress",
+            "params": { "done": done, "text": text },
+        });
+        let mut out = io::stdout().lock();
+        if writeln!(out, "{line}").and_then(|()| out.flush()).is_err() {
+            // Ferret is not there any more: nobody waits for this.
+            std::process::exit(1);
+        }
+    }
+}
+
+/// The folder of the plugin for what its updates must keep.
+pub fn data_dir() -> Result<PathBuf, String> {
+    std::env::var_os("FERRET_PLUGIN_DATA")
+        .map(PathBuf::from)
+        .filter(|d| d.is_dir())
+        .ok_or_else(|| "There is no folder for the data of this plugin".into())
 }
 
 #[derive(Serialize)]

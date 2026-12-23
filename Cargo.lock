@@ -510,12 +510,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "bindgen"
+version = "0.72.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "993776b509cfb49c750f11b8f07a46fa23e0a1386ffc01fb1e7d343efc387895"
+dependencies = [
+ "bitflags 2.13.2",
+ "cexpr",
+ "clang-sys",
+ "itertools 0.13.0",
+ "log",
+ "prettyplease",
+ "proc-macro2",
+ "quote",
+ "regex",
+ "rustc-hash",
+ "shlex 1.3.0",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "bit-set"
 version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "08807e080ed7f9d5433fa9b275196cfc35414f66a0c79d864dc51a0d825231a3"
 dependencies = [
- "bit-vec",
+ "bit-vec 0.8.0",
 ]
 
 [[package]]
@@ -523,6 +543,15 @@ name = "bit-vec"
 version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5e764a1d40d510daf35e07be9eb06e75770908c27d411ee6c92109c9840eaaf7"
+
+[[package]]
+name = "bit-vec"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b71798fca2c1fe1086445a7258a4bc81e6e49dcd24c8d0dd9a1e57395b603f51"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "bit_field"
@@ -1045,7 +1074,7 @@ dependencies = [
  "find-msvc-tools",
  "jobserver",
  "libc",
- "shlex",
+ "shlex 2.0.1",
 ]
 
 [[package]]
@@ -1055,6 +1084,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "060303ef31ef4a522737e1b1ab68c67916f2a787bb2f4f54f383279adba962b5"
 dependencies = [
  "slab",
+]
+
+[[package]]
+name = "cexpr"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6fac387a98bb7c37292057cffc56d62ecb629900026402633ae9160df93a8766"
+dependencies = [
+ "nom 7.1.3",
 ]
 
 [[package]]
@@ -1168,6 +1206,17 @@ dependencies = [
  "crypto-common 0.2.2",
  "inout",
  "zeroize",
+]
+
+[[package]]
+name = "clang-sys"
+version = "1.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "157a8ba7b480713b56f4c09fd13fc3e0a22a5dfab8097ba61cbc5feef950788a"
+dependencies = [
+ "glob",
+ "libc",
+ "libloading",
 ]
 
 [[package]]
@@ -3456,8 +3505,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b97b65636e5b9ef369943878ac74335ba1c55c1cb6adbf1e2c293c624248d693"
 
 [[package]]
+name = "ferret-plugin-assistant"
+version = "0.7.0"
+dependencies = [
+ "ferret-plugin-sdk",
+ "ferret-plugin-text",
+ "pulldown-cmark",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "ureq",
+]
+
+[[package]]
 name = "ferret-plugin-bills"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "ferret-plugin-sdk",
  "lopdf 0.48.0",
@@ -3469,7 +3531,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-cad"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "cadcraft-color",
  "cadcraft-doc",
@@ -3484,7 +3546,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-cert"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "ferret-plugin-sdk",
  "sha2 0.11.3",
@@ -3494,7 +3556,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-code"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "ferret-plugin-sdk",
  "syntect",
@@ -3504,7 +3566,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-comic"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "ferret-plugin-sdk",
  "image",
@@ -3515,13 +3577,10 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-compare"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
- "calamine",
- "encoding_rs",
  "ferret-plugin-sdk",
- "lopdf 0.48.0",
- "quick-xml 0.38.4",
+ "ferret-plugin-text",
  "similar",
  "tempfile",
  "zip 4.6.1",
@@ -3529,7 +3588,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-csv"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "csv",
  "ferret-plugin-sdk",
@@ -3539,7 +3598,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-docker"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "ferret-plugin-sdk",
  "serde",
@@ -3549,7 +3608,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-docs"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "ferret-plugin-sdk",
  "image",
@@ -3562,7 +3621,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-encrypt"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "age",
  "ferret-plugin-sdk",
@@ -3572,7 +3631,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-epub"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "ferret-plugin-sdk",
  "image",
@@ -3583,7 +3642,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-font"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "ferret-plugin-sdk",
  "fontdue",
@@ -3594,7 +3653,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-git"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "ferret-plugin-sdk",
  "tempfile",
@@ -3602,7 +3661,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-html"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "ferret-plugin-sdk",
  "tempfile",
@@ -3610,7 +3669,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-markdown"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "ferret-plugin-sdk",
  "pulldown-cmark",
@@ -3621,7 +3680,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-media"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "ferret-plugin-sdk",
  "serde",
@@ -3631,7 +3690,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-model"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "base64 0.22.1",
  "ferret-plugin-sdk",
@@ -3643,8 +3702,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "ferret-plugin-nearby"
+version = "0.7.0"
+dependencies = [
+ "ferret-plugin-sdk",
+ "if-addrs",
+ "rcgen",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "socket2",
+ "tempfile",
+]
+
+[[package]]
 name = "ferret-plugin-notebook"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "ferret-plugin-sdk",
  "serde_json",
@@ -3653,7 +3727,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-ocr"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "craft-pdf 0.1.0 (git+https://github.com/storytold/craft-libs?rev=c09cc994ba803972cbf7ae7f0c911035a6f43ce4)",
  "ferret-plugin-sdk",
@@ -3665,7 +3739,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-office"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "deckcraft-engine",
  "deckcraft-model",
@@ -3682,7 +3756,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-origin"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "c2pa",
  "ferret-plugin-sdk",
@@ -3692,7 +3766,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-package"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "ferret-plugin-sdk",
  "flate2",
@@ -3706,7 +3780,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-parquet"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "ferret-plugin-sdk",
  "parquet",
@@ -3715,7 +3789,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-pdf"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "craft-pdf 0.1.0 (git+https://github.com/storytold/craft-libs?rev=c09cc994ba803972cbf7ae7f0c911035a6f43ce4)",
  "ferret-plugin-sdk",
@@ -3727,7 +3801,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-psd"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "ferret-plugin-sdk",
  "flate2",
@@ -3738,7 +3812,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-raw"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "ferret-plugin-sdk",
  "image",
@@ -3747,7 +3821,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-sdk"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "image",
  "serde",
@@ -3757,7 +3831,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-sqlite"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "ferret-plugin-sdk",
  "rusqlite",
@@ -3766,7 +3840,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-svg"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "ferret-plugin-sdk",
  "flate2",
@@ -3780,11 +3854,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "ferret-plugin-text"
+version = "0.7.0"
+dependencies = [
+ "calamine",
+ "encoding_rs",
+ "ferret-plugin-sdk",
+ "lopdf 0.48.0",
+ "quick-xml 0.38.4",
+ "zip 4.6.1",
+]
+
+[[package]]
 name = "ferret-plugin-torrent"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "ferret-plugin-sdk",
  "tempfile",
+]
+
+[[package]]
+name = "ferret-plugin-transcribe"
+version = "0.7.0"
+dependencies = [
+ "ferret-plugin-sdk",
+ "sha2 0.11.3",
+ "tempfile",
+ "ureq",
+ "whisper-rs",
 ]
 
 [[package]]
@@ -4042,6 +4139,12 @@ dependencies = [
  "rustix",
  "windows-sys 0.61.2",
 ]
+
+[[package]]
+name = "fs_extra"
+version = "1.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "42703706b716c37f96a77aea830392ad231f44c9e9a67872fa5548707e11b11c"
 
 [[package]]
 name = "funty"
@@ -5199,6 +5302,16 @@ checksum = "cb68373c0d6620ef8105e855e7745e18b0d00d3bdb07fb532e434244cdb9a714"
 dependencies = [
  "icu_normalizer",
  "icu_properties",
+]
+
+[[package]]
+name = "if-addrs"
+version = "0.16.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "66e27d2dfde140aa27f47efd755d684f7149e8144084b1ccca0c09870b1fca05"
+dependencies = [
+ "libc",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6758,6 +6871,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "prettyplease"
+version = "0.2.37"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "479ca8adacdd7ce8f1fb39ce9ecccbfe93a3f1344b3d0d97f20bc0196208f62b"
+dependencies = [
+ "proc-macro2",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "primefield"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7284,6 +7407,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "rcgen"
+version = "0.14.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "583c44c2a24fa99b42f798a62fb22a13ec819d1d381d58a424453ebfda8e724e"
+dependencies = [
+ "ring",
+ "rustls-pki-types",
+ "time",
+ "x509-parser 0.18.1",
+ "yasna",
+]
+
+[[package]]
 name = "read-fonts"
 version = "0.39.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7720,6 +7856,7 @@ dependencies = [
  "aws-lc-rs",
  "log",
  "once_cell",
+ "ring",
  "rustls-pki-types",
  "rustls-webpki",
  "subtle",
@@ -8084,6 +8221,12 @@ dependencies = [
 
 [[package]]
 name = "shlex"
+version = "1.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0fda2ff0d084019ba4d7c6f371c95d8fd75ce3524c3cb8fb653a3023f6323e64"
+
+[[package]]
+name = "shlex"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
@@ -8243,6 +8386,16 @@ name = "snap"
 version = "1.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "199905e6153d6405f9728fe44daace35f8f837bbf830bb6e85fbd5828709a886"
+
+[[package]]
+name = "socket2"
+version = "0.6.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6c82ecb6d3ec0fdcb95f7888314ae961077031c05fb6977ed0f27dab5433f17b"
+dependencies = [
+ "libc",
+ "windows-sys 0.61.2",
+]
 
 [[package]]
 name = "spin"
@@ -9499,6 +9652,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "whisper-rs"
+version = "0.16.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2088172d00f936c348d6a72f488dc2660ab3f507263a195df308a3c2383229f6"
+dependencies = [
+ "whisper-rs-sys",
+]
+
+[[package]]
+name = "whisper-rs-sys"
+version = "0.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6986c0fe081241d391f09b9a071fbcbb59720c3563628c3c829057cf69f2a56f"
+dependencies = [
+ "bindgen",
+ "cfg-if",
+ "cmake",
+ "fs_extra",
+ "semver",
+]
+
+[[package]]
 name = "winapi-util"
 version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10062,6 +10237,7 @@ dependencies = [
  "lazy_static",
  "nom 7.1.3",
  "oid-registry 0.8.1",
+ "ring",
  "rusticata-macros",
  "thiserror 2.0.21",
  "time",
@@ -10104,6 +10280,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "56c1936c4cc7a1c9ab21a1ebb602eb942ba868cbd44a99cb7cdc5892335e1c85"
 dependencies = [
  "linked-hash-map",
+]
+
+[[package]]
+name = "yasna"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b5f6765e852b9b4dc8e2a76843e4d64d1cea8e79bcde0b6901aea8e7c7f08282"
+dependencies = [
+ "bit-vec 0.9.1",
+ "time",
 ]
 
 [[package]]

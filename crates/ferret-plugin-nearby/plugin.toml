@@ -1,0 +1,42 @@
+api = 3
+id = "official-nearby"
+name = "Send to a Nearby Device"
+version = "0.7.0"
+description = "Sends files and folders to a phone or another computer on the same network, without the internet. Works with LocalSend."
+command = ["ferret-plugin-nearby"]
+requires = ["actions", "input", "result-actions", "progress", "choices", "data"]
+permissions = ["network"]
+
+[[actions]]
+id = "send"
+title = "Send to a Nearby Device…"
+titles = { es = "Enviar a un dispositivo cercano…" }
+when = "any"
+icon = "smartphone"
+
+# Buttons ---------------------------------------------------------------------
+
+[[actions]]
+id = "to"
+title = "Send"
+titles = { es = "Enviar" }
+when = "result"
+icon = "send"
+
+[[actions]]
+id = "to-pin"
+title = "Send with its PIN"
+titles = { es = "Enviar con su PIN" }
+when = "result"
+icon = "key"
+input = "The PIN that the other device shows in its settings"
+inputs = { es = "El PIN que aparece en los ajustes del otro dispositivo" }
+
+[[actions]]
+id = "address"
+title = "By Its Address…"
+titles = { es = "Por su dirección…" }
+when = "result"
+icon = "link"
+input = "Its address, as LocalSend shows it on the other device: 192.168.1.20"
+inputs = { es = "Su dirección, como la muestra LocalSend en el otro dispositivo: 192.168.1.20" }
