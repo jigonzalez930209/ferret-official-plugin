@@ -1,0 +1,82 @@
+api = 3
+id = "official-media"
+name = "Video and Audio"
+version = "0.6.0"
+description = "Makes videos smaller, cuts them, converts them to MP4, and takes out their sound, a GIF or a picture. It needs FFmpeg."
+command = ["ferret-plugin-media"]
+requires = ["blocks", "actions", "input", "result-actions"]
+permissions = ["exec", "write"]
+
+[[actions]]
+id = "tools"
+title = "Video and Audio Tools…"
+titles = { es = "Herramientas de vídeo y audio…" }
+when = "file"
+extensions = ["mp4", "mov", "m4v", "mkv", "webm", "avi", "wmv", "flv", "mpg", "mpeg", "3gp", "mp3", "m4a", "aac", "wav", "flac", "ogg", "opus", "wma"]
+icon = "clapperboard"
+reads = true
+timeout_secs = 60
+
+# Buttons ---------------------------------------------------------------------
+
+[[actions]]
+id = "smaller"
+title = "Make Smaller"
+titles = { es = "Reducir tamaño" }
+when = "result"
+icon = "shrink"
+timeout_secs = 600
+
+[[actions]]
+id = "mp4"
+title = "Convert to MP4"
+titles = { es = "Convertir a MP4" }
+when = "result"
+icon = "film"
+timeout_secs = 600
+
+[[actions]]
+id = "cut"
+title = "Cut…"
+titles = { es = "Cortar…" }
+when = "result"
+icon = "scissors"
+input = "From when to when, for example 0:10-0:45"
+inputs = { es = "Desde cuándo hasta cuándo, por ejemplo 0:10-0:45" }
+timeout_secs = 600
+
+[[actions]]
+id = "sound"
+title = "Save the Sound (MP3)"
+titles = { es = "Guardar el sonido (MP3)" }
+when = "result"
+icon = "music"
+timeout_secs = 600
+
+[[actions]]
+id = "mute"
+title = "Remove the Sound"
+titles = { es = "Quitar el sonido" }
+when = "result"
+icon = "volume-x"
+timeout_secs = 600
+
+[[actions]]
+id = "gif"
+title = "Make a GIF…"
+titles = { es = "Hacer un GIF…" }
+when = "result"
+icon = "image"
+input = "From when to when, 20 seconds at most, for example 0:05-0:12"
+inputs = { es = "Desde cuándo hasta cuándo, 20 segundos como mucho, por ejemplo 0:05-0:12" }
+timeout_secs = 600
+
+[[actions]]
+id = "picture"
+title = "Save a Picture…"
+titles = { es = "Guardar una imagen…" }
+when = "result"
+icon = "camera"
+input = "The moment, for example 1:20"
+inputs = { es = "El momento, por ejemplo 1:20" }
+timeout_secs = 600

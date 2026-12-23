@@ -1,13 +1,34 @@
 # PDF
 
-Lee un PDF en la vista previa, tal como se imprime.
+Lee un PDF en la vista previa, y únelo, divídelo, gíralo, redúcelo o protégelo.
 
 ## Qué ves
 
-Las primeras **20 páginas** como imágenes, una debajo de otra y cada una con su número. Si el documento es más largo, dice cuántas tiene.
+Las primeras **30 páginas** como imágenes, cada una con su número. Para verlas de cerca, pulsa <kbd>Shift</kbd>+<kbd>Espacio</kbd>.
+
+## Las herramientas
+
+1. Selecciona un PDF, o varios.
+2. Haz clic derecho y elige **Herramientas PDF…**
+3. Pulsa el botón de lo que necesites.
+
+| Con un PDF | Qué hace |
+|---|---|
+| **Extraer páginas…** | Un PDF solo con las páginas que escribas, en ese orden: `1-3, 5` |
+| **Quitar páginas…** | Un PDF sin las páginas que escribas |
+| **Un archivo por página** | Una carpeta con un PDF por página |
+| **Girar a la derecha**, **a la izquierda** | Gira todas las páginas |
+| **Reducir tamaño** | Reduce las fotos grandes y compacta lo demás |
+| **Proteger con contraseña…** | Nadie lo abre sin la contraseña |
+| **Quitar la contraseña…** | Tienes que saberla |
+
+Con varios seleccionados puedes **unirlos**. Se juntan por nombre, en el orden que muestra la ventana, con un marcador para cada uno.
+
+Para hacer un PDF con fotos o escaneos, selecciona las imágenes y elige **Crear PDF con las imágenes**.
 
 ## Conviene saber
 
-- Para verlo de cerca, pulsa <kbd>Shift</kbd>+<kbd>Espacio</kbd>: se abre en una ventana más grande.
-- Para copiar texto o rellenar un formulario, ábrelo con <kbd>Intro</kbd>.
-- Un PDF protegido con contraseña no se puede mostrar.
+- **Tus archivos no cambian nunca.** Cada herramienta guarda uno nuevo al lado.
+- Al girar o cortar un PDF firmado, el nuevo deja de tener una firma válida.
+- La contraseña se ve mientras la escribes. Si la olvidas, el archivo no se puede abrir.
+- **Reducir tamaño** no guarda nada si no hay nada que ganar.

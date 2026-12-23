@@ -8,6 +8,9 @@ license.workspace = true
 [dependencies]
 ferret-plugin-sdk.workspace = true
 craft-pdf.workspace = true
+image = { workspace = true, features = ["jpeg", "webp", "bmp", "tiff", "gif"] }
+lopdf.workspace = true
+rand = "0.10"
 
 [dev-dependencies]
 tempfile.workspace = true

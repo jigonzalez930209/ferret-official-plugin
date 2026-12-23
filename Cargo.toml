@@ -1,11 +1,13 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
+# It tests the packages from outside, with the plugin host of Ferret.
+exclude = ["e2e"]
 
 [workspace.package]
-version = "0.5.0"
+version = "0.6.0"
 edition = "2024"
-rust-version = "1.95"
+rust-version = "1.96"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/jigonzalez930209/ferret-official-plugin"
 publish = false
@@ -47,31 +49,74 @@ wuff = "0.2"
 tar = { version = "0.4", default-features = false }
 lzma-rust2 = { version = "0.26", default-features = false, features = ["std", "xz"] }
 ruzstd = "0.9"
+lopdf = { version = "0.48", default-features = false }
+rten = { version = "0.28", default-features = false, features = ["onnx_format"] }
+rten-tensor = "0.28"
+rust_xlsxwriter = "0.107"
 two-face = { version = "0.5", default-features = false, features = ["syntect-default-fancy"] }
 
-craft-wordmodel = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1" }
-craft-docx = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1" }
-craft-doc-binary = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1" }
-craft-odf = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1", features = ["text"] }
-craft-rtf = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1", features = ["doc"] }
-craft-xlsx = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1" }
-craft-xls = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1" }
-craft-ods = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1" }
-craft-sheet = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1" }
-craft-pptx = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1" }
-craft-ppt-binary = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1" }
-craft-pdf = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1", features = ["raster"] }
+# The engines of WordCraft and DeckCraft draw the pages and the slides.
+wordcraft-doc = { git = "https://github.com/storytold/wordcraft", rev = "a780b8a32d4413d279cd459e3bdc757820972c23" }
+wordcraft-engine = { git = "https://github.com/storytold/wordcraft", rev = "a780b8a32d4413d279cd459e3bdc757820972c23" }
+wordcraft-layout = { git = "https://github.com/storytold/wordcraft", rev = "a780b8a32d4413d279cd459e3bdc757820972c23" }
+wordcraft-render = { git = "https://github.com/storytold/wordcraft", rev = "a780b8a32d4413d279cd459e3bdc757820972c23" }
+deckcraft-engine = { git = "https://github.com/storytold/deckcraft", rev = "6e86994b84537b32cf6daa61bbddf52e8db78c38" }
+deckcraft-model = { git = "https://github.com/storytold/deckcraft", rev = "6e86994b84537b32cf6daa61bbddf52e8db78c38" }
+deckcraft-render = { git = "https://github.com/storytold/deckcraft", rev = "6e86994b84537b32cf6daa61bbddf52e8db78c38" }
+cadcraft-color = { git = "https://github.com/storytold/cadcraft", rev = "ff7f6073f2e2c9ad3d57955bb63b461e6e3a54ce" }
+cadcraft-doc = { git = "https://github.com/storytold/cadcraft", rev = "ff7f6073f2e2c9ad3d57955bb63b461e6e3a54ce" }
+cadcraft-fonts = { git = "https://github.com/storytold/cadcraft", rev = "ff7f6073f2e2c9ad3d57955bb63b461e6e3a54ce" }
+cadcraft-geom = { git = "https://github.com/storytold/cadcraft", rev = "ff7f6073f2e2c9ad3d57955bb63b461e6e3a54ce" }
+cadcraft-io = { git = "https://github.com/storytold/cadcraft", rev = "ff7f6073f2e2c9ad3d57955bb63b461e6e3a54ce" }
+cadcraft-render = { git = "https://github.com/storytold/cadcraft", rev = "ff7f6073f2e2c9ad3d57955bb63b461e6e3a54ce" }
+gridcraft-core = { git = "https://github.com/storytold/gridcraft", rev = "9d1b49a5773fcba1ecaa170127b81a2bbbef01a8" }
+gridcraft-engine = { git = "https://github.com/storytold/gridcraft", rev = "9d1b49a5773fcba1ecaa170127b81a2bbbef01a8" }
+gridcraft-model = { git = "https://github.com/storytold/gridcraft", rev = "9d1b49a5773fcba1ecaa170127b81a2bbbef01a8" }
+craft-pdf = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4", features = ["raster"] }
 
 [profile.dev]
 incremental = false
 debug = false
 strip = "debuginfo"
 
+# To try the plugins: as fast as a release to use, and much sooner made.
+[profile.quick]
+inherits = "release"
+lto = false
+codegen-units = 16
+opt-level = 2
+
+# The text reader takes minutes in the tests without this.
+[profile.dev.package.rten]
+opt-level = 3
+
+[profile.dev.package.rten-base]
+opt-level = 3
+
+[profile.dev.package.rten-gemm]
+opt-level = 3
+
+[profile.dev.package.rten-parallel]
+opt-level = 3
+
+[profile.dev.package.rten-simd]
+opt-level = 3
+
+[profile.dev.package.rten-tensor]
+opt-level = 3
+
+[profile.dev.package.rten-vecmath]
+opt-level = 3
+
+[profile.dev.package.image]
+opt-level = 3
+
 [patch.crates-io]
-hayro = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1" }
-hayro-interpret = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1" }
-hayro-syntax = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1" }
-hayro-jbig2 = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1" }
-vello_common = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1" }
-vello_cpu = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1" }
-kurbo = { git = "https://github.com/storytold/craft-libs.git", rev = "341b7137e5131a76d95dbaf8432a8a38e05cc0f1" }
+# craft-pdf and the engines are made for these versions.
+krilla = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }
+hayro = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }
+hayro-interpret = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }
+hayro-syntax = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }
+hayro-jbig2 = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }
+vello_common = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }
+vello_cpu = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }

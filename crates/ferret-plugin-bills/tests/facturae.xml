@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<fe:Facturae xmlns:fe="http://www.facturae.gob.es/formato/Versiones/Facturaev3_2_2.xml">
+  <FileHeader><SchemaVersion>3.2.2</SchemaVersion><Modality>I</Modality><InvoiceIssuerType>EM</InvoiceIssuerType></FileHeader>
+  <Parties>
+    <SellerParty>
+      <TaxIdentification><PersonTypeCode>J</PersonTypeCode><ResidenceTypeCode>R</ResidenceTypeCode><TaxIdentificationNumber>ESB12345678</TaxIdentificationNumber></TaxIdentification>
+      <LegalEntity><CorporateName>Talleres Núñez, S.L.</CorporateName>
+        <AddressInSpain><Address>Calle Mayor 5</Address><PostCode>28013</PostCode><Town>Madrid</Town><Province>Madrid</Province><CountryCode>ESP</CountryCode></AddressInSpain>
+      </LegalEntity>
+    </SellerParty>
+    <BuyerParty>
+      <TaxIdentification><PersonTypeCode>F</PersonTypeCode><ResidenceTypeCode>R</ResidenceTypeCode><TaxIdentificationNumber>12345678Z</TaxIdentificationNumber></TaxIdentification>
+      <Individual><Name>Ana</Name><FirstSurname>García</FirstSurname><SecondSurname>Peña</SecondSurname>
+        <AddressInSpain><Address>Avenida del Puerto 21, 3.º B</Address><PostCode>46021</PostCode><Town>València</Town><Province>Valencia</Province><CountryCode>ESP</CountryCode></AddressInSpain>
+      </Individual>
+    </BuyerParty>
+  </Parties>
+  <Invoices>
+    <Invoice>
+      <InvoiceHeader><InvoiceNumber>118</InvoiceNumber><InvoiceSeriesCode>A</InvoiceSeriesCode><InvoiceDocumentType>FC</InvoiceDocumentType><InvoiceClass>OO</InvoiceClass></InvoiceHeader>
+      <InvoiceIssueData><IssueDate>2026-03-31</IssueDate><InvoiceCurrencyCode>EUR</InvoiceCurrencyCode><TaxCurrencyCode>EUR</TaxCurrencyCode><LanguageName>es</LanguageName></InvoiceIssueData>
+      <TaxesOutputs><Tax><TaxTypeCode>01</TaxTypeCode><TaxRate>21.00</TaxRate><TaxableBase><TotalAmount>1000.00</TotalAmount></TaxableBase><TaxAmount><TotalAmount>210.00</TotalAmount></TaxAmount></Tax></TaxesOutputs>
+      <TaxesWithheld><Tax><TaxTypeCode>04</TaxTypeCode><TaxRate>15.00</TaxRate><TaxableBase><TotalAmount>1000.00</TotalAmount></TaxableBase><TaxAmount><TotalAmount>150.00</TotalAmount></TaxAmount></Tax></TaxesWithheld>
+      <InvoiceTotals><TotalGrossAmount>1000.00</TotalGrossAmount><TotalGrossAmountBeforeTaxes>1000.00</TotalGrossAmountBeforeTaxes><TotalTaxOutputs>210.00</TotalTaxOutputs><TotalTaxesWithheld>150.00</TotalTaxesWithheld><InvoiceTotal>1060.00</InvoiceTotal><TotalOutstandingAmount>1060.00</TotalOutstandingAmount><TotalExecutableAmount>1060.00</TotalExecutableAmount></InvoiceTotals>
+      <Items>
+        <InvoiceLine><ItemDescription>Revisión de la caldera</ItemDescription><Quantity>4</Quantity><UnitOfMeasure>02</UnitOfMeasure><UnitPriceWithoutTax>150.000000</UnitPriceWithoutTax><TotalCost>600.00</TotalCost><GrossAmount>600.00</GrossAmount></InvoiceLine>
+        <InvoiceLine><ItemDescription>Válvula de presión</ItemDescription><Quantity>2.5</Quantity><UnitPriceWithoutTax>160.000000</UnitPriceWithoutTax><TotalCost>400.00</TotalCost><GrossAmount>400.00</GrossAmount></InvoiceLine>
+      </Items>
+      <PaymentDetails><Installment><InstallmentDueDate>2026-04-30</InstallmentDueDate><InstallmentAmount>1060.00</InstallmentAmount><PaymentMeans>04</PaymentMeans><AccountToBeCredited><IBAN>ES9121000418450200051332</IBAN></AccountToBeCredited></Installment></PaymentDetails>
+    </Invoice>
+  </Invoices>
+</fe:Facturae>

@@ -1,0 +1,21 @@
+[package]
+name = "e2e"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.96"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[workspace]
+
+[dependencies]
+# The host of the Ferret that people have: the same code, the same sandbox.
+ferret-plugins = { git = "https://github.com/jigonzalez930209/ferret", tag = "v0.27.0" }
+flate2 = "1"
+image = { version = "0.25", default-features = false, features = ["png"] }
+tar = { version = "0.4", default-features = false }
+tempfile = "3"
+zip = { version = "4", default-features = false, features = ["deflate"] }
+
+[lints.rust]
+unsafe_code = "forbid"

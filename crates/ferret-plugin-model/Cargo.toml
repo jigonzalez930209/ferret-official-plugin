@@ -1,0 +1,20 @@
+[package]
+name = "ferret-plugin-model"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+ferret-plugin-sdk.workspace = true
+base64 = "0.22"
+gltf = { version = "1.4", default-features = false, features = ["utils", "names"] }
+image = { workspace = true, features = ["jpeg", "webp", "bmp", "tga"] }
+quick-xml = "0.38"
+zip.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

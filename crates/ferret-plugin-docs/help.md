@@ -1,10 +1,10 @@
 # Documents
 
-Read a document without starting Word or LibreOffice.
+Read a document as it will be printed, without starting Word or LibreOffice.
 
 ## What you see
 
-The text with its **headings**, **bold**, *italics* and **tables**. Long documents show their beginning.
+Its **pages**, one under another: the letters, tables, pictures, headers and margins. Long documents show the first **30 pages**.
 
 | File | From |
 |---|---|
@@ -12,8 +12,11 @@ The text with its **headings**, **bold**, *italics* and **tables**. Long documen
 | `.odt`, `.fodt` | LibreOffice and OpenOffice |
 | `.rtf` | Almost any word processor |
 
+To read more closely, use <kbd>Ctrl</kbd> and the wheel, or press <kbd>Shift</kbd>+<kbd>Space</kbd> for the whole window. The search of the previewer goes to the page of the word.
+
 ## Good to know
 
-- It is for reading: the pages, fonts and margins are not those of the printed document.
+- If you do not have a font of the document, a similar one is used, and a line may end in another place.
 - A document protected with a password cannot be shown.
-- To see it as it is, or to change it, open it with <kbd>Enter</kbd>.
+- It only looks. To change it, open it with <kbd>Enter</kbd>.
+- It uses the engine of [WordCraft](https://github.com/storytold/wordcraft).

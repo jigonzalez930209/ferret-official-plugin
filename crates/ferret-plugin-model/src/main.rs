@@ -1,0 +1,198 @@
+#![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
+//! 3D models that turn, with their size and whether they can be printed.
+
+mod draw;
+mod files;
+mod mesh;
+mod threemf;
+
+use std::path::Path;
+
+use draw::View;
+use ferret_plugin_sdk::{ImageFrame, PreviewBlock, Response, image_frame, run_plugin, tr};
+use image::DynamicImage;
+use mesh::Mesh;
+
+const WIDTH: u32 = 640;
+const HEIGHT: u32 = 480;
+const STEPS: usize = 48;
+const DELAY: u32 = 100;
+/// Over this many triangles it stands still, to be shown in time.
+const TURNS: usize = 1_500_000;
+
+fn main() {
+    run_plugin(&["preview/render"], |_, params| {
+        let path = params.path.as_deref().ok_or("Missing params.path")?;
+        render(path, &params.ferret.language)
+    });
+}
+
+fn render(path: &Path, lang: &str) -> Result<Response, String> {
+    let mesh = files::load(path)?;
+    Ok(Response {
+        frames: turn(&mesh)?,
+        blocks: about(&mesh, lang),
+        ..Default::default()
+    })
+}
+
+fn turn(mesh: &Mesh) -> Result<Vec<ImageFrame>, String> {
+    let steps = if mesh.faces.len() > TURNS { 1 } else { STEPS };
+    let view = View::new(mesh, WIDTH, HEIGHT);
+    let threads = std::thread::available_parallelism()
+        .map_or(2, usize::from)
+        .min(8)
+        .min(steps);
+    let one = |step: usize| {
+        // It begins seen from a corner.
+        let angle = 0.6 + step as f32 / steps as f32 * std::f32::consts::TAU;
+        let img = DynamicImage::ImageRgba8(view.draw(angle));
+        let mut frame = image_frame("model", step, img, None)?;
+        frame.delay_ms = if steps > 1 { DELAY } else { 0 };
+        Ok::<_, String>((step, frame))
+    };
+    let mut frames = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..threads)
+            .map(|t| {
+                scope.spawn(move || {
+                    (t..steps)
+                        .step_by(threads)
+                        .map(one)
+                        .collect::<Result<Vec<_>, _>>()
+                })
+            })
+            .collect();
+        let mut all = Vec::new();
+        for w in workers {
+            all.extend(
+                w.join()
+                    .map_err(|_| "Cannot draw this model".to_owned())??,
+            );
+        }
+        Ok::<_, String>(all)
+    })?;
+    frames.sort_by_key(|f| f.0);
+    Ok(frames.into_iter().map(|f| f.1).collect())
+}
+
+fn about(mesh: &Mesh, lang: &str) -> Vec<PreviewBlock> {
+    let m = mesh.measures();
+    let field = |en, es, value: String| PreviewBlock::field(tr(lang, en, es), value);
+    let mut out = Vec::new();
+    // In millimetres, or in metres when it is as large as a house.
+    let (scale, unit) = match mesh.unit_mm {
+        Some(mm) if m.size.iter().any(|s| s * mm >= 5000.0) => (mm / 1000.0, " m"),
+        Some(mm) => (mm, " mm"),
+        None => (1.0, ""),
+    };
+    let [w, d, h] = m.size.map(|s| figure(s * scale, lang));
+    out.push(field("Size", "Tamaño", format!("{w} × {d} × {h}{unit}")));
+    if let (Some(volume), Some(mm)) = (m.volume, mesh.unit_mm) {
+        let cm3 = volume * mm.powi(3) / 1000.0;
+        out.push(field(
+            "Volume",
+            "Volumen",
+            format!("{} cm³", figure(cm3, lang)),
+        ));
+    }
+    out.push(field(
+        "Triangles",
+        "Triángulos",
+        figure(mesh.faces.len() as f64, lang),
+    ));
+    let closed = match m.open_edges {
+        0 => tr(
+            lang,
+            "yes, as a 3D printer needs",
+            "sí, como necesita una impresora 3D",
+        )
+        .to_owned(),
+        n => {
+            let n = figure(n as f64, lang);
+            match lang {
+                "es" => format!("no, tiene {n} bordes abiertos"),
+                _ => format!("no, it has {n} open edges"),
+            }
+        }
+    };
+    out.push(field("Closed surface", "Superficie cerrada", closed));
+    out.extend(
+        mesh.notes
+            .iter()
+            .map(|(en, es, value)| field(en, es, value.clone())),
+    );
+    out
+}
+
+/// `1,234.5`, or `1.234,5` in Spanish, with as many decimals as matter.
+fn figure(n: f64, lang: &str) -> String {
+    let decimals = if n >= 1000.0 || n.fract() == 0.0 {
+        0
+    } else if n >= 1.0 {
+        1
+    } else {
+        3
+    };
+    let text = format!("{n:.decimals$}");
+    let (whole, part) = text.split_once('.').unwrap_or((&text, ""));
+    let (group, point) = if lang == "es" { ('.', ',') } else { (',', '.') };
+    let mut out = String::new();
+    for (i, c) in whole.chars().enumerate() {
+        if i > 0 && (whole.len() - i).is_multiple_of(3) {
+            out.push(group);
+        }
+        out.push(c);
+    }
+    let part = part.trim_end_matches('0');
+    if !part.is_empty() {
+        out.push(point);
+        out.push_str(part);
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_whole_turn_with_its_measures() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("a.3mf");
+        std::fs::write(&file, threemf::tests::sample()).unwrap();
+        let r = render(&file, "es").unwrap();
+        assert_eq!(r.frames.len(), STEPS);
+        assert!(
+            r.frames
+                .iter()
+                .all(|f| f.width == WIDTH && f.delay_ms == DELAY)
+        );
+        assert!(
+            r.frames
+                .iter()
+                .enumerate()
+                .all(|(i, f)| f.path.to_string_lossy().contains(&format!("-{i}-")))
+        );
+        for f in &r.frames {
+            std::fs::remove_file(&f.path).unwrap();
+        }
+        let text = format!("{:?}", r.blocks);
+        for part in [
+            "1.300 × 200 × 350 mm",
+            "12.000 cm³",
+            "sí, como necesita",
+            "Filamento",
+            "12.3 g",
+        ] {
+            assert!(text.contains(part), "{part} {text}");
+        }
+    }
+
+    #[test]
+    fn figures() {
+        assert_eq!(figure(1234567.0, "es"), "1.234.567");
+        assert_eq!(figure(12.34, "en"), "12.3");
+        assert_eq!(figure(0.0125, "es"), "0,013");
+        assert_eq!(figure(20.0, "en"), "20");
+    }
+}

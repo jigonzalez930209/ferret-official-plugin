@@ -1,8 +1,8 @@
 api = 2
 id = "official-pdf"
-name = "PDF Preview"
-version = "0.5.0"
-description = "Renders multi-page PDF previews using craft-pdf."
+name = "PDF"
+version = "0.6.0"
+description = "Shows the pages of a PDF, and merges, splits, turns, shrinks and protects PDFs."
 command = ["ferret-plugin-pdf"]
 requires = ["previewers", "frames", "pages"]
 

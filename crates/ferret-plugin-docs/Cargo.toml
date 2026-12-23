@@ -7,11 +7,11 @@ license.workspace = true
 
 [dependencies]
 ferret-plugin-sdk.workspace = true
-craft-wordmodel.workspace = true
-craft-docx.workspace = true
-craft-doc-binary.workspace = true
-craft-odf.workspace = true
-craft-rtf.workspace = true
+image.workspace = true
+wordcraft-doc.workspace = true
+wordcraft-engine.workspace = true
+wordcraft-layout.workspace = true
+wordcraft-render.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

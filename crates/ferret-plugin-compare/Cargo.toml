@@ -1,0 +1,21 @@
+[package]
+name = "ferret-plugin-compare"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+ferret-plugin-sdk.workspace = true
+calamine = "0.39"
+encoding_rs = "0.8"
+lopdf.workspace = true
+quick-xml = "0.38"
+similar = { version = "3", features = ["inline"] }
+zip.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

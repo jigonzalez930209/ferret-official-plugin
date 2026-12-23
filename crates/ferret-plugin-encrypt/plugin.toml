@@ -1,0 +1,29 @@
+api = 3
+id = "official-encrypt"
+name = "Encrypt with a Password"
+version = "0.6.0"
+description = "Keeps files and folders under a password, in the open age format, and opens them again."
+command = ["ferret-plugin-encrypt"]
+requires = ["actions", "input", "next-to-folders"]
+permissions = ["write"]
+
+[[actions]]
+id = "encrypt"
+title = "Encrypt with a Password…"
+titles = { es = "Cifrar con contraseña…" }
+when = "any"
+icon = "lock"
+input = "Password. If you forget it, nobody can open the new file"
+inputs = { es = "Contraseña. Si la olvidas, nadie podrá abrir el archivo nuevo" }
+timeout_secs = 600
+
+[[actions]]
+id = "decrypt"
+title = "Open with its Password…"
+titles = { es = "Abrir con su contraseña…" }
+when = "file"
+extensions = ["age"]
+icon = "lock-open"
+input = "The password it was encrypted with"
+inputs = { es = "La contraseña con la que se cifró" }
+timeout_secs = 600

@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [main]
 
+# A newer push to a PR stops the run still going; a release is never stopped.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   check:
     runs-on: ${{ matrix.os }}
@@ -20,6 +25,10 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+      # The media plugin is tested with it.
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: cargo fmt --all -- --check
+      - run: cargo fmt --manifest-path e2e/Cargo.toml -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace

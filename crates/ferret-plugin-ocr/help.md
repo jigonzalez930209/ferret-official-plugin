@@ -1,0 +1,24 @@
+# Text in Images
+
+Copies the text of a photo, a screenshot or a scanned document, instead of typing it.
+
+## First steps
+
+1. Select one or more images or PDFs.
+2. Right-click them and choose **Read the Text**.
+3. **Copy** takes it to the clipboard. **Save as a Text File** leaves a `.txt` next to the image.
+
+## What it reads
+
+| It reads | It does not |
+|---|---|
+| Printed text in Spanish, English, French, German, Portuguese, Italian and other languages with Latin letters | Handwriting |
+| Photos that are tilted, on their side or upside down | Chinese, Arabic, Russian and other alphabets |
+| Columns, one after the other, and receipts, row by row | The boxes and colors of a table |
+| Up to 50 pages of a PDF | HEIC photos: convert them first with **Convert…** |
+
+## Good to know
+
+- **It is private.** Everything is read on this computer, also without the internet.
+- Check numbers and names that matter: a blurry photo can fool it.
+- The opening marks `¡` are often missed.

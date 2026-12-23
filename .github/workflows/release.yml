@@ -9,78 +9,32 @@ permissions:
   contents: write
 
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            platform: linux-x86_64
-            ext: tar.gz
-            bin_ext: ""
-          - os: windows-latest
-            platform: windows-x86_64
-            ext: zip
-            bin_ext: .exe
-          # macOS is paused, as in Ferret.
-          # - os: macos-15
-          #   platform: macos-aarch64
-          #   ext: tar.gz
-          #   bin_ext: ""
-          # - os: macos-15-intel
-          #   platform: macos-x86_64
-          #   ext: tar.gz
-          #   bin_ext: ""
-    runs-on: ${{ matrix.os }}
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - id: tag
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
 
-      - name: Build all official plugins
-        run: cargo build --release --workspace
-
-      - name: Package plugins
-        shell: bash
-        run: |
-          set -euo pipefail
-          VER="${GITHUB_REF_NAME#v}"
-          mkdir -p dist
-          for manifest in crates/*/plugin.toml; do
-            pkg=$(basename "$(dirname "$manifest")")
-            ID=$(grep -m1 '^id =' "crates/$pkg/plugin.toml" | sed -E 's/^id = "(.*)"/\1/')
-            STAGE="dist/stage-$ID"
-            mkdir -p "$STAGE"
-            cp "target/release/${pkg}${{ matrix.bin_ext }}" crates/"$pkg"/help*.md "$STAGE/"
-            # Ferret compares this version with the catalog's to offer updates.
-            sed -E "s/^version = \".*\"/version = \"${VER}\"/" "$manifest" > "$STAGE/plugin.toml"
-            # A second manifest, for the versions of Ferret that know more.
-            NEWER="crates/$pkg/plugin.api3.toml"
-            if [ -f "$NEWER" ]; then
-              sed -E "s/^version = \".*\"/version = \"${VER}\"/" "$NEWER" > "$STAGE/plugin.api3.toml"
-            fi
-            if [ -n "${{ matrix.bin_ext }}" ]; then
-              sed -i.bak -E "s/command = \[\"${pkg}\"\]/command = [\"${pkg}${{ matrix.bin_ext }}\"]/" "$STAGE"/plugin*.toml
-              rm -f "$STAGE"/*.bak
-              (cd "$STAGE" && 7z a -tzip "../../dist/${ID}-${VER}-${{ matrix.platform }}.zip" "${pkg}${{ matrix.bin_ext }}" plugin*.toml help*.md >/dev/null)
-            else
-              tar -C "$STAGE" -czf "dist/${ID}-${VER}-${{ matrix.platform }}.tar.gz" "${pkg}" $(cd "$STAGE" && ls plugin*.toml help*.md)
-            fi
-            rm -rf "$STAGE"
-          done
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: plugins-${{ matrix.platform }}
-          path: dist/*
+  # Builds them, packs them and tries them on a clean machine of each system.
+  e2e:
+    needs: version
+    uses: ./.github/workflows/e2e.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+    permissions:
+      contents: read
 
   publish:
-    needs: build
+    # What was tried is what is published: the same files.
+    needs: e2e
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
+          pattern: plugins-*
           path: artifacts
           merge-multiple: true
 
