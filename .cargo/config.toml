@@ -3,6 +3,9 @@
 [env]
 GGML_NATIVE = "OFF"
 GGML_OPENMP = "OFF"
+# On Windows, with the same C library as the rest (see below). CMake ignores it elsewhere.
+CMAKE_POLICY_DEFAULT_CMP0091 = "NEW"
+CMAKE_MSVC_RUNTIME_LIBRARY = "MultiThreaded"
 
 # Without the libraries of Visual C++, which a clean Windows may not have.
 [target.x86_64-pc-windows-msvc]
