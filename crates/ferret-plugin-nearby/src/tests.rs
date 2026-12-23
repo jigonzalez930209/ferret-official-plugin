@@ -127,3 +127,33 @@ fn only_nearby() {
     };
     assert!(run_to(&far, "to", &["/etc/hostname".into()], "").is_err());
 }
+
+/// Each system has its own name for the error of who goes silent.
+#[test]
+fn one_without_encryption_that_goes_silent_is_there() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    std::thread::spawn(move || {
+        let (silent, _) = listener.accept().unwrap();
+        let (mut line, _) = listener.accept().unwrap();
+        drop(silent);
+        crate::http::read_request(&mut line).unwrap();
+        let body = r#"{"alias":"Kiwi"}"#;
+        write!(
+            line,
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{body}",
+            body.len()
+        )
+        .unwrap();
+    });
+    let us = devices::ourselves(1).unwrap();
+    let second = std::time::Duration::from_secs(1);
+    let device = devices::ask(address, &us, second).unwrap();
+    assert!(device.alias == "Kiwi" && !device.https);
+
+    let nobody = TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap();
+    assert!(devices::ask(nobody, &us, second).is_none());
+}

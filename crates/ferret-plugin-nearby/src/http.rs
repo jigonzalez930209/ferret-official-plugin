@@ -88,7 +88,9 @@ pub struct Answer {
 /// Why there is no answer.
 #[derive(Debug)]
 pub enum Fault {
-    /// Nobody is there, or the line was cut.
+    /// Nobody is there.
+    Away(io::Error),
+    /// Somebody is, but went silent or the line was cut.
     Line(io::Error),
     /// It is not the device that was chosen.
     Other,
@@ -150,7 +152,7 @@ impl Server<'_> {
         patience: Duration,
         tick: &mut dyn FnMut(),
     ) -> Result<Answer, Fault> {
-        let tcp = TcpStream::connect_timeout(&self.address, connect)?;
+        let tcp = TcpStream::connect_timeout(&self.address, connect).map_err(Fault::Away)?;
         tcp.set_nodelay(true)?;
         tcp.set_write_timeout(Some(Duration::from_secs(60)))?;
         // For the greeting. The answer may need somebody to press a button.

@@ -346,13 +346,13 @@ fn fault(fault: Fault, to: &str, lang: &str) -> String {
             "en esa dirección hay ahora otro dispositivo. Búscalo otra vez",
         )
         .to_owned(),
-        Fault::Line(e) if e.kind() == std::io::ErrorKind::TimedOut => tr(
+        Fault::Away(e) | Fault::Line(e) if e.kind() == std::io::ErrorKind::TimedOut => tr(
             lang,
             "it did not answer in time",
             "no ha contestado a tiempo",
         )
         .to_owned(),
-        Fault::Line(_) => tr(
+        Fault::Away(_) | Fault::Line(_) => tr(
             lang,
             "the connection was lost. Check that LocalSend is still open there",
             "se ha perdido la conexión. Comprueba que LocalSend sigue abierto allí",

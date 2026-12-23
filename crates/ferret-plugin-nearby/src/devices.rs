@@ -316,19 +316,12 @@ pub fn ask(address: SocketAddr, us: &Info, connect: Duration) -> Option<Device> 
                 }
                 return Device::new(info, address.ip());
             }
-            Err(Fault::Line(e)) if refused(&e) => return None,
+            Err(Fault::Away(_)) => return None,
+            // It is there: perhaps it does not speak with a certificate.
             _ => {}
         }
     }
     None
-}
-
-fn refused(e: &std::io::Error) -> bool {
-    use std::io::ErrorKind::{ConnectionRefused, HostUnreachable, NetworkUnreachable, TimedOut};
-    matches!(
-        e.kind(),
-        ConnectionRefused | HostUnreachable | NetworkUnreachable | TimedOut
-    )
 }
 
 /// `192.168.1.20`, or `192.168.1.20:53317`.
