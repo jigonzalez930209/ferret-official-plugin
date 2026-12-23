@@ -181,6 +181,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends bubblewrap ffmpeg libxkbcommon-dev libwayland-dev mesa-vulkan-drivers
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - if: runner.os == 'Windows'
+        run: choco install ffmpeg --yes --no-progress
       - name: From the menu to the new file, in the window
         env:
           FERRET_OFFICIAL_PACKAGES: ${{ github.workspace }}/packages
