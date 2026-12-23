@@ -20,6 +20,11 @@ on:
 permissions:
   contents: read
 
+# A newer push to a PR stops the run still going; a release is never stopped.
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   package:
     name: package (${{ matrix.platform }})
@@ -182,7 +187,7 @@ jobs:
           FERRET_SHOTS: ${{ github.workspace }}/shots
         run: |
           mkdir -p shots
-          ferret/scripts/test-official-plugins.sh plugins
+          ferret/scripts/test-official-plugins.sh ../plugins
       - uses: actions/upload-artifact@v7
         if: always()
         with:

@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [main]
 
+# A newer push to a PR stops the run still going; a release is never stopped.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   check:
     runs-on: ${{ matrix.os }}
