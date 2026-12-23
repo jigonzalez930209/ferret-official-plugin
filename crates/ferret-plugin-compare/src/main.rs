@@ -1,14 +1,12 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
 //! What changes between two files: text, code, Word, PDF, Excel and LibreOffice.
-mod text;
-
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use ferret_plugin_sdk::{PreviewBlock, Response, StyledSpan, human_size, run_plugin, tr, trn};
+use ferret_plugin_text::{self as text, Content};
 use similar::{ChangeTag, DiffOp, TextDiff};
-use text::Content;
 
 const MAX_BYTES: u64 = 100 << 20;
 /// Over this there is no way to read it.

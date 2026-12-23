@@ -1,0 +1,12 @@
+# whisper.cpp is built for any computer with AVX2 (2013 and later), and not only for the
+# one that builds it, and it does not need other libraries. The plugin checks it first.
+[env]
+GGML_NATIVE = "OFF"
+GGML_OPENMP = "OFF"
+# For Windows: optimized, and with the same C library as the rest (see below).
+CMAKE_POLICY_DEFAULT_CMP0091 = "NEW"
+CMAKE_PROJECT_INCLUDE = { value = ".cargo/whisper.cmake", relative = true }
+
+# Without the libraries of Visual C++, which a clean Windows may not have.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

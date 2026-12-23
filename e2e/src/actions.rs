@@ -11,15 +11,18 @@ const PDF: &[u8] = b"%PDF-";
 
 pub fn run(b: &mut Bench) {
     match b.id() {
+        "official-assistant" => crate::talker::run(b),
         "official-bills" => bills(b),
         "official-compare" => compare(b),
         "official-docker" => docker(b),
         "official-encrypt" => encrypt(b),
         "official-git" => git(b),
         "official-media" => media(b),
+        "official-nearby" => crate::nearby::run(b),
         "official-ocr" => ocr(b),
         "official-origin" => origin(b),
         "official-pdf" => pdf(b),
+        "official-transcribe" => transcribe(b),
         // The others only have previews. A new action without its case is told at the end.
         _ => {}
     }
@@ -208,6 +211,93 @@ fn media(b: &mut Bench) {
     b.makes("mute", &[&video], "", mp4);
     b.makes("gif", &[&video], "0:00-0:02", b"GIF89a");
     b.makes("picture", &[&video], "0:01", b"\x89PNG");
+}
+
+/// With the smallest model, which is downloaded for real and checked.
+fn transcribe(b: &mut Bench) {
+    if !works("ffmpeg", &["-version"]) {
+        return b.skip("there is no FFmpeg on this computer");
+    }
+    let speech = b.sample("speech.mp3", "Discurso é.mp3");
+    let extensions = b.plugin.manifest.actions[0].extensions.clone();
+    let files: Vec<PathBuf> = extensions
+        .iter()
+        .map(|ext| {
+            let path = b.work.join(format!("{ext}.{ext}"));
+            let film = [
+                "mp4", "mov", "m4v", "mkv", "webm", "avi", "wmv", "flv", "mpg", "mpeg",
+            ];
+            let picture: &[&str] = if film.contains(&ext.as_str()) {
+                &[
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "color=size=320x240:rate=25",
+                    "-shortest",
+                ]
+            } else {
+                &[]
+            };
+            let made = Command::new("ffmpeg")
+                .args(["-v", "error", "-y", "-nostdin", "-i"])
+                .arg(&speech)
+                .args(picture)
+                .args([
+                    "-ar",
+                    if ext == "opus" || ext == "webm" {
+                        "48000"
+                    } else {
+                        "44100"
+                    },
+                ])
+                .args(if ext == "3gp" {
+                    &["-c:a", "aac"][..]
+                } else {
+                    &[]
+                })
+                .arg(&path)
+                .status();
+            b.check(
+                made.is_ok_and(|s| s.success()),
+                format!("this FFmpeg cannot make a .{ext}"),
+            );
+            path
+        })
+        .collect();
+    let all: Vec<&Path> = files.iter().map(PathBuf::as_path).collect();
+    // The first time it asks for a model.
+    for action in ["subtitles", "text", "english"] {
+        let shown = b.act(action, &all, "");
+        b.says(action, &shown, "181.3 MB");
+    }
+    let shown = b.act("models", &all, "");
+    b.says("models", &shown, "The best");
+    let before = crate::bench::names(&b.work);
+    let shown = b.act_on("subtitles-with", &all, "tiny", "");
+    b.says("subtitles-with", &shown, "English");
+    let after = crate::bench::names(&b.work);
+    b.check(
+        after.len() == before.len() + all.len(),
+        format!(
+            "subtitles for {} of {} files",
+            after.len() - before.len(),
+            all.len()
+        ),
+    );
+    for ext in &extensions {
+        let body = std::fs::read_to_string(b.work.join(format!("{ext}.srt"))).unwrap_or_default();
+        b.check(
+            body.starts_with("1\n00:00:0") && body.contains("country"),
+            format!("the subtitles of the .{ext}: {body}"),
+        );
+    }
+    // Now it knows which one.
+    let new = b.makes("text", &[&speech], "", b"");
+    let body = std::fs::read_to_string(new).unwrap_or_default();
+    b.check(body.contains("country"), format!("the text: {body}"));
+    b.makes("english", &[&speech], "", b"1\n");
+    b.act_on("text-with", &[&speech], "tiny", "");
+    b.act_on("english-with", &[&speech], "tiny", "");
 }
 
 fn docker(b: &mut Bench) {

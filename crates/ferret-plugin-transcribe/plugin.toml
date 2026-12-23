@@ -1,0 +1,70 @@
+api = 3
+id = "official-transcribe"
+name = "Subtitles and Transcription"
+version = "0.7.0"
+description = "Writes down what is said in a video or a recording, on this computer: subtitles, text, and translation to English."
+command = ["ferret-plugin-transcribe"]
+requires = ["actions", "result-actions", "progress", "choices", "data"]
+# The network is only for downloading the voice model, once. FFmpeg reads the files.
+permissions = ["write", "network", "exec"]
+
+[[actions]]
+id = "subtitles"
+title = "Make Subtitles"
+titles = { es = "Crear subtítulos" }
+when = "file"
+extensions = ["mp4", "mov", "m4v", "mkv", "webm", "avi", "wmv", "flv", "mpg", "mpeg", "3gp", "mp3", "m4a", "aac", "wav", "flac", "ogg", "opus", "wma"]
+icon = "captions"
+timeout_secs = 300
+
+[[actions]]
+id = "text"
+title = "Write Down What Is Said"
+titles = { es = "Escribir lo que se dice" }
+when = "file"
+extensions = ["mp4", "mov", "m4v", "mkv", "webm", "avi", "wmv", "flv", "mpg", "mpeg", "3gp", "mp3", "m4a", "aac", "wav", "flac", "ogg", "opus", "wma"]
+icon = "file-text"
+timeout_secs = 300
+
+[[actions]]
+id = "english"
+title = "Subtitles in English"
+titles = { es = "Subtítulos en inglés" }
+when = "file"
+extensions = ["mp4", "mov", "m4v", "mkv", "webm", "avi", "wmv", "flv", "mpg", "mpeg", "3gp", "mp3", "m4a", "aac", "wav", "flac", "ogg", "opus", "wma"]
+icon = "languages"
+timeout_secs = 300
+
+# Buttons ---------------------------------------------------------------------
+
+[[actions]]
+id = "models"
+title = "Another Model"
+titles = { es = "Otro modelo" }
+when = "result"
+icon = "settings-2"
+timeout_secs = 300
+
+[[actions]]
+id = "subtitles-with"
+title = "Use It"
+titles = { es = "Usarlo" }
+when = "result"
+icon = "check"
+timeout_secs = 300
+
+[[actions]]
+id = "text-with"
+title = "Use It"
+titles = { es = "Usarlo" }
+when = "result"
+icon = "check"
+timeout_secs = 300
+
+[[actions]]
+id = "english-with"
+title = "Use It"
+titles = { es = "Usarlo" }
+when = "result"
+icon = "check"
+timeout_secs = 300

@@ -7,14 +7,11 @@ license.workspace = true
 
 [dependencies]
 ferret-plugin-sdk.workspace = true
-calamine = "0.39"
-encoding_rs = "0.8"
-lopdf.workspace = true
-quick-xml = "0.38"
+ferret-plugin-text.workspace = true
 similar = { version = "3", features = ["inline"] }
-zip.workspace = true
 
 [dev-dependencies]
+zip.workspace = true
 tempfile.workspace = true
 
 [lints]

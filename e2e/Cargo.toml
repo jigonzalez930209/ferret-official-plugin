@@ -10,8 +10,10 @@ publish = false
 
 [dependencies]
 # The host of the Ferret that people have: the same code, the same sandbox.
-ferret-plugins = { git = "https://github.com/jigonzalez930209/ferret", tag = "v0.27.1" }
+ferret-plugins = { git = "https://github.com/jigonzalez930209/ferret", tag = "v0.28.0" }
 flate2 = "1"
+serde_json = "1"
+socket2 = { version = "0.6", features = ["all"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 tar = { version = "0.4", default-features = false }
 tempfile = "3"

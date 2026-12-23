@@ -2,7 +2,7 @@
 api = 3
 id = "official-ocr"
 name = "Text in Images"
-version = "0.6.0"
+version = "0.7.0"
 description = "Copies the text of photos, screenshots and scanned PDFs. It reads it on this computer: nothing is sent anywhere."
 command = ["ferret-plugin-ocr"]
 requires = ["actions", "result-actions"]

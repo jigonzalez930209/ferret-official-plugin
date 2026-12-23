@@ -1,0 +1,18 @@
+[package]
+name = "ferret-plugin-transcribe"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+ferret-plugin-sdk.workspace = true
+sha2.workspace = true
+ureq.workspace = true
+whisper-rs = { version = "0.16", default-features = false }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

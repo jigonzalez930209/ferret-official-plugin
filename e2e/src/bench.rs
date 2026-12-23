@@ -34,7 +34,9 @@ pub struct Bench {
 }
 
 impl Bench {
-    pub fn new(plugin: Plugin, samples: &Path, root: &Path) -> Self {
+    pub fn new(mut plugin: Plugin, samples: &Path, root: &Path) -> Self {
+        // As Ferret does: a folder that its updates do not touch.
+        plugin.data = Some(root.join("data").join(&plugin.manifest.id));
         // With a space and an accent, as the folders of people have.
         let work = root.join(format!("Prueba de {} é", plugin.manifest.id));
         std::fs::create_dir_all(&work).expect("a folder for the plugin");

@@ -1,0 +1,63 @@
+api = 3
+id = "official-assistant"
+name = "Local AI Assistant"
+version = "0.7.0"
+description = "Summarizes documents, answers questions about them, and proposes names and order, with a model on this computer. Nothing is sent out."
+command = ["ferret-plugin-assistant"]
+requires = ["actions", "input", "result-actions", "progress", "choices", "changes", "data"]
+# Only to talk with the model, at 127.0.0.1: this computer.
+permissions = ["network"]
+
+[[actions]]
+id = "summary"
+title = "Summarize"
+titles = { es = "Resumir" }
+when = "file"
+extensions = ["txt", "md", "markdown", "log", "csv", "json", "xml", "html", "pdf", "docx", "odt", "pptx", "odp", "xlsx", "xls", "ods", "srt"]
+icon = "sparkles"
+timeout_secs = 300
+
+[[actions]]
+id = "ask"
+title = "Ask about It…"
+titles = { es = "Preguntar sobre él…" }
+when = "file"
+extensions = ["txt", "md", "markdown", "log", "csv", "json", "xml", "html", "pdf", "docx", "odt", "pptx", "odp", "xlsx", "xls", "ods", "srt"]
+icon = "message-circle-question"
+input = "What do you want to know?"
+inputs = { es = "¿Qué quieres saber?" }
+timeout_secs = 300
+
+[[actions]]
+id = "names"
+title = "Suggest Names"
+titles = { es = "Proponer nombres" }
+when = "file"
+extensions = ["txt", "md", "markdown", "log", "csv", "json", "xml", "html", "pdf", "docx", "odt", "pptx", "odp", "xlsx", "xls", "ods", "srt"]
+icon = "pencil"
+timeout_secs = 300
+
+[[actions]]
+id = "order"
+title = "Propose How to Organize It"
+titles = { es = "Proponer cómo organizarla" }
+when = "dir"
+selected = 1
+icon = "folder-tree"
+timeout_secs = 300
+
+# Buttons ---------------------------------------------------------------------
+
+[[actions]]
+id = "models"
+title = "Another Model"
+titles = { es = "Otro modelo" }
+when = "result"
+icon = "settings-2"
+
+[[actions]]
+id = "use"
+title = "Use It"
+titles = { es = "Usarlo" }
+when = "result"
+icon = "check"
