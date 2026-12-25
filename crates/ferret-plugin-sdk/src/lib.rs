@@ -9,7 +9,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
@@ -274,6 +274,9 @@ pub struct Response {
     pub refresh: bool,
     pub blocks: Vec<PreviewBlock>,
     pub frames: Vec<ImageFrame>,
+    /// A 3D model to turn by hand, for a Ferret that [`Host::can`] show a `scene`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scene: Option<PathBuf>,
     pub total_pages: Option<u32>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub marks: BTreeMap<String, Mark>,
@@ -314,11 +317,16 @@ pub struct Host {
 }
 
 impl Host {
+    /// Whether this Ferret has a capability.
+    pub fn can(&self, what: &str) -> bool {
+        self.capabilities.iter().any(|c| c == what)
+    }
+
     /// Tells Ferret how far the work is, from 0 to 1 when it is known. It also shows that
     /// the plugin is alive: its time to answer starts again.
     pub fn progress(&self, done: Option<f32>, text: &str) {
         static LAST: Mutex<Option<(Instant, String)>> = Mutex::new(None);
-        if !self.capabilities.iter().any(|c| c == "progress") {
+        if !self.can("progress") {
             return;
         }
         let mut last = LAST.lock().unwrap_or_else(PoisonError::into_inner);
@@ -363,6 +371,23 @@ struct RpcError {
     message: String,
 }
 
+/// A new name in the folder of what is shown, which Ferret deletes once it is read.
+pub fn frame_path(prefix: &str, idx: usize, extension: &str) -> Result<PathBuf, String> {
+    let dir = std::env::temp_dir().join("ferret-plugin-frames");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Cannot create frame temp dir: {e}"))?;
+    let seq = FRAME_SEQ.fetch_add(1, Ordering::Relaxed);
+    // In the sandbox the number of the process is the same each time, and another preview
+    // would write over this one.
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |t| t.as_nanos());
+    let name = format!(
+        "{prefix}-{}-{now:x}-{idx}-{seq}.{extension}",
+        std::process::id()
+    );
+    Ok(dir.join(name))
+}
+
 /// Writes an RGBA8 buffer as a PNG file inside `std::env::temp_dir()/ferret-plugin-frames`.
 pub fn write_rgba_png(
     prefix: &str,
@@ -371,10 +396,7 @@ pub fn write_rgba_png(
     height: u32,
     rgba: &[u8],
 ) -> Result<PathBuf, String> {
-    let dir = std::env::temp_dir().join("ferret-plugin-frames");
-    std::fs::create_dir_all(&dir).map_err(|e| format!("Cannot create frame temp dir: {e}"))?;
-    let seq = FRAME_SEQ.fetch_add(1, Ordering::Relaxed);
-    let path = dir.join(format!("{prefix}-{}-{idx}-{seq}.png", std::process::id()));
+    let path = frame_path(prefix, idx, "png")?;
     image::save_buffer(&path, rgba, width, height, image::ColorType::Rgba8)
         .map_err(|e| format!("Cannot save frame PNG: {e}"))?;
     Ok(path)

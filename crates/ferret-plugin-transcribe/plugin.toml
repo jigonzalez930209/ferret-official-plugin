@@ -1,7 +1,7 @@
 api = 3
 id = "official-transcribe"
 name = "Subtitles and Transcription"
-version = "0.7.0"
+version = "0.7.1"
 description = "Writes down what is said in a video or a recording, on this computer: subtitles, text, and translation to English."
 command = ["ferret-plugin-transcribe"]
 requires = ["actions", "result-actions", "progress", "choices", "data"]

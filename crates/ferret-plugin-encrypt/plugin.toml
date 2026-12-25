@@ -1,7 +1,7 @@
 api = 3
 id = "official-encrypt"
 name = "Encrypt with a Password"
-version = "0.7.0"
+version = "0.7.1"
 description = "Keeps files and folders under a password, in the open age format, and opens them again."
 command = ["ferret-plugin-encrypt"]
 requires = ["actions", "input", "next-to-folders"]

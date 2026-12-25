@@ -12,8 +12,19 @@ static FIND: &[u8] = include_bytes!("../models/det.onnx");
 static READ: &[u8] = include_bytes!("../models/rec.onnx");
 static CHARS: &str = include_str!("../models/chars.txt");
 
-/// Longest side the lines are looked for in: enough for a page of small print.
+/// Longest side the lines are looked for in first: enough for a page of small print.
 const FIND_SIDE: f32 = 1600.0;
+/// What is looked at in one go. A larger picture goes in tiles, so that it takes no more
+/// memory.
+const TILE: u32 = 1600;
+/// Around a tile, what it needs to see to know what is at its edge.
+const TILE_EDGE: u32 = 96;
+/// Pixels of the largest size the lines are looked for in.
+const FIND_PIXELS: f32 = 24_000_000.0;
+/// A line lower than this, in the size it was found in, is looked for again in a larger one.
+const CLEAR: f32 = 26.0;
+/// Room at both ends of a line, in heights: without it the first letter may be cut.
+const ENDS: f32 = 0.15;
 /// Height of a line for the model that reads.
 const LINE_HEIGHT: usize = 48;
 const MAX_LINE_WIDTH: usize = 3200;
@@ -64,8 +75,27 @@ impl Reader {
             None => self.lines(img)?,
         };
         let (mut found, mut score) = (Vec::new(), 0.0);
-        for line in lines {
-            if let Some((text, sure)) = self.line(img, &line)? {
+        for mut line in lines {
+            let mut said = self.line(img, &line)?;
+            // One letter alone, such as `1` or `}`, is as tall as a word on its side.
+            if line.angle.abs() > 0.8 && line.width < line.height * 4.0 {
+                let upright = Line {
+                    width: line.height,
+                    height: line.width,
+                    angle: line.angle - std::f32::consts::FRAC_PI_2,
+                    ..line
+                };
+                let other = self.line(img, &upright)?;
+                let mean = |s: &Option<(String, f32)>| {
+                    s.as_ref()
+                        .map_or(0.0, |(t, p)| p / t.chars().count() as f32)
+                };
+                if mean(&other) > mean(&said) {
+                    said = other;
+                    line = upright;
+                }
+            }
+            if let Some((text, sure)) = said {
                 score += sure;
                 found.push(Read { line, text });
             }
@@ -78,26 +108,52 @@ impl Reader {
         if w < 8.0 || h < 8.0 {
             return Ok(Vec::new());
         }
-        let scale = (FIND_SIDE / w.max(h)).min(2.0);
+        // The lines of a long screenshot, or of a large screen, are too small when all of it
+        // is seen at once; and those of a poster are too large when it is not.
+        let top = (FIND_PIXELS / (w * h)).sqrt().min(1.0);
+        let mut scale = (FIND_SIDE / w.max(h)).min(2.0);
+        let mut found = self.lines_at(img, scale)?;
+        while scale < top * 0.95 {
+            let clear = CLEAR / scale;
+            scale *= 2.0;
+            if scale > top * 0.6 {
+                scale = top;
+            }
+            let before = found.len();
+            found = find::merge(found, self.lines_at(img, scale)?, clear);
+            // Nothing small was there: nearer there is nothing else, and a photo takes long.
+            if found.len() == before && found.iter().all(|l| l.height * scale >= CLEAR) {
+                break;
+            }
+        }
+        Ok(found)
+    }
+
+    /// The lines seen when the picture is this many times its size.
+    fn lines_at(&self, img: &RgbImage, scale: f32) -> Result<Vec<Line>, String> {
+        let (w, h) = (img.width() as f32, img.height() as f32);
         // The model works in steps of 32.
         let side = |s: f32| (((s * scale / 32.0).round() as u32).max(1)) * 32;
         let (nw, nh) = (side(w), side(h));
         let small = imageops::resize(img, nw, nh, imageops::FilterType::Triangle);
-        const MEAN: [f32; 3] = [0.485, 0.456, 0.406];
-        const STD: [f32; 3] = [0.229, 0.224, 0.225];
-        let input =
-            NdTensor::<f32, 4>::from_fn([1, 3, nh as usize, nw as usize], |[_, c, y, x]| {
-                // Blue first.
-                let v = small.get_pixel(x as u32, y as u32).0[2 - c];
-                (f32::from(v) / 255.0 - MEAN[c]) / STD[c]
-            });
-        let map = run(&self.find, input.view())?;
-        let map: NdTensor<f32, 4> = map
-            .try_into()
-            .map_err(|_| "Text model: unexpected answer".to_owned())?;
-        let [_, _, mh, mw] = map.shape();
-        let (sx, sy) = (w / mw as f32, h / mh as f32);
-        let mut lines = find::lines(&map.to_vec(), mw, mh);
+        // One map of the whole: a line that goes from a tile to the next is still one.
+        let mut map = vec![0.0; nw as usize * nh as usize];
+        for ty in (0..nh).step_by(TILE as usize) {
+            for tx in (0..nw).step_by(TILE as usize) {
+                let (x0, y0) = (tx.saturating_sub(TILE_EDGE), ty.saturating_sub(TILE_EDGE));
+                let (ex, ey) = ((tx + TILE).min(nw), (ty + TILE).min(nh));
+                let (x1, y1) = ((ex + TILE_EDGE).min(nw), (ey + TILE_EDGE).min(nh));
+                let part = self.map(&small, (x0, y0), (x1 - x0, y1 - y0))?;
+                for y in ty..ey {
+                    let from = ((y - y0) * (x1 - x0) + tx - x0) as usize;
+                    let to = (y * nw + tx) as usize;
+                    let n = (ex - tx) as usize;
+                    map[to..to + n].copy_from_slice(&part[from..from + n]);
+                }
+            }
+        }
+        let (sx, sy) = (w / nw as f32, h / nh as f32);
+        let mut lines = find::lines(&map, nw as usize, nh as usize);
         for l in &mut lines {
             // Both scales are the same but for the steps of 32.
             let s = (sx + sy) / 2.0;
@@ -106,8 +162,31 @@ impl Reader {
         Ok(lines)
     }
 
+    /// How likely each point of a part of the picture is to be text.
+    fn map(&self, img: &RgbImage, at: (u32, u32), size: (u32, u32)) -> Result<Vec<f32>, String> {
+        const MEAN: [f32; 3] = [0.485, 0.456, 0.406];
+        const STD: [f32; 3] = [0.229, 0.224, 0.225];
+        let shape = [1, 3, size.1 as usize, size.0 as usize];
+        let input = NdTensor::<f32, 4>::from_fn(shape, |[_, c, y, x]| {
+            // Blue first.
+            let v = img.get_pixel(at.0 + x as u32, at.1 + y as u32).0[2 - c];
+            (f32::from(v) / 255.0 - MEAN[c]) / STD[c]
+        });
+        let map: NdTensor<f32, 4> = run(&self.find, input.view())?
+            .try_into()
+            .map_err(|_| "Text model: unexpected answer".to_owned())?;
+        if map.shape() != [1, 1, shape[2], shape[3]] {
+            return Err("Text model: unexpected answer".into());
+        }
+        Ok(map.to_vec())
+    }
+
     /// What a line says, if it says something, and the sum of how sure each letter is.
     fn line(&self, img: &RgbImage, line: &Line) -> Result<Option<(String, f32)>, String> {
+        let line = &Line {
+            width: line.width + 2.0 * ENDS * line.height,
+            ..*line
+        };
         let scale = line.height / LINE_HEIGHT as f32;
         let width = ((line.width / scale).ceil() as usize).clamp(16, MAX_LINE_WIDTH);
         let step = line.width / width as f32;
@@ -220,5 +299,34 @@ mod tests {
             );
         }
         assert_eq!(reader.text(&RgbImage::new(200, 200)).unwrap(), "");
+    }
+
+    /// The receipt is read as well inside a large screen or a long screenshot, which are
+    /// not seen whole at once.
+    #[test]
+    fn small_print_in_large_pictures() {
+        let img = image::load_from_memory(include_bytes!("../tests/ticket.png")).unwrap();
+        let img = img.into_rgb8();
+        let reader = Reader::new().unwrap();
+        let alone = reader.text(&img).unwrap();
+        let white = |w, h| RgbImage::from_pixel(w, h, image::Rgb([255; 3]));
+        let mut screen = white(3840, 2160);
+        // Over the edge between two tiles.
+        imageops::replace(&mut screen, &img, 1400, 1400);
+        assert_eq!(reader.text(&screen).unwrap(), alone);
+        let mut long = white(600, 6000);
+        for i in 0..12 {
+            imageops::replace(&mut long, &img, 50, 20 + i * 490);
+        }
+        let text = reader.text(&long).unwrap();
+        assert_eq!(text.matches("Pan de molde    1,20").count(), 12, "{text}");
+        assert_eq!(text.matches("TOTAL €    14,65").count(), 12, "{text}");
+    }
+
+    #[test]
+    fn a_letter_alone_is_not_on_its_side() {
+        let img = image::load_from_memory(include_bytes!("../tests/code.png")).unwrap();
+        let text = Reader::new().unwrap().text(&img.into_rgb8()).unwrap();
+        assert!(text.ends_with("bytes\", total);\n}\n}"), "{text}");
     }
 }

@@ -4,7 +4,13 @@ See a model before you print it or open it in another program.
 
 ## What you see
 
-The model **turning**, with its colors and textures when it has them. Below it:
+The model, with its colors and textures when it has them, on a floor with a grid:
+
+- **Drag** to turn it any way. It stops as soon as you take it.
+- The **wheel** brings it nearer or farther, and the **right button** moves it.
+- The buttons hide the floor, go back to the first view, and make it turn by itself.
+
+It needs Ferret 0.29; with an older one, the model only turns by itself. Below it:
 
 | Line | What it means |
 |---|---|
@@ -20,5 +26,5 @@ The model **turning**, with its colors and textures when it has them. Below it:
 ## Good to know
 
 - An STL does not say its unit: it is read as millimetres, as slicers do.
-- With more than a million and a half triangles, the model stands still.
+- With more than a million and a half triangles, the model stands still and cannot be turned.
 - Models packed with Draco or Meshopt, and clouds of points, cannot be shown.

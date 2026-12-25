@@ -1,7 +1,7 @@
 api = 2
 id = "official-pdf"
 name = "PDF"
-version = "0.7.0"
+version = "0.7.1"
 description = "Shows the pages of a PDF, and merges, splits, turns, shrinks and protects PDFs."
 command = ["ferret-plugin-pdf"]
 requires = ["previewers", "frames", "pages"]

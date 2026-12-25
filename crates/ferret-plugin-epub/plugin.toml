@@ -1,7 +1,7 @@
 api = 2
 id = "official-epub"
 name = "EPUB Books"
-version = "0.7.0"
+version = "0.7.1"
 description = "Shows the cover, metadata and first chapter of an EPUB book."
 command = ["ferret-plugin-epub"]
 requires = ["previewers", "blocks", "frames"]
