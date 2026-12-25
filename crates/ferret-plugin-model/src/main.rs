@@ -4,12 +4,17 @@
 mod draw;
 mod files;
 mod mesh;
+mod scene;
 mod threemf;
 
-use std::path::Path;
+use std::fs::File;
+use std::io::{BufWriter, Write};
+use std::path::{Path, PathBuf};
 
 use draw::View;
-use ferret_plugin_sdk::{ImageFrame, PreviewBlock, Response, image_frame, run_plugin, tr};
+use ferret_plugin_sdk::{
+    Host, ImageFrame, PreviewBlock, Response, frame_path, image_frame, run_plugin, tr,
+};
 use image::DynamicImage;
 use mesh::Mesh;
 
@@ -23,17 +28,40 @@ const TURNS: usize = 1_500_000;
 fn main() {
     run_plugin(&["preview/render"], |_, params| {
         let path = params.path.as_deref().ok_or("Missing params.path")?;
-        render(path, &params.ferret.language)
+        render(path, &params.ferret)
     });
 }
 
-fn render(path: &Path, lang: &str) -> Result<Response, String> {
+fn render(path: &Path, host: &Host) -> Result<Response, String> {
+    let lang = host.language.as_str();
     let mesh = files::load(path)?;
+    // Ferret draws it as the hand turns it; an older one gets the pictures of a turn.
+    if host.can("scene") && mesh.faces.len() <= scene::MAX_TRIANGLES {
+        return Ok(Response {
+            scene: Some(solid(&mesh)?),
+            blocks: about(&mesh, lang),
+            ..Default::default()
+        });
+    }
     Ok(Response {
         frames: turn(&mesh)?,
         blocks: about(&mesh, lang),
         ..Default::default()
     })
+}
+
+fn solid(mesh: &Mesh) -> Result<PathBuf, String> {
+    let path = frame_path("model", 0, "scene")?;
+    let write = || {
+        let mut out = BufWriter::new(File::create(&path)?);
+        scene::write(mesh, &mut out)?;
+        out.flush()
+    };
+    write().map_err(|e| {
+        let _ = std::fs::remove_file(&path);
+        format!("Cannot save the model: {e}")
+    })?;
+    Ok(path)
 }
 
 fn turn(mesh: &Mesh) -> Result<Vec<ImageFrame>, String> {
@@ -160,7 +188,18 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("a.3mf");
         std::fs::write(&file, threemf::tests::sample()).unwrap();
-        let r = render(&file, "es").unwrap();
+        let mut host = Host {
+            language: "es".into(),
+            ..Default::default()
+        };
+        let r = render(&file, &host).unwrap();
+        host.capabilities.push("scene".into());
+        let solid = render(&file, &host).unwrap();
+        assert!(solid.frames.is_empty() && solid.blocks == r.blocks);
+        let path = solid.scene.unwrap();
+        let bytes = std::fs::read(&path).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        assert!(bytes.starts_with(b"FERRET3D") && r.scene.is_none());
         assert_eq!(r.frames.len(), STEPS);
         assert!(
             r.frames

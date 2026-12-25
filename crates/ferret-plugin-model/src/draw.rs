@@ -6,7 +6,7 @@ use crate::mesh::{Material, Mesh, V3, dot, unit};
 /// Each pixel is the mean of these by these.
 const SMOOTH: usize = 2;
 /// The color of what has none.
-const PLAIN: V3 = [0.52, 0.64, 0.80];
+pub const PLAIN: V3 = [0.52, 0.64, 0.80];
 /// How far from above it is looked at.
 const HEIGHT: f32 = 0.42;
 

@@ -63,6 +63,8 @@ fn good(b: &mut Bench, id: &str, ext: &str, answer: &Response) {
         "official-svg" | "official-font" | "official-raw" | "official-psd" | "official-pdf"
         | "official-docs" | "official-cad" => 1,
         "official-comic" => 2,
+        // A Ferret that draws the model itself does not ask for the pictures of a turn.
+        "official-model" if solid(b, ext, answer) => 0,
         "official-model" => 48,
         "official-office" if matches!(ext, "ppt" | "pptx") => 2,
         _ => 0,
@@ -88,6 +90,22 @@ fn good(b: &mut Bench, id: &str, ext: &str, answer: &Response) {
     for frame in &answer.frames {
         let _ = std::fs::remove_file(&frame.path);
     }
+}
+
+/// Whether the answer is a model to turn by hand, and a good one.
+fn solid(b: &mut Bench, ext: &str, answer: &Response) -> bool {
+    // The Ferret of the tests may not know this field yet.
+    let answer = serde_json::to_value(answer).unwrap_or_default();
+    let Some(path) = answer["scene"].as_str() else {
+        return false;
+    };
+    let bytes = std::fs::read(path).unwrap_or_default();
+    b.check(
+        bytes.starts_with(b"FERRET3D") && bytes.len() > 16,
+        format!(".{ext}: the model is empty"),
+    );
+    let _ = std::fs::remove_file(path);
+    true
 }
 
 /// Whether a picture has something besides its background.
