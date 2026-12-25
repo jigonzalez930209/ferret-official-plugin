@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use craft_pdf::interpret::InterpreterSettings;
 use craft_pdf::raster::{Options as RasterOptions, RenderCache, render as render_page};
-use ferret_plugin_sdk::{Params, Response, free_name, run_plugin, save_new, tr, trn};
+use ferret_plugin_sdk::{Host, Params, Response, free_name, run_plugin, save_new, tr, trn};
 use image::{DynamicImage, ImageDecoder, ImageReader, RgbImage};
 
 use read::Reader;
@@ -25,19 +25,20 @@ fn main() {
 }
 
 fn run(params: &Params) -> Result<Response, String> {
-    let lang = &params.ferret.language;
+    let host = &params.ferret;
     let reader = Reader::new()?;
     match params.action.as_str() {
-        "show" => show(&reader, &params.paths, lang),
-        "save" => save(&reader, &params.paths, lang),
+        "show" => show(&reader, &params.paths, host),
+        "save" => save(&reader, &params.paths, host),
         other => Err(format!("Unknown action: {other}")),
     }
 }
 
-fn show(reader: &Reader, paths: &[PathBuf], lang: &str) -> Result<Response, String> {
+fn show(reader: &Reader, paths: &[PathBuf], host: &Host) -> Result<Response, String> {
+    let lang = host.language.as_str();
     let mut out = String::new();
-    for path in paths {
-        let text = text_of(reader, path, lang);
+    for (i, path) in paths.iter().enumerate() {
+        let text = text_of(reader, path, host, (i, paths.len()));
         // One that cannot be read does not lose the others.
         if paths.len() == 1 {
             let text = text.and_then(|t| {
@@ -72,10 +73,11 @@ fn nothing(lang: &str) -> &'static str {
     tr(lang, "No text was found", "No se ha encontrado texto")
 }
 
-fn save(reader: &Reader, paths: &[PathBuf], lang: &str) -> Result<Response, String> {
+fn save(reader: &Reader, paths: &[PathBuf], host: &Host) -> Result<Response, String> {
+    let lang = host.language.as_str();
     let mut saved = Vec::new();
-    for path in paths {
-        let text = text_of(reader, path, lang)?;
+    for (i, path) in paths.iter().enumerate() {
+        let text = text_of(reader, path, host, (i, paths.len()))?;
         if text.is_empty() {
             return Err(format!("{}: {}", name(path), nothing(lang)));
         }
@@ -105,13 +107,23 @@ fn name(path: &Path) -> String {
         .into_owned()
 }
 
-fn text_of(reader: &Reader, path: &Path, lang: &str) -> Result<String, String> {
+/// The text of a file, the first number of `turn` of as many as the second.
+fn text_of(
+    reader: &Reader,
+    path: &Path,
+    host: &Host,
+    turn: (usize, usize),
+) -> Result<String, String> {
+    let lang = host.language.as_str();
+    let done = |part: f32| Some((turn.0 as f32 + part) / turn.1 as f32);
     let ext = path
         .extension()
         .unwrap_or_default()
         .to_string_lossy()
         .to_lowercase();
     if ext != "pdf" {
+        // How long one picture takes is not known.
+        host.progress(done(0.0).filter(|_| turn.1 > 1), &name(path));
         return reader.text(&picture(path)?);
     }
     let bytes = std::fs::read(path).map_err(|e| format!("Cannot read {}: {e}", path.display()))?;
@@ -120,7 +132,17 @@ fn text_of(reader: &Reader, path: &Path, lang: &str) -> Result<String, String> {
     let total = pages.len();
     let cache = RenderCache::new();
     let mut out = String::new();
+    let count = total.min(MAX_PAGES);
     for (i, page) in pages.iter().take(MAX_PAGES).enumerate() {
+        host.progress(
+            done(i as f32 / count as f32),
+            &format!(
+                "{} · {} {}/{count}",
+                name(path),
+                tr(lang, "Page", "Página"),
+                i + 1
+            ),
+        );
         let scale = (PAGE_WIDTH / page.render_dimensions().0.max(1.0)).clamp(0.5, 4.0);
         let opts = RasterOptions {
             scale: [scale, scale],

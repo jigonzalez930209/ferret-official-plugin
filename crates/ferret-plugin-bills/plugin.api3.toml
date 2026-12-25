@@ -2,7 +2,7 @@
 api = 3
 id = "official-bills"
 name = "Electronic Invoices"
-version = "0.7.0"
+version = "0.7.1"
 description = "Electronic invoices as people read them: Facturae, UBL, CFDI, Factur-X, FatturaPA and KSeF. Many of them, as an Excel table."
 command = ["ferret-plugin-bills"]
 requires = ["previewers", "blocks", "actions", "result-actions"]

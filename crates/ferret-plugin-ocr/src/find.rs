@@ -11,6 +11,16 @@ pub struct Line {
     pub angle: f32,
 }
 
+impl Line {
+    /// The middle of the other is inside this one.
+    fn covers(&self, other: &Line) -> bool {
+        let (x, y) = (other.cx - self.cx, other.cy - self.cy);
+        let (sin, cos) = self.angle.sin_cos();
+        (x * cos + y * sin).abs() < self.width / 2.0
+            && (y * cos - x * sin).abs() < self.height / 2.0
+    }
+}
+
 /// Over this the model says text.
 const TEXT: f32 = 0.3;
 /// A whole line has to be at least this likely.
@@ -67,6 +77,29 @@ pub fn lines(map: &[f32], width: usize, height: usize) -> Vec<Line> {
             break;
         }
     }
+    out
+}
+
+/// The lines of a picture seen from afar and from nearer. Those that are `clear` high, or
+/// more, are best from afar, where large letters are not taken for several things. The rest
+/// are best from nearer.
+pub fn merge(far: Vec<Line>, near: Vec<Line>, clear: f32) -> Vec<Line> {
+    let (mut out, small): (Vec<Line>, Vec<Line>) = far.into_iter().partition(|l| l.height >= clear);
+    // One from afar that is not clear may be several lines taken for one.
+    out.retain(|l| {
+        near.iter()
+            .filter(|n| n.height < clear && l.covers(n))
+            .count()
+            < 2
+    });
+    let near: Vec<Line> = near
+        .into_iter()
+        .filter(|n| !out.iter().any(|l| l.covers(n) || n.covers(l)))
+        .collect();
+    let lost = |l: &Line| !near.iter().chain(&out).any(|n| n.covers(l) || l.covers(n));
+    let small: Vec<Line> = small.into_iter().filter(lost).collect();
+    out.extend(near);
+    out.extend(small);
     out
 }
 
@@ -340,6 +373,38 @@ mod tests {
             l.width > 85.0 && l.height > 20.0 && l.height < 32.0,
             "{l:?}"
         );
+    }
+
+    #[test]
+    fn from_afar_and_from_nearer() {
+        let line = |x, y, width, height| Line {
+            cx: x,
+            cy: y,
+            width,
+            height,
+            angle: 0.0,
+        };
+        let title = line(200.0, 50.0, 400.0, 60.0);
+        let far = vec![
+            title,
+            // Two lines of small print taken for one.
+            line(200.0, 210.0, 300.0, 44.0),
+            // Seen only from afar.
+            line(200.0, 400.0, 300.0, 12.0),
+        ];
+        let small = [
+            line(200.0, 200.0, 300.0, 14.0),
+            line(200.0, 220.0, 300.0, 14.0),
+        ];
+        // From nearer, the title is in two.
+        let near = vec![
+            line(100.0, 50.0, 180.0, 58.0),
+            line(300.0, 50.0, 180.0, 58.0),
+            small[0],
+            small[1],
+        ];
+        let all = merge(far.clone(), near, 40.0);
+        assert_eq!(all, [title, small[0], small[1], far[2]]);
     }
 
     #[test]

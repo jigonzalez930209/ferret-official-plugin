@@ -1,7 +1,7 @@
 api = 2
 id = "official-model"
 name = "3D Models"
-version = "0.7.0"
+version = "0.7.1"
 description = "Shows STL, 3MF, OBJ, GLB, glTF and PLY models turning, with their size and whether they are closed."
 command = ["ferret-plugin-model"]
 requires = ["previewers", "blocks", "frames"]

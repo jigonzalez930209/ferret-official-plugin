@@ -21,4 +21,4 @@ Copia el texto de una foto, una captura o un documento escaneado, en vez de tecl
 
 - **Es privado.** Todo se lee en este ordenador, también sin internet.
 - Revisa los números y nombres importantes: una foto borrosa puede engañarlo.
-- La apertura de exclamación `¡` se le escapa a menudo.
+- La apertura de exclamación `¡` no la lee: el modelo de texto no la conoce.

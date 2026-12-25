@@ -21,4 +21,4 @@ Copies the text of a photo, a screenshot or a scanned document, instead of typin
 
 - **It is private.** Everything is read on this computer, also without the internet.
 - Check numbers and names that matter: a blurry photo can fool it.
-- The opening marks `¡` are often missed.
+- The opening mark `¡` is not read: the text model does not know it.

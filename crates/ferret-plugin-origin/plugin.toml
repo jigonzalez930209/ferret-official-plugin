@@ -1,7 +1,7 @@
 api = 3
 id = "official-origin"
 name = "Origin of a Picture"
-version = "0.7.0"
+version = "0.7.1"
 description = "Who made a picture, a video or a sound, with what, and whether it is by artificial intelligence: its Content Credentials (C2PA), checked on the computer."
 command = ["ferret-plugin-origin"]
 requires = ["blocks", "actions"]

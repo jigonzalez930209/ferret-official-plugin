@@ -1,7 +1,7 @@
 api = 2
 id = "official-notebook"
 name = "Jupyter Notebooks"
-version = "0.7.0"
+version = "0.7.1"
 description = "Shows notebook cells, source and text outputs."
 command = ["ferret-plugin-notebook"]
 requires = ["previewers", "blocks"]

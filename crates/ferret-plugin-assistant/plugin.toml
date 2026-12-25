@@ -1,7 +1,7 @@
 api = 3
 id = "official-assistant"
 name = "Local AI Assistant"
-version = "0.7.0"
+version = "0.7.1"
 description = "Summarizes documents, answers questions about them, and proposes names and order, with a model on this computer. Nothing is sent out."
 command = ["ferret-plugin-assistant"]
 requires = ["actions", "input", "result-actions", "progress", "choices", "changes", "data"]
