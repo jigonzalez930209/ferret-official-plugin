@@ -1,7 +1,7 @@
 api = 3
 id = "official-media"
 name = "Video and Audio"
-version = "0.7.1"
+version = "0.7.2"
 description = "Makes videos smaller, cuts them, converts them to MP4, and takes out their sound, a GIF or a picture. It needs FFmpeg."
 command = ["ferret-plugin-media"]
 requires = ["blocks", "actions", "input", "result-actions"]

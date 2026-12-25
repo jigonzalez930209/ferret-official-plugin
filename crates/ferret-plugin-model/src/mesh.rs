@@ -1,5 +1,6 @@
 //! A solid as triangles, and what can be measured in it.
 use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
 
 use image::RgbaImage;
 
@@ -7,6 +8,30 @@ pub type V3 = [f32; 3];
 
 /// More than this takes too long to show.
 pub const MAX_FACES: usize = 8_000_000;
+
+/// Much faster than the usual one with the millions of small keys of a large model.
+#[derive(Default)]
+pub struct Quick(u64);
+
+impl Hasher for Quick {
+    fn write(&mut self, bytes: &[u8]) {
+        for b in bytes {
+            self.write_u64(u64::from(*b));
+        }
+    }
+    fn write_u32(&mut self, n: u32) {
+        self.write_u64(u64::from(n));
+    }
+    fn write_u64(&mut self, n: u64) {
+        let mixed = u128::from(self.0 ^ n ^ 0x9e37_79b9_7f4a_7c15) * 0xd6e8_feb8_6659_fd93;
+        self.0 = mixed as u64 ^ (mixed >> 64) as u64;
+    }
+    fn finish(&self) -> u64 {
+        self.0
+    }
+}
+
+pub type Hashed = BuildHasherDefault<Quick>;
 
 #[derive(Clone, Debug)]
 pub struct Material {
@@ -98,13 +123,15 @@ impl Mesh {
 
     /// Points in the same place are the same one: many formats repeat them in each face.
     fn welded(&self) -> Vec<u32> {
-        let mut places: HashMap<[u32; 3], u32> = HashMap::with_capacity(self.points.len() / 2);
+        let mut places: HashMap<(u32, u32, u32), u32, Hashed> =
+            HashMap::with_capacity_and_hasher(self.points.len() / 2, Hashed::default());
         self.points
             .iter()
             .map(|p| {
                 let next = places.len() as u32;
                 // `0.0` and `-0.0` are the same place.
-                *places.entry(p.map(|c| (c + 0.0).to_bits())).or_insert(next)
+                let [x, y, z] = p.map(|c| (c + 0.0).to_bits());
+                *places.entry((x, y, z)).or_insert(next)
             })
             .collect()
     }
@@ -177,7 +204,8 @@ impl Mesh {
         let (low, high) = self.bounds();
         let weld = self.welded();
         // In a closed surface, each edge is walked as many times each way.
-        let mut edges: HashMap<(u32, u32), i32> = HashMap::with_capacity(self.faces.len() * 3 / 2);
+        let mut edges: HashMap<(u32, u32), i32, Hashed> =
+            HashMap::with_capacity_and_hasher(self.faces.len() * 3 / 2, Hashed::default());
         let mut volume = 0.0;
         for f in &self.faces {
             let w = f.map(|i| weld[i as usize]);

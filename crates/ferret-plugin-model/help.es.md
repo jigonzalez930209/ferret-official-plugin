@@ -26,5 +26,6 @@ Hace falta Ferret 0.29; con uno anterior, el modelo solo gira. Debajo:
 ## Conviene saber
 
 - Un STL no dice su unidad: se lee en milímetros, como hacen los programas de impresión.
-- Con más de un millón y medio de triángulos, el modelo se queda quieto y no se puede girar.
+- Con más de 600.000 triángulos se muestra un modelo simplificado, para girarlo con fluidez. El
+  tamaño, el volumen y lo demás son los del modelo entero.
 - No se pueden mostrar los modelos comprimidos con Draco o Meshopt, ni las nubes de puntos.

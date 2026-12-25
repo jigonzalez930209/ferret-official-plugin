@@ -5,6 +5,7 @@ mod draw;
 mod files;
 mod mesh;
 mod scene;
+mod simplify;
 mod threemf;
 
 use std::fs::File;
@@ -24,6 +25,8 @@ const STEPS: usize = 48;
 const DELAY: u32 = 100;
 /// Over this many triangles it stands still, to be shown in time.
 const TURNS: usize = 1_500_000;
+/// Ferret draws it again with each move of the hand: with more triangles it is simplified.
+const BY_HAND: usize = 600_000;
 
 fn main() {
     run_plugin(&["preview/render"], |_, params| {
@@ -34,27 +37,51 @@ fn main() {
 
 fn render(path: &Path, host: &Host) -> Result<Response, String> {
     let lang = host.language.as_str();
-    let mesh = files::load(path)?;
+    let mut mesh = files::load(path)?;
+    let mut blocks = about(&mesh, lang);
     // Ferret draws it as the hand turns it; an older one gets the pictures of a turn.
-    if host.can("scene") && mesh.faces.len() <= scene::MAX_TRIANGLES {
+    if host.can("scene")
+        && let Some(normals) = by_hand(&mut mesh, BY_HAND, &mut blocks, lang)
+    {
         return Ok(Response {
-            scene: Some(solid(&mesh)?),
-            blocks: about(&mesh, lang),
+            scene: Some(solid(&mesh, &normals)?),
+            blocks,
             ..Default::default()
         });
     }
     Ok(Response {
         frames: turn(&mesh)?,
-        blocks: about(&mesh, lang),
+        blocks,
         ..Default::default()
     })
 }
 
-fn solid(mesh: &Mesh) -> Result<PathBuf, String> {
+/// The directions of its surface, once it has few enough triangles; it says so when it has
+/// been simplified, since the measures are of the whole one.
+fn by_hand(
+    mesh: &mut Mesh,
+    most: usize,
+    blocks: &mut Vec<PreviewBlock>,
+    lang: &str,
+) -> Option<Vec<[mesh::V3; 3]>> {
+    if mesh.faces.len() <= most {
+        return Some(mesh.normals());
+    }
+    let normals = simplify::simplify(mesh, most)?;
+    let count = figure(mesh.faces.len() as f64, lang);
+    let shown = match lang {
+        "es" => format!("simplificado a {count} triángulos, para girarlo con fluidez"),
+        _ => format!("simplified to {count} triangles, to turn it smoothly"),
+    };
+    blocks.push(PreviewBlock::field(tr(lang, "Shown", "Se muestra"), shown));
+    Some(normals)
+}
+
+fn solid(mesh: &Mesh, normals: &[[mesh::V3; 3]]) -> Result<PathBuf, String> {
     let path = frame_path("model", 0, "scene")?;
     let write = || {
         let mut out = BufWriter::new(File::create(&path)?);
-        scene::write(mesh, &mut out)?;
+        scene::write(mesh, normals, &mut out)?;
         out.flush()
     };
     write().map_err(|e| {
@@ -225,6 +252,16 @@ mod tests {
         ] {
             assert!(text.contains(part), "{part} {text}");
         }
+    }
+
+    #[test]
+    fn a_large_one_is_simplified_and_says_so() {
+        let mut mesh = simplify::tests::ball(100);
+        let mut blocks = Vec::new();
+        assert!(by_hand(&mut mesh, 40_000, &mut blocks, "en").is_some() && blocks.is_empty());
+        let normals = by_hand(&mut mesh, 10_000, &mut blocks, "en").unwrap();
+        assert!(normals.len() == mesh.faces.len() && normals.len() <= 10_000);
+        assert!(format!("{blocks:?}").contains("simplified to"));
     }
 
     #[test]

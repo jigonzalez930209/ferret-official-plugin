@@ -5,13 +5,12 @@ use std::io::{self, Write};
 use crate::draw::PLAIN;
 use crate::mesh::{Mesh, V3};
 
-/// Ferret takes no more.
-pub const MAX_TRIANGLES: usize = 1_500_000;
 const MAX_TEXTURES: usize = 64;
 /// Larger ones are made smaller: they are seen in a window.
 const TEXTURE_SIDE: u32 = 1024;
 
-pub fn write(mesh: &Mesh, out: &mut impl Write) -> io::Result<()> {
+/// `normals` are those of the corners of each face.
+pub fn write(mesh: &Mesh, normals: &[[V3; 3]], out: &mut impl Write) -> io::Result<()> {
     // Its number among those written, for each material with a texture.
     let mut number = vec![u32::MAX; mesh.materials.len()];
     let mut textures = Vec::new();
@@ -42,8 +41,7 @@ pub fn write(mesh: &Mesh, out: &mut impl Write) -> io::Result<()> {
         out.write_all(&t.height().to_le_bytes())?;
         out.write_all(t.as_raw())?;
     }
-    let normals = mesh.normals();
-    for (i, (face, normals)) in mesh.faces.iter().zip(&normals).enumerate() {
+    for (i, (face, normals)) in mesh.faces.iter().zip(normals).enumerate() {
         let points = face.map(|k| mesh.points[k as usize]);
         floats(out, points.as_flattened())?;
         out.write_all(
@@ -95,7 +93,7 @@ mod tests {
     fn as_ferret_reads_it() {
         let mut mesh = cube();
         let mut out = Vec::new();
-        write(&mesh, &mut out).unwrap();
+        write(&mesh, &mesh.normals(), &mut out).unwrap();
         assert_eq!(out.len(), 16 + 12 * 82);
         assert_eq!(&out[..16], b"FERRET3D\x0c\0\0\0\0\0\0\0");
         // The usual color, and no texture.
@@ -108,7 +106,7 @@ mod tests {
         mesh.paint = vec![Some(0); 12];
         mesh.uvs = vec![[[0.5, f32::NAN]; 3]; 12];
         out.clear();
-        write(&mesh, &mut out).unwrap();
+        write(&mesh, &mesh.normals(), &mut out).unwrap();
         let start = 16 + 8 + 24;
         assert_eq!(out.len(), start + 12 * 82);
         assert_eq!(out[start + 45..start + 48], [255, 0, 0]);
