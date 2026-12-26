@@ -1,7 +1,7 @@
 api = 3
 id = "official-nearby"
 name = "Send to a Nearby Device"
-version = "0.7.1"
+version = "0.7.2"
 description = "Sends files and folders to a phone or another computer on the same network, without the internet. Works with LocalSend."
 command = ["ferret-plugin-nearby"]
 requires = ["actions", "input", "result-actions", "progress", "choices", "data"]

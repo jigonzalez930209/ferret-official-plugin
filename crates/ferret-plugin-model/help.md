@@ -26,5 +26,6 @@ It needs Ferret 0.29; with an older one, the model only turns by itself. Below i
 ## Good to know
 
 - An STL does not say its unit: it is read as millimetres, as slicers do.
-- With more than a million and a half triangles, the model stands still and cannot be turned.
+- With more than 600,000 triangles, a simplified model is shown, to turn it smoothly. Its size,
+  volume and the rest are those of the whole one.
 - Models packed with Draco or Meshopt, and clouds of points, cannot be shown.

@@ -1,7 +1,7 @@
 api = 2
 id = "official-package"
 name = "Package Metadata"
-version = "0.7.1"
+version = "0.7.2"
 description = "Shows name, version and contents of APK, JAR, DEB, RPM, WHL and VSIX packages."
 command = ["ferret-plugin-package"]
 requires = ["previewers", "blocks"]
