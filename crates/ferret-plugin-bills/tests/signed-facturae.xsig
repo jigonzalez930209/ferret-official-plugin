@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<fe:Facturae xmlns:fe="http://www.facturae.gob.es/formato/Versiones/Facturaev3_2_2.xml">
+  <FileHeader><SchemaVersion>3.2.2</SchemaVersion><Modality>I</Modality><InvoiceIssuerType>EM</InvoiceIssuerType></FileHeader>
+  <Parties>
+    <SellerParty>
+      <TaxIdentification><PersonTypeCode>J</PersonTypeCode><ResidenceTypeCode>R</ResidenceTypeCode><TaxIdentificationNumber>ESB12345678</TaxIdentificationNumber></TaxIdentification>
+      <LegalEntity><CorporateName>Talleres Núñez, S.L.</CorporateName>
+        <AddressInSpain><Address>Calle Mayor 5</Address><PostCode>28013</PostCode><Town>Madrid</Town><Province>Madrid</Province><CountryCode>ESP</CountryCode></AddressInSpain>
+      </LegalEntity>
+    </SellerParty>
+    <BuyerParty>
+      <TaxIdentification><PersonTypeCode>F</PersonTypeCode><ResidenceTypeCode>R</ResidenceTypeCode><TaxIdentificationNumber>12345678Z</TaxIdentificationNumber></TaxIdentification>
+      <Individual><Name>Ana</Name><FirstSurname>García</FirstSurname><SecondSurname>Peña</SecondSurname>
+        <AddressInSpain><Address>Avenida del Puerto 21, 3.º B</Address><PostCode>46021</PostCode><Town>València</Town><Province>Valencia</Province><CountryCode>ESP</CountryCode></AddressInSpain>
+      </Individual>
+    </BuyerParty>
+  </Parties>
+  <Invoices>
+    <Invoice>
+      <InvoiceHeader><InvoiceNumber>118</InvoiceNumber><InvoiceSeriesCode>A</InvoiceSeriesCode><InvoiceDocumentType>FC</InvoiceDocumentType><InvoiceClass>OO</InvoiceClass></InvoiceHeader>
+      <InvoiceIssueData><IssueDate>2026-03-31</IssueDate><InvoiceCurrencyCode>EUR</InvoiceCurrencyCode><TaxCurrencyCode>EUR</TaxCurrencyCode><LanguageName>es</LanguageName></InvoiceIssueData>
+      <TaxesOutputs><Tax><TaxTypeCode>01</TaxTypeCode><TaxRate>21.00</TaxRate><TaxableBase><TotalAmount>1000.00</TotalAmount></TaxableBase><TaxAmount><TotalAmount>210.00</TotalAmount></TaxAmount></Tax></TaxesOutputs>
+      <TaxesWithheld><Tax><TaxTypeCode>04</TaxTypeCode><TaxRate>15.00</TaxRate><TaxableBase><TotalAmount>1000.00</TotalAmount></TaxableBase><TaxAmount><TotalAmount>150.00</TotalAmount></TaxAmount></Tax></TaxesWithheld>
+      <InvoiceTotals><TotalGrossAmount>1000.00</TotalGrossAmount><TotalGrossAmountBeforeTaxes>1000.00</TotalGrossAmountBeforeTaxes><TotalTaxOutputs>210.00</TotalTaxOutputs><TotalTaxesWithheld>150.00</TotalTaxesWithheld><InvoiceTotal>1060.00</InvoiceTotal><TotalOutstandingAmount>1060.00</TotalOutstandingAmount><TotalExecutableAmount>1060.00</TotalExecutableAmount></InvoiceTotals>
+      <Items>
+        <InvoiceLine><ItemDescription>Revisión de la caldera</ItemDescription><Quantity>4</Quantity><UnitOfMeasure>02</UnitOfMeasure><UnitPriceWithoutTax>150.000000</UnitPriceWithoutTax><TotalCost>600.00</TotalCost><GrossAmount>600.00</GrossAmount></InvoiceLine>
+        <InvoiceLine><ItemDescription>Válvula de presión</ItemDescription><Quantity>2.5</Quantity><UnitPriceWithoutTax>160.000000</UnitPriceWithoutTax><TotalCost>400.00</TotalCost><GrossAmount>400.00</GrossAmount></InvoiceLine>
+      </Items>
+      <PaymentDetails><Installment><InstallmentDueDate>2026-04-30</InstallmentDueDate><InstallmentAmount>1060.00</InstallmentAmount><PaymentMeans>04</PaymentMeans><AccountToBeCredited><IBAN>ES9121000418450200051332</IBAN></AccountToBeCredited></Installment></PaymentDetails>
+    </Invoice>
+  </Invoices>
+<!-- kiwi --><Extensions z='1' a="&lt;&#9;2"><![CDATA[a < b & c]]><?ferret kiwi?><Empty/></Extensions><ds:Signature xmlns:ds="http://www.w3.org/2000/09/xmldsig#" Id="sig"><ds:SignedInfo xmlns:ds="http://www.w3.org/2000/09/xmldsig#">
+<ds:CanonicalizationMethod Algorithm="http://www.w3.org/TR/2001/REC-xml-c14n-20010315"/><ds:SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"/><ds:Reference URI=""><ds:Transforms><ds:Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature"></ds:Transform></ds:Transforms><ds:DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/><ds:DigestValue>E53ad907ZBbnRlOE1F0ah25FkC8RSAR1n1+jr4sZBKQ=</ds:DigestValue></ds:Reference><ds:Reference URI="#props"><ds:DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/><ds:DigestValue>29M74kpL15FX1KeEQFUekCB0LZXWBFRJkzEOBFOFzrI=</ds:DigestValue></ds:Reference></ds:SignedInfo><ds:SignatureValue>VE9nOzvMFETIZU17l2b1DEjkKtT8wBU7ciYpnw76cshiFPkIu/R1eXs1XFf9JEpS/xRPeIBZNBif3G1ekGocyqjJULL9YuQRKNii82JGX9FNlyF+VxyIUeED5HKOiNL4kq6fXnV9Pu19/khHQ7UlYQ8BeOfUE8pY54y9ljkuyxZb8J8wbqOq7ZRhGzdWhWn2SifBFK8r8cVzUVk+p2cGl3cqm7+KkdeC0qzyVsZlj8pRGEff6vhRg1zrlmjTQG9PBGG0Dhs2LT3U1lD0yeRwphWaWyFn+91srxBb479xfkrz3cUYw6lwWjJSi2hgLxLpi8Luh+dn18YUQ/LZ6ZSLeQ==</ds:SignatureValue><ds:KeyInfo><ds:X509Data><ds:X509Certificate>MIIC3TCCAcWgAwIBAgIBATANBgkqhkiG9w0BAQsFADAyMRwwGgYDVQQDDBNUYWxsZXJlcyBOw7rDsWV6IFNMMRIwEAYDVQQFEwlCMTIzNDU2NzQwHhcNMjUwMTAxMDAwMDAwWhcNMzAxMjMxMDAwMDAwWjAyMRwwGgYDVQQDDBNUYWxsZXJlcyBOw7rDsWV6IFNMMRIwEAYDVQQFEwlCMTIzNDU2NzQwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQDMtw6RQ5fMN7mhDRJQ48vEkOVhYslAOUETMMz+MI90GSUo3SZsd0WUm5mDBrEoktP6hNFT45VcHPUiB6YtBiTda+e1h2x33+vveuWLlCOAb9AlAKaPK+3XntrqQzbCawFyg5HsUrUnNQRU8oBzM8vuy8kbicT8AP2u/ptjTZo4oagkD+3U6FaXm1NE1B5IIAEZSGx9jSPa5aMGaQO2Hw54439Td8Hf8okwffZBPGBgYBBs/JBSgnGgvZxMi52r6luL1FM2IXS3IYl9wAl/K1FSD5g9ZqFb+lOOVZVsXxVg1gAloN4EdyT/qDMj1lSBhwHWmcGNzBbNq603PpOSF/fRAgMBAAEwDQYJKoZIhvcNAQELBQADggEBAJtAo37m51lw0MGUvmF8YaK0ccH3VfII1ovwvtTTFXN+Y1IotspmblYfHuvwI8tvRW4jfoVXdBAyD52qlO2FWoYzOcaHvTjbyLRbpC+g52ttXi+vqZ9wiFvdRJowQ6FenGAmEuxdJOBH7EYz6UUueq454kuqWcVmeuyNr/Qll79ielDDNvccu1SYiYTMugkLgzOjUj4V0eblkEkma0Pjy6FvtErXjcC0cY1PtwKLMveh1QGyaHC+OZigCoylN+D4zxN3tPu1QDGaRXTTWDGBVpA3phWRUNkpUsDuYkZx3ziLHMbZeK+33Swemba2VvaCuXMbQpSKeehCEWdOOkRaZqM=</ds:X509Certificate></ds:X509Data></ds:KeyInfo><ds:Object><xades:QualifyingProperties xmlns:xades="http://uri.etsi.org/01903/v1.3.2#" Target="#sig"><xades:SignedProperties xmlns:ds="http://www.w3.org/2000/09/xmldsig#" xmlns:xades="http://uri.etsi.org/01903/v1.3.2#" Id="props"><xades:SignedSignatureProperties><xades:SigningTime>2026-03-02T10:00:00+01:00</xades:SigningTime></xades:SignedSignatureProperties></xades:SignedProperties></xades:QualifyingProperties></ds:Object></ds:Signature></fe:Facturae>

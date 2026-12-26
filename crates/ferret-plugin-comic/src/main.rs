@@ -62,8 +62,9 @@ fn zip_pages(path: &Path) -> Result<(usize, Vec<Page>), String> {
     let mut zip = ZipArchive::new(file).map_err(|e| format!("Damaged comic archive: {e}"))?;
     let mut names: Vec<String> = zip
         .file_names()
+        .filter_map(Result::ok)
         .filter(|n| is_page(n))
-        .map(ToOwned::to_owned)
+        .map(std::borrow::Cow::into_owned)
         .collect();
     names.sort_by(|a, b| natural(a, b));
     let pages = names

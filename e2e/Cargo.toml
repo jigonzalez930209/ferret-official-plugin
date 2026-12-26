@@ -15,10 +15,14 @@ ferret-plugins = { git = "https://github.com/jigonzalez930209/ferret", rev = "71
 flate2 = "1"
 serde_json = "1"
 socket2 = { version = "0.6", features = ["all"] }
-image = { version = "0.25", default-features = false, features = ["png"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "bmp", "tiff", "gif"] }
 tar = { version = "0.4", default-features = false }
 tempfile = "3"
-zip = { version = "4", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+
+[features]
+# The Ferret to test with has forms: 0.33 or newer. `local.sh` asks for it.
+forms = []
 
 [lints.rust]
 unsafe_code = "forbid"

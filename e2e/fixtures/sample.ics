@@ -1,0 +1,13 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Ferret//Test//EN
+X-WR-CALNAME:Kiwi Orchard
+BEGIN:VEVENT
+UID:kiwi-2026@ferret.example
+DTSTART:20260515T100000Z
+DTEND:20260515T110000Z
+SUMMARY:Kiwi harvest meeting
+LOCATION:North Greenhouse
+DESCRIPTION:Review the kiwi harvest schedule.
+END:VEVENT
+END:VCALENDAR

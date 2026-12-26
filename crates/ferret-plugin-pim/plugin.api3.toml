@@ -1,0 +1,28 @@
+# For Ferret 0.24 or newer. Older versions read plugin.toml.
+api = 3
+id = "official-pim"
+name = "Calendars & Contacts"
+version = "0.8.0"
+description = "Agenda and contact cards for iCalendar (.ics, .vcs) and vCard (.vcf) files, with export to Excel and CSV."
+command = ["ferret-plugin-pim"]
+requires = ["previewers", "blocks", "actions"]
+permissions = ["write"]
+
+[[previewers]]
+extensions = ["ics", "ical", "vcs", "vcf", "vcard"]
+
+[[actions]]
+id = "export-xlsx"
+title = "Save as an Excel Table"
+titles = { es = "Guardar como tabla de Excel" }
+when = "file"
+extensions = ["ics", "ical", "vcs", "vcf", "vcard"]
+icon = "table"
+
+[[actions]]
+id = "export-csv"
+title = "Save as CSV"
+titles = { es = "Guardar como CSV" }
+when = "file"
+extensions = ["ics", "ical", "vcs", "vcf", "vcard"]
+icon = "file-spreadsheet"

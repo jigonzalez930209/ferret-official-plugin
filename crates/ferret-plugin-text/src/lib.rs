@@ -70,10 +70,11 @@ fn pdf(bytes: &[u8]) -> Result<String, String> {
 /// The paragraphs of the parts of a Word, PowerPoint or LibreOffice file.
 fn parts(bytes: &[u8], wanted: impl Fn(&str) -> bool) -> Result<String, String> {
     let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).map_err(|e| e.to_string())?;
-    let mut names: Vec<_> = zip
+    let mut names: Vec<String> = zip
         .file_names()
+        .filter_map(Result::ok)
         .filter(|n| wanted(n))
-        .map(ToOwned::to_owned)
+        .map(std::borrow::Cow::into_owned)
         .collect();
     // `slide10` goes after `slide9`.
     names.sort_by_key(|n| (n.len(), n.clone()));

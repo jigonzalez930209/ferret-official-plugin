@@ -128,8 +128,9 @@ fn zipped(file: File, ext: &str) -> Result<Vec<PreviewBlock>, String> {
         "whl" => {
             let name = zip
                 .file_names()
+                .filter_map(Result::ok)
                 .find(|n| n.ends_with(".dist-info/METADATA"))
-                .map(ToOwned::to_owned);
+                .map(std::borrow::Cow::into_owned);
             let text = match name {
                 Some(name) => read_zip(&mut zip, &name)?,
                 None => Vec::new(),
@@ -208,7 +209,11 @@ fn zipped(file: File, ext: &str) -> Result<Vec<PreviewBlock>, String> {
         }
         total += 1;
         if rows.len() < MAX_LIST {
-            rows.push(vec![entry.name().to_owned(), human_size(entry.size())]);
+            let name = entry
+                .name()
+                .map(std::borrow::Cow::into_owned)
+                .unwrap_or_default();
+            rows.push(vec![name, human_size(entry.size())]);
         }
     }
     blocks.push(file_table(rows, total));

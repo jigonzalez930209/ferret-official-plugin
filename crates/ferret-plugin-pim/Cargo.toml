@@ -1,0 +1,20 @@
+[package]
+name = "ferret-plugin-pim"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+ferret-plugin-sdk.workspace = true
+base64.workspace = true
+csv.workspace = true
+image = { workspace = true, features = ["jpeg", "webp", "gif", "bmp"] }
+rust_xlsxwriter.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+zip.workspace = true
+
+[lints]
+workspace = true

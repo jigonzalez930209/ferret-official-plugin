@@ -1,0 +1,88 @@
+# For Ferret 0.33 or newer. Older versions read plugin.api3.toml or plugin.toml.
+api = 4
+id = "official-qr"
+name = "QR & Barcodes"
+version = "0.8.0"
+description = "Read QR codes, Aztec, Data Matrix and barcodes from images and PDFs offline, and make PNG, SVG or Wi-Fi QR codes."
+command = ["ferret-plugin-qr"]
+requires = ["actions", "blocks", "input", "forms", "session"]
+permissions = ["write"]
+session = true
+
+[[actions]]
+id = "read"
+title = "Read QR & Barcodes…"
+titles = { es = "Leer códigos QR y de barras…" }
+when = "file"
+extensions = ["png", "jpg", "jpeg", "webp", "bmp", "tif", "tiff", "gif", "svg", "pdf"]
+icon = "scan-barcode"
+reads = true
+timeout_secs = 120
+
+[[actions]]
+id = "make"
+title = "Make QR Code (PNG)…"
+titles = { es = "Crear código QR (PNG)…" }
+when = "background"
+input = "Text or web address"
+inputs = { es = "Texto o dirección web" }
+icon = "qr-code"
+
+[[actions]]
+id = "make-svg"
+title = "Make QR Code (SVG)…"
+titles = { es = "Crear código QR (SVG)…" }
+when = "background"
+input = "Text or web address"
+inputs = { es = "Texto o dirección web" }
+icon = "qr-code"
+
+[[actions]]
+id = "make-wifi"
+title = "Make Wi-Fi QR Code…"
+titles = { es = "Crear código QR de Wi-Fi…" }
+when = "background"
+icon = "wifi"
+
+[[actions.fields]]
+id = "ssid"
+type = "text"
+label = "Wi-Fi network name (SSID)"
+labels = { es = "Nombre de la red Wi-Fi (SSID)" }
+
+[[actions.fields]]
+id = "password"
+type = "password"
+label = "Password"
+labels = { es = "Contraseña" }
+required = false
+
+[[actions.fields]]
+id = "security"
+type = "select"
+label = "Security"
+labels = { es = "Seguridad" }
+value = "WPA"
+options = [
+    { id = "WPA", label = "WPA / WPA2 / WPA3" },
+    { id = "WEP", label = "WEP" },
+    { id = "nopass", label = "Open (no password)", labels = { es = "Abierta (sin contraseña)" } },
+]
+
+[[actions.fields]]
+id = "hidden"
+type = "checkbox"
+label = "Hidden network"
+labels = { es = "Red oculta" }
+value = false
+
+[[actions.fields]]
+id = "format"
+type = "select"
+label = "Format"
+labels = { es = "Formato" }
+value = "png"
+options = [
+    { id = "png", label = "PNG image (.png)", labels = { es = "Imagen PNG (.png)" } },
+    { id = "svg", label = "SVG vector (.svg)", labels = { es = "Vector SVG (.svg)" } },
+]
