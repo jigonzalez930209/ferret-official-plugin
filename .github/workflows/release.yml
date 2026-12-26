@@ -90,6 +90,23 @@ jobs:
           (artifacts / "plugins.json").write_text(json.dumps({"plugins": plugins}, indent=2) + "\n")
           PY
 
+      # Ferret builds with a key in packaging/plugin-key.pub only accept a signed catalog.
+      - name: Sign plugins.json
+        shell: bash
+        env:
+          KEY: ${{ secrets.FERRET_PLUGIN_KEY }}
+        run: |
+          set -euo pipefail
+          public="$(tr -d '[:space:]' < packaging/plugin-key.pub)"
+          [[ -n "$KEY" ]] || { echo "::error::FERRET_PLUGIN_KEY is missing"; exit 1; }
+          umask 077
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/key.pem"
+          actual="$(openssl pkey -in "$RUNNER_TEMP/key.pem" -pubout -outform DER | tail -c 32 | od -An -v -tx1 | tr -d ' \n')"
+          [[ "$actual" == "$public" ]] || { echo "::error::The key does not match packaging/plugin-key.pub"; exit 1; }
+          openssl pkeyutl -sign -rawin -inkey "$RUNNER_TEMP/key.pem" -in artifacts/plugins.json \
+            | od -An -v -tx1 | tr -d ' \n' > artifacts/plugins.json.sig
+          rm -f "$RUNNER_TEMP/key.pem"
+
       - uses: softprops/action-gh-release@v3
         with:
           files: artifacts/*
