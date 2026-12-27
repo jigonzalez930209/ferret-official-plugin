@@ -1,7 +1,7 @@
 api = 2
 id = "official-qr"
 name = "QR & Barcodes"
-version = "0.9.0"
+version = "0.8.1"
 description = "Read QR codes, Aztec, Data Matrix and barcodes from images and PDFs offline, and make PNG or SVG QR codes."
 command = ["ferret-plugin-qr"]
 requires = ["actions", "blocks"]

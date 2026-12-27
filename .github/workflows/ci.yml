@@ -11,8 +11,30 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+permissions:
+  contents: read
+  actions: read
+
 jobs:
+  # Only what is not published yet, or uses something that has changed.
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      marker: ${{ steps.plan.outputs.marker }}
+      crates: ${{ steps.plan.outputs.crates }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The tags, to compare with what is published.
+          fetch-depth: 0
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/plugins.py plan ci
+
   check:
+    needs: plan
+    if: needs.plan.outputs.crates != ''
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -30,5 +52,19 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: cargo fmt --all -- --check
       - run: cargo fmt --manifest-path e2e/Cargo.toml -- --check
-      - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace
+      - run: cargo clippy ${{ needs.plan.outputs.crates }} --all-targets -- -D warnings
+      - run: cargo test ${{ needs.plan.outputs.crates }}
+
+  # The same files are not tried again when they are merged and published.
+  passed:
+    needs: [plan, check]
+    if: needs.check.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "$GITHUB_SHA" > passed
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ needs.plan.outputs.marker }}
+          path: passed
+          retention-days: 14
+          overwrite: true

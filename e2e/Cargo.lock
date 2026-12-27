@@ -149,7 +149,7 @@ dependencies = [
 [[package]]
 name = "ferret-plugins"
 version = "0.30.1"
-source = "git+https://github.com/jigonzalez930209/ferret?rev=328e53b927921092f24e41fbbc8299527ab75412#328e53b927921092f24e41fbbc8299527ab75412"
+source = "git+https://github.com/jigonzalez930209/ferret?rev=8bf1c8232dc1f0367e5d9d10d0461f3d55688846#8bf1c8232dc1f0367e5d9d10d0461f3d55688846"
 dependencies = [
  "crossbeam-channel",
  "log",

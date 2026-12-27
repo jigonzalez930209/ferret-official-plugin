@@ -2,7 +2,7 @@
 api = 4
 id = "official-bills"
 name = "Electronic Invoices"
-version = "0.9.0"
+version = "0.8.1"
 description = "Electronic invoices as people read them, with offline digital signature check: Facturae, Peppol BIS 3.0, UBL, CFDI, Factur-X, FatturaPA and KSeF."
 command = ["ferret-plugin-bills"]
 requires = ["previewers", "blocks", "actions", "result-actions", "session"]

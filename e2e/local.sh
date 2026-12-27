@@ -5,7 +5,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ferret=$(cd "${FERRET:-../ferret}" && pwd)
-scripts/package.sh 0.0.0 linux-x86_64 target/e2e-packages
+rm -rf target/e2e-packages
+scripts/package.sh linux-x86_64 target/e2e-packages
 # With that Ferret in place of the published one.
 rm -rf target/e2e-src
 mkdir -p target/e2e-src

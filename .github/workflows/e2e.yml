@@ -1,5 +1,7 @@
 # The plugins as people get them: packed as in a release and installed on clean machines
 # of each system, where every format and every action is tried. A release waits for this.
+# Only those with a new version are built; the others are the packages already published,
+# and they are tried when the tests or the Ferret of e2e/ change, and each week.
 name: End to end
 
 on:
@@ -11,14 +13,13 @@ on:
     inputs:
       ferret:
         description: Branch or tag of Ferret to test with. Empty, that of e2e/Cargo.toml
+  schedule:
+    - cron: "17 4 * * 1"
   workflow_call:
-    inputs:
-      version:
-        type: string
-        description: The version of the packages
 
 permissions:
   contents: read
+  actions: read
 
 # A newer push to a PR stops the run still going; a release is never stopped.
 concurrency:
@@ -26,8 +27,34 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Only what is not published yet, or uses something that has changed.
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      marker: ${{ steps.plan.outputs.marker }}
+      needed: ${{ steps.plan.outputs.needed }}
+      crates: ${{ steps.plan.outputs.crates }}
+      only: ${{ steps.plan.outputs.only }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The tags, to compare with what is published.
+          fetch-depth: 0
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AGAIN: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' }}
+        run: scripts/plugins.py plan e2e
+      - uses: actions/upload-artifact@v7
+        with:
+          name: published
+          path: published
+          retention-days: 3
+
   package:
     name: package (${{ matrix.platform }})
+    needs: plan
+    if: needs.plan.outputs.needed == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -42,8 +69,16 @@ jobs:
         shell: bash
     outputs:
       ferret: ${{ steps.ferret.outputs.ref }}
+    env:
+      CRATES: ${{ needs.plan.outputs.crates }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          name: published
+          path: published
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
@@ -53,6 +88,10 @@ jobs:
           workspaces: |
             .
             e2e
+      # That of Ubuntu 22.04 cannot read a Cargo.toml.
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
       - name: The Ferret to test with
         id: ferret
         env:
@@ -66,14 +105,15 @@ jobs:
             ref=$rev
           fi
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
-      - run: cargo build --release --workspace
+      - name: Build those with a new version
+        if: env.CRATES != ''
+        run: cargo build --release $(printf -- '-p %s ' $CRATES)
       - run: cargo clippy --release --manifest-path e2e/Cargo.toml -- -D warnings
       - run: cargo build --release --manifest-path e2e/Cargo.toml
       - name: Pack them
-        env:
-          VERSION: ${{ inputs.version || '0.0.0' }}
         run: |
-          scripts/package.sh "$VERSION" ${{ matrix.platform }}
+          if [ -n "$CRATES" ]; then scripts/package.sh ${{ matrix.platform }} dist $CRATES; fi
+          python scripts/plugins.py carry ${{ matrix.platform }} dist
           mkdir tester
           cp -r e2e/target/release/e2e${{ matrix.exe }} e2e/fixtures tester/
       # What people have on the other device, to send to it for real.
@@ -89,6 +129,7 @@ jobs:
           name: plugins-${{ matrix.platform }}
           path: dist/*
           if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@v7
         with:
           name: tester-${{ matrix.platform }}
@@ -97,7 +138,7 @@ jobs:
 
   machine:
     name: ${{ matrix.system }}
-    needs: package
+    needs: [plan, package]
     strategy:
       # What fails on one system says nothing of the others.
       fail-fast: false
@@ -150,13 +191,14 @@ jobs:
             sleep 3
           done
           again docker pull --quiet ${{ matrix.image }}
-      - name: Try every plugin
+      - name: Try them
         env:
+          ONLY: ${{ needs.plan.outputs.only }}
           E2E_SYSTEM: ${{ matrix.system }}
           E2E_STRICT: "1"
           E2E_DOCKER_IMAGE: ${{ matrix.image || 'busybox:latest' }}
           E2E_DOCKER_COMMAND: ${{ runner.os == 'Windows' && 'ping -t localhost' || 'sh -c "echo kiwi; sleep 600"' }}
-        run: tester/e2e packages tester/fixtures
+        run: tester/e2e packages tester/fixtures $ONLY
 
   app:
     name: inside Ferret (${{ matrix.platform }})
@@ -211,3 +253,17 @@ jobs:
           name: shots-${{ matrix.platform }}
           path: shots
           retention-days: 7
+
+  # The same files are not tried again when they are merged and published.
+  passed:
+    needs: [plan, package, machine, app]
+    if: needs.app.result == 'success' && needs.machine.result == 'success' && inputs.ferret == ''
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "$GITHUB_SHA" > passed
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ needs.plan.outputs.marker }}
+          path: passed
+          retention-days: 14
+          overwrite: true
