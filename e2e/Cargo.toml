@@ -11,7 +11,7 @@ publish = false
 [dependencies]
 # The host of the Ferret that people have: the same code, the same sandbox.
 # This is 0.34.0, the first one with all that these plugins use; the next one can be a tag again.
-ferret-plugins = { git = "https://github.com/jigonzalez930209/ferret", rev = "a3f6457f9ff2e652c2b3ed1bc3e83dab8c9ba270" }
+ferret-plugins = { git = "https://github.com/jigonzalez930209/ferret", rev = "328e53b927921092f24e41fbbc8299527ab75412" }
 flate2 = "1"
 serde_json = "1"
 socket2 = { version = "0.6", features = ["all"] }

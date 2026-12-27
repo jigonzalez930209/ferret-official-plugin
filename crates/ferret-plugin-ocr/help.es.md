@@ -9,7 +9,7 @@ Copia el texto de una foto, una captura o un documento escaneado, en vez de tecl
 3. Con una sola imagen, se abre con sus textos marcados: arrastra sobre los que quieras y cópialos.
 4. Con varias, o con un PDF, el texto se abre en una ventana con **Copiar**.
 
-**Guardar el texto como archivo**, en el mismo menú, deja un `.txt` junto a la imagen.
+En las dos, **Guardar como archivo de texto** deja un `.txt` junto a la imagen.
 
 Las marcas necesitan Ferret 0.34; con uno anterior, el texto de una imagen también se abre en la ventana.
 
