@@ -1,4 +1,7 @@
-//! Invoices as an Excel workbook: a sheet with a row for each, and another with their lines.
+//! Invoices as an Excel workbook: a sheet with a row for each, a second with their lines,
+//! and a third with a fiscal summary per currency.
+use std::collections::BTreeMap;
+
 use ferret_plugin_sdk::tr;
 use rust_xlsxwriter::{ExcelDateTime, Format, Workbook, Worksheet, XlsxError};
 
@@ -36,6 +39,8 @@ pub fn workbook(bills: &[(String, Bill)], lang: &str) -> Result<Vec<u8>, XlsxErr
         ("Currency", "Moneda"),
         ("Tax office ID", "Identificador fiscal"),
         ("Format", "Formato"),
+        ("Signature", "Firma"),
+        ("Signer", "Firmante"),
         ("File", "Archivo"),
     ];
     header(sheet, &heads, bills.len(), lang, &styles)?;
@@ -68,7 +73,19 @@ pub fn workbook(bills: &[(String, Bill)], lang: &str) -> Result<Vec<u8>, XlsxErr
         for (col, amount) in (8..).zip(sums) {
             money(sheet, row, col, amount, &styles)?;
         }
-        for (col, t) in (13..).zip([b.currency.as_str(), &b.id, b.format, file]) {
+        let sig_state = b.signature.as_ref().map_or_else(
+            || tr(lang, "Unsigned", "Sin firma"),
+            |s| s.short_label(lang),
+        );
+        let signer = b.signature.as_ref().map_or("", |s| s.signer.as_str());
+        for (col, t) in (13..).zip([
+            b.currency.as_str(),
+            &b.id,
+            b.format,
+            sig_state,
+            signer,
+            file,
+        ]) {
             text(sheet, row, col, t)?;
         }
     }
@@ -106,7 +123,85 @@ pub fn workbook(bills: &[(String, Bill)], lang: &str) -> Result<Vec<u8>, XlsxErr
         text(sheet, row, 7, &b.currency)?;
     }
     sheet.autofit();
+
+    write_summary_sheet(&mut book, bills, lang, &styles)?;
     book.save_to_buffer()
+}
+
+#[derive(Default)]
+struct CurrencyTotals {
+    invoices: u32,
+    credits: u32,
+    base: f64,
+    taxes: f64,
+    withheld: f64,
+    total: f64,
+    verified: u32,
+}
+
+fn write_summary_sheet(
+    book: &mut Workbook,
+    bills: &[(String, Bill)],
+    lang: &str,
+    styles: &Styles,
+) -> Result<(), XlsxError> {
+    let mut by_currency: BTreeMap<String, CurrencyTotals> = BTreeMap::new();
+    for (_, b) in bills {
+        let cur = if b.currency.is_empty() {
+            "—".to_owned()
+        } else {
+            b.currency.clone()
+        };
+        let entry = by_currency.entry(cur).or_default();
+        let sign = if b.credit && b.total.is_some_and(|t| t >= 0.0) {
+            -1.0
+        } else {
+            1.0
+        };
+        if b.credit {
+            entry.credits += 1;
+        } else {
+            entry.invoices += 1;
+        }
+        entry.base += sign * b.base.unwrap_or(0.0);
+        entry.taxes += sign * b.taxes.iter().map(|t| t.1).sum::<f64>();
+        entry.withheld += sign * b.withheld.iter().map(|t| t.1).sum::<f64>();
+        entry.total += sign * b.total.unwrap_or(0.0);
+        if b.signature.as_ref().is_some_and(|s| {
+            matches!(
+                s.state,
+                crate::sign::SignatureState::Verified | crate::sign::SignatureState::Sealed
+            )
+        }) {
+            entry.verified += 1;
+        }
+    }
+
+    let sheet = book.add_worksheet();
+    sheet.set_name(tr(lang, "Summary", "Resumen"))?;
+    let heads = [
+        ("Currency", "Moneda"),
+        ("Invoices", "Facturas"),
+        ("Credit notes", "Rectificativas"),
+        ("Net before taxes", "Base neta"),
+        ("Net taxes", "Impuestos netos"),
+        ("Withheld", "Retenciones"),
+        ("Net total", "Total neto"),
+        ("Signed / sealed", "Firmadas / selladas"),
+    ];
+    header(sheet, &heads, by_currency.len(), lang, styles)?;
+    for (row, (cur, tot)) in (1..).zip(by_currency) {
+        text(sheet, row, 0, &cur)?;
+        sheet.write_number(row, 1, f64::from(tot.invoices))?;
+        sheet.write_number(row, 2, f64::from(tot.credits))?;
+        money(sheet, row, 3, Some(tot.base), styles)?;
+        money(sheet, row, 4, Some(tot.taxes), styles)?;
+        money(sheet, row, 5, Some(tot.withheld), styles)?;
+        money(sheet, row, 6, Some(tot.total), styles)?;
+        sheet.write_number(row, 7, f64::from(tot.verified))?;
+    }
+    sheet.autofit();
+    Ok(())
 }
 
 fn header(

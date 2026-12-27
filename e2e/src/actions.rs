@@ -22,10 +22,73 @@ pub fn run(b: &mut Bench) {
         "official-ocr" => ocr(b),
         "official-origin" => origin(b),
         "official-pdf" => pdf(b),
+        "official-pim" => pim(b),
+        "official-qr" => qr(b),
         "official-transcribe" => transcribe(b),
         // The others only have previews. A new action without its case is told at the end.
         _ => {}
     }
+}
+
+fn pim(b: &mut Bench) {
+    let mut cal_files = Vec::new();
+    for ext in ["ics", "ical", "vcs"] {
+        cal_files.push(b.sample("sample.ics", &format!("Agenda ñ.{ext}")));
+    }
+    let mut vcf_files = Vec::new();
+    for ext in ["vcf", "vcard"] {
+        vcf_files.push(b.sample("sample.vcf", &format!("Contacto ñ.{ext}")));
+    }
+    let all: Vec<&Path> = cal_files
+        .iter()
+        .chain(&vcf_files)
+        .map(PathBuf::as_path)
+        .collect();
+    b.makes("export-xlsx", &all, "", b"PK");
+    let cal_refs: Vec<&Path> = cal_files.iter().map(PathBuf::as_path).collect();
+    b.makes("export-csv", &cal_refs, "", b"Event");
+    let vcf_refs: Vec<&Path> = vcf_files.iter().map(PathBuf::as_path).collect();
+    b.makes("export-csv", &vcf_refs, "", b"Name");
+}
+
+fn qr(b: &mut Bench) {
+    let folder = b.work.clone();
+    b.act("make", &[&folder], "https://ferret.example/kiwi");
+    let png = b.work.join("QR.png");
+    b.check(png.is_file(), "make did not write QR.png");
+
+    b.act("make-svg", &[&folder], "WIFI:T:WPA;S:KiwiNet;P:secret123;;");
+    let svg = b.work.join("QR.svg");
+    b.check(svg.is_file(), "make-svg did not write QR.svg");
+
+    let shown = b.act("read", &[&png, &svg], "");
+    b.says("read PNG + SVG QR", &shown, "https://ferret.example/kiwi");
+    b.says("read Wi-Fi SVG QR", &shown, "KiwiNet");
+
+    #[cfg(feature = "forms")]
+    {
+        let fields = [
+            ("ssid", "Casa; ñ"),
+            ("password", "se;creto"),
+            ("security", "WPA"),
+            ("format", "png"),
+        ];
+        b.act_form("make-wifi", &folder, &fields);
+        let made = b.work.join("WiFi-Casa- -.png");
+        let shown = b.act("read", &[&made], "");
+        b.says("read the Wi-Fi of the form", &shown, "se;creto");
+    }
+
+    for ext in IMAGES {
+        let copy = b.work.join(format!("code.{ext}"));
+        let img = image::open(&png).expect("QR.png").into_rgb8();
+        img.save(&copy).expect("re-encoded QR image");
+        let shown = b.act("read", &[&copy], "");
+        b.says(&format!("read .{ext}"), &shown, "kiwi");
+    }
+    let pdf = b.sample("sample.pdf", "doc.pdf");
+    let shown = b.act("read", &[&pdf], "");
+    b.check(!shown.blocks.is_empty(), "read on a PDF answered nothing");
 }
 
 fn bills(b: &mut Bench) {
@@ -42,6 +105,18 @@ fn bills(b: &mut Bench) {
         "three invoices do not offer the table",
     );
     b.makes("table", &[&xml, &signed, &pdf], "", b"PK");
+
+    // Signed with other programs, as it came and with one figure changed.
+    let good = b.sample("signed.xsig", "Firmada ñ.xsig");
+    let shown = b.act("show", &[&good], "");
+    b.says("show a signed one", &shown, "Verified offline");
+    let text = std::fs::read_to_string(&good).expect("a signed invoice");
+    let bad = b.write(
+        "Cambiada.xsig",
+        text.replace("Calle Mayor 5", "Calle Mayor 6"),
+    );
+    let shown = b.act("show", &[&bad], "");
+    b.says("show a changed one", &shown, "modified");
 }
 
 fn compare(b: &mut Bench) {

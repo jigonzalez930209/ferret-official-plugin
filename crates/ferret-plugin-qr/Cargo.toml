@@ -1,0 +1,25 @@
+[package]
+name = "ferret-plugin-qr"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+ferret-plugin-sdk.workspace = true
+craft-pdf.workspace = true
+flate2.workspace = true
+image = { workspace = true, features = ["jpeg", "webp", "bmp", "tiff", "gif"] }
+qrcode.workspace = true
+resvg.workspace = true
+rqrr.workspace = true
+rxing.workspace = true
+serde_json.workspace = true
+tiny-skia.workspace = true
+usvg.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

@@ -215,5 +215,5 @@ put("sample.dxf", "0\nSECTION\n2\nENTITIES\n0\nLINE\n8\n0\n10\n0\n20\n0\n11\n200
 for name, source in {"sample.ttf": "font/tests/tiny.ttf", "sample.otf": "font/tests/tiny.ttf", "sample.woff": "font/tests/tiny.woff",
         "sample.woff2": "font/tests/tiny.woff2", "sample.parquet": "parquet/tests/alltypes_plain.snappy.parquet",
         "sample.cbr": "comic/tests/two-pages.cbr", "ticket.png": "ocr/tests/ticket.png", "signed.jpg": "origin/tests/signed.jpg",
-        "invoice.xml": "bills/tests/facturae.xml"}.items():
+        "invoice.xml": "bills/tests/facturae.xml", "signed.xsig": "bills/tests/signed-facturae.xsig"}.items():
     shutil.copy(CRATES / f"ferret-plugin-{source}", HERE / name)

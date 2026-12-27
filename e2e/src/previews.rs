@@ -24,6 +24,8 @@ pub fn run(b: &mut Bench) {
         let path = match (id.as_str(), ext.as_str()) {
             ("official-code", _) => b.write(&name, code(&ext)),
             ("official-bills", _) => b.sample("invoice.xml", &name),
+            ("official-pim", "ics" | "ical" | "vcs") => b.sample("sample.ics", &name),
+            ("official-pim", "vcf" | "vcard") => b.sample("sample.vcf", &name),
             _ => b.sample(&format!("sample.{ext}"), &name),
         };
         let answer = b.preview(&path);
@@ -66,7 +68,8 @@ fn good(b: &mut Bench, id: &str, ext: &str, answer: &Response) {
         // A Ferret that draws the model itself does not ask for the pictures of a turn.
         "official-model" if solid(b, ext, answer) => 0,
         "official-model" => 48,
-        "official-office" if matches!(ext, "ppt" | "pptx") => 2,
+        "official-office" if matches!(ext, "ppt" | "pptx" | "odp") => 2,
+        "official-office" if matches!(ext, "xlsx" | "xlsm" | "xls" | "ods") => 1,
         _ => 0,
     };
     b.check(
@@ -94,9 +97,7 @@ fn good(b: &mut Bench, id: &str, ext: &str, answer: &Response) {
 
 /// Whether the answer is a model to turn by hand, and a good one.
 fn solid(b: &mut Bench, ext: &str, answer: &Response) -> bool {
-    // The Ferret of the tests may not know this field yet.
-    let answer = serde_json::to_value(answer).unwrap_or_default();
-    let Some(path) = answer["scene"].as_str() else {
+    let Some(path) = &answer.scene else {
         return false;
     };
     let bytes = std::fs::read(path).unwrap_or_default();

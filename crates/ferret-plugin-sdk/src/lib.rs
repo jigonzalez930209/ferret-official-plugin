@@ -85,10 +85,129 @@ pub enum PreviewBlock {
         headers: Vec<String>,
         rows: Vec<GraphRow>,
     },
+    /// A virtualized table of any number of rows (`data/query`, API 4).
+    Datagrid {
+        id: String,
+        columns: Vec<GridColumn>,
+        rows: u64,
+        #[serde(default)]
+        sort: bool,
+        #[serde(default)]
+        filter: bool,
+    },
     /// Things to choose from (only for a host with the `choices` capability).
     Choices {
         items: Vec<Choice>,
     },
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GridColumn {
+    pub title: String,
+    pub number: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GridQuery {
+    pub grid: String,
+    pub first: u64,
+    pub count: u32,
+    pub sort: Option<GridSort>,
+    pub filter: Option<GridFilter>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GridSort {
+    pub column: usize,
+    pub descending: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GridFilter {
+    pub text: String,
+    pub column: Option<usize>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GridData {
+    pub rows: Vec<Vec<Option<String>>>,
+    pub total: u64,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Part {
+    pub page: u32,
+    pub width: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub area: Option<[u32; 4]>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PageTextRange {
+    pub first: u32,
+    pub count: u32,
+}
+
+pub type Options = BTreeMap<String, OptionValue>;
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum OptionValue {
+    Flag(bool),
+    Text(String),
+    Many(Vec<String>),
+}
+
+impl OptionValue {
+    pub fn as_str(&self) -> Option<&str> {
+        match self {
+            Self::Text(s) => Some(s.as_str()),
+            _ => None,
+        }
+    }
+
+    pub fn as_bool(&self) -> Option<bool> {
+        match self {
+            Self::Flag(b) => Some(*b),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ControlKind {
+    Choice,
+    Toggle,
+    Chips,
+    Text,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Control {
+    pub id: String,
+    #[serde(rename = "type")]
+    pub kind: ControlKind,
+    pub label: String,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub labels: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<ControlOption>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<OptionValue>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ControlOption {
+    pub id: String,
+    pub label: String,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub labels: BTreeMap<String, String>,
 }
 
 /// Something to choose: its button runs `action` with `id` as the target.
@@ -278,6 +397,12 @@ pub struct Response {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scene: Option<PathBuf>,
     pub total_pages: Option<u32>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub page_sizes: Vec<[u32; 2]>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub controls: Vec<Control>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data: Option<GridData>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub marks: BTreeMap<String, Mark>,
     /// Ids of the actions to offer as buttons above the result.
@@ -305,6 +430,11 @@ pub struct Params {
     pub paths: Vec<PathBuf>,
     pub target: Option<String>,
     pub input: Option<String>,
+    pub options: Options,
+    pub parts: Vec<Part>,
+    pub text: Option<PageTextRange>,
+    pub query: Option<GridQuery>,
+    pub form: BTreeMap<String, serde_json::Value>,
     pub ferret: Host,
 }
 
@@ -312,6 +442,7 @@ pub struct Params {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Host {
+    pub api: u32,
     pub capabilities: Vec<String>,
     pub language: String,
 }
@@ -478,14 +609,34 @@ pub fn run_preview_plugin(handler: impl Fn(&Path, bool) -> Result<Response, Stri
     });
 }
 
-/// Answers one request from stdin, of any of `methods`.
-pub fn run_plugin(methods: &[&str], handler: impl Fn(&str, &Params) -> Result<Response, String>) {
+/// Answers requests from stdin, one line per JSON-RPC 2.0 request, until stdin closes.
+///
+/// Works seamlessly in both one-shot mode (where Ferret closes stdin after sending one
+/// request) and persistent `session = true` mode (API 4, where Ferret reuses the process
+/// across requests).
+pub fn run_plugin(
+    methods: &[&str],
+    mut handler: impl FnMut(&str, &Params) -> Result<Response, String>,
+) {
     let stdin = io::stdin();
+    let mut reader = stdin.lock();
     let mut line = String::new();
-    if stdin.lock().read_line(&mut line).is_err() || line.trim().is_empty() {
-        return;
+    loop {
+        line.clear();
+        match reader.read_line(&mut line) {
+            Ok(0) | Err(_) => break,
+            Ok(_) if line.trim().is_empty() => continue,
+            Ok(_) => handle_rpc_line(&line, methods, &mut handler),
+        }
     }
-    let reply = match serde_json::from_str::<RpcRequest>(&line) {
+}
+
+fn handle_rpc_line(
+    line: &str,
+    methods: &[&str],
+    handler: &mut impl FnMut(&str, &Params) -> Result<Response, String>,
+) {
+    let reply = match serde_json::from_str::<RpcRequest>(line) {
         Ok(req) => {
             let id = req.id.unwrap_or(serde_json::Value::Null);
             if !methods.contains(&req.method.as_str()) {

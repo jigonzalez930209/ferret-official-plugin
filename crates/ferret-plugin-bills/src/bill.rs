@@ -1,11 +1,15 @@
 //! An invoice, whatever its country, read from its XML.
 use roxmltree::{Document, Node};
 
+use crate::sign::{self, SignatureReport};
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Party {
     pub name: String,
     pub tax_id: String,
     pub address: String,
+    /// Peppol / electronic routing endpoint (e.g. `0088:7300010000001`).
+    pub endpoint: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -38,9 +42,15 @@ pub struct Bill {
     /// What is left to pay, when it is not the total.
     pub payable: Option<f64>,
     pub account: String,
+    /// Buyer reference (`BT-10` in Peppol / XRechnung) or purchase order reference (`BT-13`).
+    pub buyer_ref: String,
+    pub order_ref: String,
+    pub payment_ref: String,
     pub notes: Vec<String>,
     /// The one the tax office gives (UUID, CUFE).
     pub id: String,
+    /// Offline cryptographic signature / seal check, when the XML carries one.
+    pub signature: Option<SignatureReport>,
 }
 
 /// The child reached by these names, whatever their namespace.
@@ -114,12 +124,21 @@ fn read_nested(xml: &str, depth: u8) -> Vec<Bill> {
     };
     let root = doc.root_element();
     let space = root.tag_name().namespace().unwrap_or("");
-    match root.tag_name().name() {
+    let mut bills = match root.tag_name().name() {
         "Invoice" | "CreditNote" | "DebitNote" if space.contains(":ubl:") => vec![ubl(root)],
         // Colombia sends the invoice inside another document, as text.
         "AttachedDocument" if depth < 2 => {
             let inside = text_raw(root, "Attachment/ExternalReference/Description");
-            read_nested(inside.trim(), depth + 1)
+            let mut inner = read_nested(inside.trim(), depth + 1);
+            if inner.iter().all(|b| b.signature.is_none()) {
+                let outer_sig = sign::inspect(&doc, inner.first().map_or("", |b| &b.date));
+                if outer_sig.is_some() {
+                    for b in &mut inner {
+                        b.signature = outer_sig.clone();
+                    }
+                }
+            }
+            return inner;
         }
         "CrossIndustryInvoice" => cii(root).into_iter().collect(),
         "Comprobante" => vec![cfdi(root)],
@@ -127,7 +146,16 @@ fn read_nested(xml: &str, depth: u8) -> Vec<Bill> {
         "FatturaElettronica" => fattura(root),
         "Faktura" if space.contains("crd.gov.pl") => ksef(root).into_iter().collect(),
         _ => Vec::new(),
+    };
+    if !bills.is_empty() {
+        let first_date = bills[0].date.clone();
+        if let Some(sig) = sign::inspect(&doc, &first_date) {
+            for b in &mut bills {
+                b.signature = Some(sig.clone());
+            }
+        }
     }
+    bills
 }
 
 fn text_raw(node: Node, path: &str) -> String {
@@ -137,14 +165,33 @@ fn text_raw(node: Node, path: &str) -> String {
     })
 }
 
-/// UBL 2.1: Peppol, XRechnung, Colombia, Peru and most of Europe.
+/// UBL 2.1: Peppol BIS Billing 3.0, XRechnung, Colombia, Peru and most of Europe.
 fn ubl(root: Node) -> Bill {
     let currency = text(root, &["DocumentCurrencyCode"]);
+    let customization = text(root, &["CustomizationID"]).to_ascii_lowercase();
+    let profile = text(root, &["ProfileID"]).to_ascii_lowercase();
+    let format = if customization.contains("peppol.eu") || profile.contains("peppol.eu") {
+        "Peppol BIS 3.0"
+    } else if customization.contains("xrechnung") {
+        "XRechnung"
+    } else {
+        "UBL"
+    };
     let party = |path: &str| {
         let Some(p) = at(root, path).and_then(|p| at(p, "Party")) else {
             return Party::default();
         };
         let where_is = at(p, "PostalAddress").or_else(|| at(p, "PhysicalLocation/Address"));
+        let endpoint = at(p, "EndpointID").map_or(String::new(), |ep| {
+            let val = text_of(ep);
+            match ep
+                .attribute("schemeID")
+                .filter(|s| !s.is_empty() && !val.is_empty())
+            {
+                Some(scheme) => format!("{scheme}:{val}"),
+                None => val,
+            }
+        });
         Party {
             name: text(
                 p,
@@ -170,6 +217,7 @@ fn ubl(root: Node) -> Bill {
                     ", ",
                 )
             }),
+            endpoint,
         }
     };
     let taxes = |name: &'static str| {
@@ -227,7 +275,7 @@ fn ubl(root: Node) -> Bill {
     let sum = |name: &str| sums.and_then(|s| number(s, &[name]));
     let payable = sum("PayableAmount");
     Bill {
-        format: "UBL",
+        format,
         credit: root.tag_name().name() == "CreditNote" || text(root, &["InvoiceTypeCode"]) == "381",
         number: text(root, &["ID"]),
         date: date(&text(root, &["IssueDate"])),
@@ -241,9 +289,13 @@ fn ubl(root: Node) -> Bill {
         total: sum("TaxInclusiveAmount").or(payable),
         payable,
         account: text(root, &["PaymentMeans/PayeeFinancialAccount/ID"]),
-        notes: all(root, "Note").map(|n| text_of(n)).collect(),
+        buyer_ref: text(root, &["BuyerReference"]),
+        order_ref: text(root, &["OrderReference/ID"]),
+        payment_ref: text(root, &["PaymentMeans/PaymentID"]),
+        notes: all(root, "Note").map(text_of).collect(),
         id: text(root, &["UUID"]),
         currency,
+        signature: None,
     }
 }
 
@@ -261,12 +313,36 @@ fn cii(root: Node) -> Option<Bill> {
     let deal = at(root, "SupplyChainTradeTransaction")?;
     let agreement = at(deal, "ApplicableHeaderTradeAgreement")?;
     let paid = at(deal, "ApplicableHeaderTradeSettlement")?;
+    let guideline = text(
+        root,
+        &["ExchangedDocumentContext/GuidelineSpecifiedDocumentContextParameter/ID"],
+    )
+    .to_ascii_lowercase();
+    let format = if guideline.contains("factur-x") || guideline.contains("zugferd") {
+        "Factur-X"
+    } else if guideline.contains("xrechnung") {
+        "XRechnung"
+    } else if guideline.contains("peppol") {
+        "Peppol BIS 3.0"
+    } else {
+        "CII"
+    };
     let party = |name: &str| {
         at(agreement, name).map_or(Party::default(), |p| {
             let vat = all(p, "SpecifiedTaxRegistration")
                 .filter_map(|r| at(r, "ID"))
                 .find(|id| id.attribute("schemeID") == Some("VA"));
             let a = |n: &str| text(p, &[&format!("PostalTradeAddress/{n}")]);
+            let endpoint = at(p, "URIUniversalCommunication/URIID").map_or(String::new(), |ep| {
+                let val = text_of(ep);
+                match ep
+                    .attribute("schemeID")
+                    .filter(|s| !s.is_empty() && !val.is_empty())
+                {
+                    Some(scheme) => format!("{scheme}:{val}"),
+                    None => val,
+                }
+            });
             Party {
                 name: text(p, &["Name"]),
                 tax_id: vat.map_or_else(
@@ -289,6 +365,7 @@ fn cii(root: Node) -> Option<Bill> {
                     ],
                     ", ",
                 ),
+                endpoint,
             }
         })
     };
@@ -315,7 +392,7 @@ fn cii(root: Node) -> Option<Bill> {
     });
     let total = number(sums, &["GrandTotalAmount"]);
     Some(Bill {
-        format: "CII",
+        format,
         credit: text(head, &["TypeCode"]) == "381",
         number: text(head, &["ID"]),
         date: date(&text(head, &["IssueDateTime/DateTimeString"])),
@@ -336,10 +413,17 @@ fn cii(root: Node) -> Option<Bill> {
             paid,
             &["SpecifiedTradeSettlementPaymentMeans/PayeePartyCreditorFinancialAccount/IBANID"],
         ),
+        buyer_ref: text(agreement, &["BuyerReference"]),
+        order_ref: text(
+            agreement,
+            &["BuyerOrderReferencedDocument/IssuerAssignedID"],
+        ),
+        payment_ref: text(paid, &["PaymentReference"]),
         notes: all(head, "IncludedNote")
             .map(|n| text(n, &["Content"]))
             .collect(),
         id: String::new(),
+        signature: None,
     })
 }
 
@@ -355,6 +439,7 @@ fn cfdi(root: Node) -> Bill {
             name: get(p, "Nombre"),
             tax_id: get(p, "Rfc"),
             address: get(p, "DomicilioFiscalReceptor"),
+            endpoint: String::new(),
         })
     };
     let taxes = |list: &str, item: &'static str| -> Vec<(String, f64)> {
@@ -435,6 +520,7 @@ fn facturae(root: Node) -> Vec<Bill> {
                 );
                 join(&[text(a, &["Address"]), town, text(a, &["Province"])], ", ")
             }),
+            endpoint: String::new(),
         }
     };
     let taxes = |bill: Node, list: &str| -> Vec<(String, f64)> {
@@ -488,8 +574,9 @@ fn facturae(root: Node) -> Vec<Bill> {
             total: number(b, &["InvoiceTotals/InvoiceTotal"]),
             payable: number(b, &["InvoiceTotals/TotalExecutableAmount"]),
             account: text(b, &["PaymentDetails/Installment/AccountToBeCredited/IBAN"]),
+            order_ref: text(b, &["Items/InvoiceLine/ReceiverTransactionReference"]),
             notes: vec![text(b, &["AdditionalData/InvoiceAdditionalInformation"])],
-            id: String::new(),
+            ..Default::default()
         }
     });
     bills.collect()
@@ -528,6 +615,7 @@ fn fattura(root: Node) -> Vec<Bill> {
                 ],
                 ", ",
             ),
+            endpoint: String::new(),
         }
     };
     let bills = all(root, "FatturaElettronicaBody").map(|b| {
@@ -585,7 +673,7 @@ fn fattura(root: Node) -> Vec<Bill> {
             payable: number(b, &["DatiPagamento/DettaglioPagamento/ImportoPagamento"]),
             account: text(b, &["DatiPagamento/DettaglioPagamento/IBAN"]),
             notes: vec![get("Causale")],
-            id: String::new(),
+            ..Default::default()
         }
     });
     bills.collect()
@@ -605,6 +693,7 @@ fn ksef(root: Node) -> Option<Bill> {
                 &[text(p, &["Adres/AdresL1"]), text(p, &["Adres/AdresL2"])],
                 ", ",
             ),
+            endpoint: String::new(),
         })
     };
     // The net and the tax of each rate have a number at the end of their name.

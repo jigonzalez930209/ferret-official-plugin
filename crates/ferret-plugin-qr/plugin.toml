@@ -1,0 +1,21 @@
+api = 2
+id = "official-qr"
+name = "QR & Barcodes"
+version = "0.8.0"
+description = "Read QR codes, Aztec, Data Matrix and barcodes from images and PDFs offline, and make PNG or SVG QR codes."
+command = ["ferret-plugin-qr"]
+requires = ["actions", "blocks"]
+permissions = ["write"]
+
+[[actions]]
+id = "read"
+title = "Read QR & Barcodes…"
+when = "file"
+extensions = ["png", "jpg", "jpeg", "webp", "bmp", "tif", "tiff", "gif", "svg", "pdf"]
+icon = "scan-barcode"
+
+[[actions]]
+id = "make"
+title = "Make QR Code (PNG)…"
+when = "background"
+icon = "qr-code"

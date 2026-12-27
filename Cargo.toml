@@ -5,7 +5,7 @@ members = ["crates/*"]
 exclude = ["e2e"]
 
 [workspace.package]
-version = "0.7.3"
+version = "0.8.0"
 edition = "2024"
 rust-version = "1.96"
 license = "MIT OR Apache-2.0"
@@ -31,26 +31,32 @@ serde_json = "1"
 image = { version = "0.25", default-features = false, features = ["png"] }
 flate2 = "1"
 roxmltree = "0.21"
-usvg = "0.45"
-resvg = "0.45"
-tiny-skia = "0.11"
-fontdb = "0.23"
+usvg = "0.51"
+resvg = "0.51"
+tiny-skia = "0.12"
+svgtypes = "0.16"
+fontdb = "0.24"
 pulldown-cmark = { version = "0.13", default-features = false }
 syntect = { version = "5.3", default-features = false, features = ["default-fancy"] }
-zip = { version = "4", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 tempfile = "3"
 csv = "1"
 rusqlite = { version = "0.32", features = ["bundled"] }
 fontdue = "0.9"
 x509-parser = "0.16"
 sha2 = "0.11"
+base64 = "0.22"
+ring = "0.17"
+rxing = { version = "0.9", default-features = false, features = ["decoders", "encoding_rs", "full_barcode_format_support", "multi_barcode_readers"] }
+rqrr = "0.11"
+qrcode = { version = "0.15", default-features = false, features = ["std", "svg"] }
 parquet = { version = "60", default-features = false, features = ["snap", "brotli", "flate2-zlib-rs", "lz4", "zstd"] }
 rars = { version = "0.13", default-features = false }
 wuff = "0.2"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 tar = { version = "0.4", default-features = false }
-lzma-rust2 = { version = "0.26", default-features = false, features = ["std", "xz"] }
+lzma-rust2 = { version = "0.27", default-features = false, features = ["std", "xz"] }
 ruzstd = "0.9"
 lopdf = { version = "0.48", default-features = false }
 rten = { version = "0.28", default-features = false, features = ["onnx_format"] }
@@ -64,6 +70,7 @@ wordcraft-engine = { git = "https://github.com/storytold/wordcraft", rev = "a780
 wordcraft-layout = { git = "https://github.com/storytold/wordcraft", rev = "a780b8a32d4413d279cd459e3bdc757820972c23" }
 wordcraft-render = { git = "https://github.com/storytold/wordcraft", rev = "a780b8a32d4413d279cd459e3bdc757820972c23" }
 deckcraft-engine = { git = "https://github.com/storytold/deckcraft", rev = "6e86994b84537b32cf6daa61bbddf52e8db78c38" }
+deckcraft-geom = { git = "https://github.com/storytold/deckcraft", rev = "6e86994b84537b32cf6daa61bbddf52e8db78c38" }
 deckcraft-model = { git = "https://github.com/storytold/deckcraft", rev = "6e86994b84537b32cf6daa61bbddf52e8db78c38" }
 deckcraft-render = { git = "https://github.com/storytold/deckcraft", rev = "6e86994b84537b32cf6daa61bbddf52e8db78c38" }
 cadcraft-color = { git = "https://github.com/storytold/cadcraft", rev = "ff7f6073f2e2c9ad3d57955bb63b461e6e3a54ce" }
@@ -75,6 +82,7 @@ cadcraft-render = { git = "https://github.com/storytold/cadcraft", rev = "ff7f60
 gridcraft-core = { git = "https://github.com/storytold/gridcraft", rev = "9d1b49a5773fcba1ecaa170127b81a2bbbef01a8" }
 gridcraft-engine = { git = "https://github.com/storytold/gridcraft", rev = "9d1b49a5773fcba1ecaa170127b81a2bbbef01a8" }
 gridcraft-model = { git = "https://github.com/storytold/gridcraft", rev = "9d1b49a5773fcba1ecaa170127b81a2bbbef01a8" }
+gridcraft-pdf = { git = "https://github.com/storytold/gridcraft", rev = "9d1b49a5773fcba1ecaa170127b81a2bbbef01a8" }
 craft-pdf = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4", features = ["raster"] }
 
 [profile.dev]

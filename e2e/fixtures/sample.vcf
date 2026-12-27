@@ -1,0 +1,10 @@
+BEGIN:VCARD
+VERSION:3.0
+N:Orchard;Ana;;;
+FN:Ana Orchard
+ORG:Kiwi Growers Co.
+TITLE:Coordinator
+TEL;TYPE=WORK:+34 600 111 222
+EMAIL;TYPE=WORK:ana@kiwi.example
+ADR;TYPE=WORK:;;Calle Mayor 5;Madrid;;28013;Spain
+END:VCARD

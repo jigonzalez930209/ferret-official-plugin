@@ -8,10 +8,12 @@ Official native plugins for [Ferret](https://github.com/jigonzalez930209/ferret)
 | --- | --- | --- |
 | Document Preview | `official-docs` | `.docx`, `.doc`, `.odt`, `.fodt`, `.rtf`, page by page |
 | SVG & Animated SVG | `official-svg` | `.svg`, `.svgz` (static & SMIL/CSS animated) |
-| Office & Spreadsheets | `official-office` | `.xlsx`, `.xlsm`, `.xls`, `.ods` with their formats; `.pptx`, `.ppt`, `.odp` as slides |
+| Office & Spreadsheets | `official-office` | `.xlsx`, `.xlsm`, `.xls`, `.ods` as visual pages and sortable tables; `.pptx`, `.ppt`, `.odp` as rendered slides |
 | PDF | `official-pdf` | `.pdf`: its pages, and tools to merge, extract, split, turn, shrink, protect and make one from images |
 | Text in Images | `official-ocr` | The text of images and scanned PDFs, read on the computer |
-| Electronic Invoices | `official-bills` | `.xml`, `.xsig` and PDFs with one inside: Facturae, UBL, CII / Factur-X, CFDI, FatturaPA, KSeF; many as an Excel table |
+| Electronic Invoices | `official-bills` | `.xml`, `.xsig` and PDFs with one inside: Facturae, Peppol BIS 3.0, UBL, CII / Factur-X, CFDI, FatturaPA, KSeF, with offline digital signature check and Excel tax summary |
+| Calendars & Contacts | `official-pim` | `.ics`, `.ical`, `.vcs` calendars and `.vcf`, `.vcard` contacts, with export to Excel and CSV |
+| QR & Barcodes | `official-qr` | Read QR, Aztec, Data Matrix and barcodes from images and PDFs offline, and generate PNG, SVG or Wi-Fi QR codes |
 | CAD Plans | `official-cad` | `.dxf`, `.dwg`: the drawing and its sheets |
 | Video and Audio | `official-media` | Make smaller, convert to MP4, cut, take out or remove the sound, GIF, picture. Needs FFmpeg |
 | Docker | `official-docker` | The services of a Compose project: state, start, stop, restart, logs. Needs Docker |

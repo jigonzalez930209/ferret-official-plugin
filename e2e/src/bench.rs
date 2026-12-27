@@ -187,6 +187,31 @@ impl Bench {
         answer
     }
 
+    /// Runs an action with its form filled in: the name of each field and its text.
+    #[cfg(feature = "forms")]
+    pub fn act_form(&mut self, action: &str, path: &Path, fields: &[(&str, &str)]) -> Response {
+        use ferret_plugins::{Form, FormValue};
+        let text = |(k, v): &(&str, &str)| ((*k).to_owned(), FormValue::Text((*v).to_owned()));
+        let form = Form(fields.iter().map(text).collect());
+        self.acted.insert((action.into(), String::new()));
+        let paths = [path.to_path_buf()];
+        let time = Duration::from_secs(60);
+        let answer = self.plugin.run_action_filled(
+            action,
+            &paths,
+            None,
+            None,
+            Some(&form),
+            time,
+            &mut |_| true,
+        );
+        self.check(
+            answer.is_ok(),
+            format!("{action}: {:?}", answer.as_ref().err()),
+        );
+        answer.unwrap_or_default()
+    }
+
     /// Runs an action that has to make one new file or folder, and nothing else, next to
     /// the first path. Checks how the file begins.
     pub fn makes(&mut self, action: &str, paths: &[&Path], input: &str, start: &[u8]) -> PathBuf {

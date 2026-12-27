@@ -7,14 +7,20 @@ license.workspace = true
 
 [dependencies]
 ferret-plugin-sdk.workspace = true
+craft-pdf.workspace = true
 image.workspace = true
 deckcraft-engine.workspace = true
+deckcraft-geom.workspace = true
 deckcraft-model.workspace = true
 deckcraft-render.workspace = true
 gridcraft-core.workspace = true
 gridcraft-engine.workspace = true
 gridcraft-model.workspace = true
+resvg.workspace = true
 roxmltree.workspace = true
+svgtypes.workspace = true
+tiny-skia.workspace = true
+usvg.workspace = true
 zip.workspace = true
 
 [dev-dependencies]

@@ -1,0 +1,26 @@
+# For Ferret 0.33 or newer. Older versions read plugin.toml.
+api = 4
+id = "official-office"
+name = "Office & Spreadsheets"
+version = "0.8.0"
+description = "Visual preview for spreadsheets (.xlsx, .xlsm, .xls, .ods) and presentations (.pptx, .ppt, .odp)."
+command = ["ferret-plugin-office"]
+requires = ["previewers", "blocks", "frames", "pages", "session", "controls", "datagrid"]
+session = true
+
+[[previewers]]
+extensions = ["xlsx", "xlsm", "xls", "ods"]
+
+[[previewers.controls]]
+id = "view"
+type = "choice"
+label = "View"
+labels = { es = "Vista" }
+value = "pages"
+options = [
+    { id = "pages", label = "Pages", labels = { es = "Páginas" } },
+    { id = "table", label = "Table", labels = { es = "Tabla" } },
+]
+
+[[previewers]]
+extensions = ["pptx", "ppt", "odp"]

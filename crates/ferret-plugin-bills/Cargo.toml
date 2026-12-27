@@ -7,9 +7,12 @@ license.workspace = true
 
 [dependencies]
 ferret-plugin-sdk.workspace = true
+base64.workspace = true
 lopdf.workspace = true
+ring.workspace = true
 roxmltree.workspace = true
 rust_xlsxwriter.workspace = true
+x509-parser.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

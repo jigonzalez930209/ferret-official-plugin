@@ -5,11 +5,10 @@ mod svg_anim;
 use std::fs;
 use std::io::Read;
 use std::path::Path;
-use std::sync::Arc;
 
 use ferret_plugin_sdk::{ImageFrame, Response, run_preview_plugin, write_rgba_png};
 use flate2::read::GzDecoder;
-use usvg::{Options, Transform, Tree};
+use usvg::{FontdbResolver, Options, Resolvers, Transform, Tree};
 
 const MAX_DIM: f32 = 900.0;
 const MAX_ANIM_FRAMES: usize = 36;
@@ -38,12 +37,13 @@ fn load_svg_text(path: &Path) -> Result<String, String> {
     }
 }
 
-fn rasterize_svg(xml: &str, fontdb: &Arc<fontdb::Database>) -> Result<(u32, u32, Vec<u8>), String> {
-    let opts = Options {
-        fontdb: Arc::clone(fontdb),
-        ..Options::default()
+fn rasterize_svg(xml: &str, fonts: &FontdbResolver) -> Result<(u32, u32, Vec<u8>), String> {
+    let opts = Options::default();
+    let resolvers = Resolvers {
+        font: fonts,
+        ..Resolvers::default()
     };
-    let tree = Tree::from_str(xml, &opts).map_err(|e| format!("Invalid SVG: {e}"))?;
+    let tree = Tree::from_str(xml, &opts, &resolvers).map_err(|e| format!("Invalid SVG: {e}"))?;
     let size = tree.size();
     let w = size.width().max(1.0);
     let h = size.height().max(1.0);
@@ -72,9 +72,7 @@ fn rasterize_svg(xml: &str, fontdb: &Arc<fontdb::Database>) -> Result<(u32, u32,
 
 fn render(path: &Path, _dark: bool) -> Result<Response, String> {
     let xml = load_svg_text(path)?;
-    let mut db = fontdb::Database::new();
-    db.load_system_fonts();
-    let fontdb = Arc::new(db);
+    let fonts = FontdbResolver::system();
 
     let anim = svg_anim::parse(&xml).unwrap_or(None);
     if let Some(anim) = anim.filter(|a| !a.is_empty() && a.duration > 0.0) {
@@ -86,7 +84,7 @@ fn render(path: &Path, _dark: bool) -> Result<Response, String> {
         for i in 0..count {
             let t = (i as f32 / count as f32) * anim.duration;
             let frame_xml = svg_anim::frame_svg(&xml, &anim, t);
-            let (w, h, rgba) = rasterize_svg(&frame_xml, &fontdb)?;
+            let (w, h, rgba) = rasterize_svg(&frame_xml, &fonts)?;
             let out_path = write_rgba_png("svg", i, w, h, &rgba)?;
             frames.push(ImageFrame {
                 path: out_path,
@@ -102,7 +100,7 @@ fn render(path: &Path, _dark: bool) -> Result<Response, String> {
         });
     }
 
-    let (w, h, rgba) = rasterize_svg(&xml, &fontdb)?;
+    let (w, h, rgba) = rasterize_svg(&xml, &fonts)?;
     let out_path = write_rgba_png("svg", 0, w, h, &rgba)?;
     Ok(Response {
         frames: vec![ImageFrame {
