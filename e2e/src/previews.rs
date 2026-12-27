@@ -3,7 +3,7 @@ use std::path::Path;
 
 use ferret_plugins::{PluginError, Response};
 
-use crate::bench::{Bench, said};
+use crate::bench::{Bench, numbered, said};
 
 pub fn run(b: &mut Bench) {
     let extensions: Vec<String> = b
@@ -14,7 +14,7 @@ pub fn run(b: &mut Bench) {
         .flat_map(|p| p.extensions.clone())
         .collect();
     let id = b.id().to_owned();
-    for ext in extensions {
+    for ext in extensions.into_iter().filter(|e| !numbered(e)) {
         let whole = matches!(ext.as_str(), "dockerfile" | "makefile");
         let name = if whole {
             ext.clone()
@@ -26,6 +26,7 @@ pub fn run(b: &mut Bench) {
             ("official-bills", _) => b.sample("invoice.xml", &name),
             ("official-pim", "ics" | "ical" | "vcs") => b.sample("sample.ics", &name),
             ("official-pim", "vcf" | "vcard") => b.sample("sample.vcf", &name),
+            ("official-micro", "tif" | "tiff") => b.sample("stack.tif", &name),
             _ => b.sample(&format!("sample.{ext}"), &name),
         };
         let answer = b.preview(&path);
@@ -34,6 +35,14 @@ pub fn run(b: &mut Bench) {
             Err(e) => b.check(false, format!(".{ext}: {e}")),
         }
         damaged(b, &path, &ext);
+    }
+    if id == "official-micro" {
+        // The first part of a split archive has the name of a scan.
+        let other = b.write("backup.7z.001", "7z and more");
+        let empty = b
+            .preview(&other)
+            .is_ok_and(|r| r.blocks.is_empty() && r.frames.is_empty());
+        b.check(empty, "it shows a part of an archive");
     }
     if id == "official-bills" {
         // An `.xml` that is not one leaves its place to another plugin.
@@ -51,6 +60,11 @@ fn good(b: &mut Bench, id: &str, ext: &str, answer: &Response) {
         "official-svg" | "official-font" | "official-comic" | "official-raw" | "official-psd"
         | "official-model" | "official-pdf" => None,
         "official-code" => None,
+        "official-micro" => match ext {
+            "003" | "spm" => Some("kiwi"),
+            "lsm" => Some("Kiwi green"),
+            _ => None,
+        },
         "official-parquet" => Some("bool_col"),
         "official-cert" => Some("ferret-test"),
         "official-bills" => Some("Total"),
@@ -65,6 +79,8 @@ fn good(b: &mut Bench, id: &str, ext: &str, answer: &Response) {
         "official-svg" | "official-font" | "official-raw" | "official-psd" | "official-pdf"
         | "official-docs" | "official-cad" => 1,
         "official-comic" => 2,
+        "official-micro" if ext.starts_with("tif") => 3,
+        "official-micro" => 2,
         // A Ferret that draws the model itself does not ask for the pictures of a turn.
         "official-model" if solid(b, ext, answer) => 0,
         "official-model" => 48,

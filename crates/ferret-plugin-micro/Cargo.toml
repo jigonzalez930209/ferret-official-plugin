@@ -1,0 +1,20 @@
+[package]
+name = "ferret-plugin-micro"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+ferret-plugin-sdk.workspace = true
+flate2.workspace = true
+image = { workspace = true, features = ["tiff"] }
+roxmltree.workspace = true
+ruzstd.workspace = true
+weezl = "0.2"
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

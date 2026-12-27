@@ -217,3 +217,73 @@ for name, source in {"sample.ttf": "font/tests/tiny.ttf", "sample.otf": "font/te
         "sample.cbr": "comic/tests/two-pages.cbr", "ticket.png": "ocr/tests/ticket.png", "signed.jpg": "origin/tests/signed.jpg",
         "invoice.xml": "bills/tests/facturae.xml", "signed.xsig": "bills/tests/signed-facturae.xsig"}.items():
     shutil.copy(CRATES / f"ferret-plugin-{source}", HERE / name)
+
+# Microscopes ----------------------------------------------------------------
+def scan(version="0x05120000", stopped=False):
+    """A scan of an atomic force microscope: a tilted surface with a step of 10 nm."""
+    side = 64
+    height, phase = [], []
+    for y in range(side):
+        for x in range(side):
+            missing = stopped and y >= 48
+            # 20 V are the whole range; 10 nm of height are 1 V.
+            volts = 0 if missing else x * 0.05 + y * 0.02 + (x >= 32)
+            height.append(round(volts / 20 * 65536) - 8000)
+            phase.append(0 if missing else x * (y + 1) % 900)
+    head = [r"\*File list", rf"\Version: {version}", r"\Date: 10:00:00 AM Thu Jan 01 2026",
+        r"\*Equipment list", r"\Microscope: kiwi", r"\*Scanner list", r"\@Sens. Zsens: V 10.00000 nm/V",
+        r"\*Ciao scan list", r"\Lines: 64", r'\@MicroscopeList: S [TMMode] "Tapping"']
+    size = len(height) * 2
+    for i, (name, soft, value) in enumerate([("Height", "Sens. Zsens", "20.00000 V"), ("Phase", "Sens. Phase", "360.0000 \xba")]):
+        head += [r"\*Ciao image list", rf"\Data offset: {4096 + i * size}", rf"\Data length: {size}",
+            r"\Bytes/pixel: 2", rf"\Samps/line: {side}", rf"\Number of lines: {side}", r"\Aspect Ratio: 1:1",
+            r"\Scan Size: 2 2 ~m", r"\Line Direction: Trace", rf'\@2:Image Data: S [{name}] "{name}"',
+            r"\@Z magnify: C [2:Z scale] 0.1000000", rf"\@2:Z scale: V [{soft}] (0.0003 V/LSB) {value}"]
+    head = "\r\n".join(head + [r"\*File list end", ""]).encode("latin-1") + b"\x1a"
+    return head.ljust(4096, b"\0") + struct.pack(f"<{len(height) * 2}h", *height, *phase)
+
+def tiff(images, last=b""):
+    """A TIFF of 16 bits. Each image: width, height, its samples (one list each), more tags."""
+    out = bytearray(b"II*\0\0\0\0\0")
+    link = 4
+    for width, height, samples, more in images:
+        strips = []
+        for s in samples:
+            strips.append(len(out))
+            out += struct.pack(f"<{len(s)}H", *s)
+        size, n = width * height * 2, len(samples)
+        tags = {256: (4, [width]), 257: (4, [height]), 258: (3, [16] * n), 259: (3, [1]), 262: (3, [1]),
+            273: (4, strips), 277: (3, [n]), 278: (4, [height]), 279: (4, [size] * n), 284: (3, [2]), **more}
+        entries = b""
+        for tag, (kind, values) in sorted(tags.items()):
+            data = bytes(values) if kind in (1, 2, 7) else struct.pack(f"<{len(values)}{'H' if kind == 3 else 'I'}", *values)
+            if len(data) > 4:
+                at, data = len(out), data + b"\0" * (len(data) % 2)
+                out += data
+                data = struct.pack("<I", at)
+            entries += struct.pack("<HHI", tag, kind, len(values)) + data.ljust(4, b"\0")
+        struct.pack_into("<I", out, link, len(out))
+        out += struct.pack("<H", len(tags)) + entries + b"\0" * 4
+        link = len(out) - 4
+    return bytes(out)
+
+def spot(cx, cy, side=64, light=900):
+    return [100 + round(light * math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / 100)) for y in range(side) for x in range(side)]
+
+put("sample.003", scan())
+put("sample.spm", scan(stopped=True))
+put("stack.tif", tiff([(64, 64, [spot(20 + 8 * i, 30)], {270: (2, b"kiwi\0")}) for i in range(3)]))
+# Zeiss: two channels, two heights, and a small copy after each image.
+names = b"".join(struct.pack("<I", len(n)) + n for n in (b"Kiwi green\0", b"Kiwi red\0"))
+colors = struct.pack("<10i", 48 + len(names), 2, 2, 40, 48, 0, 0, 0, 0, 0) + bytes([0, 255, 0, 0, 255, 0, 0, 0]) + names
+def lsm(at):
+    info = bytearray(struct.pack("<7I", 0x0400494C, 512, 64, 64, 2, 2, 1).ljust(512, b"\0"))
+    struct.pack_into("<3d", info, 40, 2e-7, 2e-7, 1e-6)
+    struct.pack_into("<I", info, 108, at)
+    images = []
+    for z in range(2):
+        first = {34412: (1, info)} if z == 0 else {}
+        images.append((64, 64, [spot(20, 20 + 20 * z), spot(44, 30)], first))
+        images.append((4, 4, [[0] * 16, [0] * 16], {254: (4, [1])}))
+    return tiff(images)
+put("sample.lsm", lsm(len(lsm(0))) + colors)
