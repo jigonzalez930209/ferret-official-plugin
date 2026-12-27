@@ -28,13 +28,13 @@ Official native plugins for [Ferret](https://github.com/jigonzalez930209/ferret)
 | HTML Preview | `official-html` | `.html`, `.htm`, `.xhtml` |
 | Code Syntax Highlighting | `official-code` | Rust, Python, JS/TS, Go, C/C++, Java, Kotlin, C#, Ruby, PHP, Shell, TOML, YAML, JSON, CSS, SQL, Zig, Swift, and more |
 | CSV & Tables | `official-csv` | `.csv`, `.tsv`, `.jsonl` (separator and encoding detected) |
-| EPUB Books | `official-epub` | `.epub` |
+| EPUB Books | `official-epub` | `.epub`, `.fb2` |
 | SQLite Databases | `official-sqlite` | `.sqlite`, `.sqlite3`, `.db` |
 | Jupyter Notebooks | `official-notebook` | `.ipynb` |
 | Package Metadata | `official-package` | `.apk`, `.jar`, `.deb`, `.rpm`, `.whl`, `.vsix` (name, version, files) |
 | Font Preview | `official-font` | `.ttf`, `.otf`, `.woff`, `.woff2` |
 | Torrent Info | `official-torrent` | `.torrent` |
-| Comic Books | `official-comic` | `.cbz`, `.cbr` |
+| Comic Books | `official-comic` | `.cbz`, `.cbr`, `.cb7` |
 | Microscope Images | `official-micro` | `.tif`, `.tiff` of 8 to 64 bits, stacks and channels (OME-TIFF, ImageJ), `.lsm`, and Bruker and Veeco atomic force scans (`.spm`, `.000` to `.999`) |
 | Camera RAW | `official-raw` | `.cr2`, `.cr3`, `.nef`, `.arw`, `.dng`, `.orf`, `.rw2`, `.raf` (embedded JPEG) |
 | Parquet Data | `official-parquet` | `.parquet` (schema and first rows) |

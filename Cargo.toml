@@ -5,7 +5,7 @@ members = ["crates/*"]
 exclude = ["e2e"]
 
 [workspace.package]
-version = "0.9.0"
+version = "0.10.0"
 edition = "2024"
 rust-version = "1.96"
 license = "MIT OR Apache-2.0"
@@ -46,12 +46,14 @@ fontdue = "0.9"
 x509-parser = "0.16"
 sha2 = "0.11"
 base64 = "0.22"
+encoding_rs = "0.8"
 ring = "0.17"
 rxing = { version = "0.9", default-features = false, features = ["decoders", "encoding_rs", "full_barcode_format_support", "multi_barcode_readers"] }
 rqrr = "0.11"
 qrcode = { version = "0.15", default-features = false, features = ["std", "svg"] }
 parquet = { version = "60", default-features = false, features = ["snap", "brotli", "flate2-zlib-rs", "lz4", "zstd"] }
 rars = { version = "0.13", default-features = false }
+sevenz-rust2 = { version = "0.30", default-features = false }
 wuff = "0.2"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 ureq = { version = "3", default-features = false, features = ["rustls"] }

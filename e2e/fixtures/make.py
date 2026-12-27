@@ -174,7 +174,11 @@ for ext in "html", "htm", "xhtml": put(f"sample.{ext}", "<html><body><h1>Kiwi</h
 put("sample.torrent", "d8:announce20:http://example.com/a4:infod6:lengthi42e4:name8:kiwi.txt12:piece lengthi16384e6:pieces0:ee")
 package("sample.epub", {"mimetype": "application/epub+zip",
     "META-INF/container.xml": '<container><rootfiles><rootfile full-path="b.opf"/></rootfiles></container>',
-    "b.opf": '<package xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata><dc:title>Kiwi</dc:title><dc:creator>Ana</dc:creator></metadata></package>'})
+    "b.opf": '<package xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata><dc:title>Kiwi</dc:title><dc:creator>Ana</dc:creator></metadata><manifest><item id="t" href="t.xhtml"/><item id="n" href="n.xhtml" properties="nav"/></manifest><spine><itemref idref="t"/></spine></package>',
+    "n.xhtml": '<html xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="toc"><ol><li><a href="t.xhtml#a">Plums</a></li><li><a href="t.xhtml#b">Pears</a></li></ol></nav></body></html>',
+    "t.xhtml": '<html><body><h1 id="a">Plums</h1><p>The plum is purple.</p><h1 id="b">Pears</h1><p>The pear is green.</p></body></html>'})
+put("sample.fb2", '<?xml version="1.0" encoding="utf-8"?><FictionBook><description><title-info><author><first-name>Ana</first-name></author><book-title>Kiwi</book-title></title-info></description>'
+    '<body><section><title><p>Plums</p></title><p>The plum is purple.</p></section><section><title><p>Pears</p></title><p>The pear is green.</p></section></body></FictionBook>')
 package("sample.cbz", {"1.png": png, "2.png": png})
 package("sample.jar", {"META-INF/MANIFEST.MF": "Manifest-Version: 1.0\r\nImplementation-Title: Kiwi\r\nImplementation-Version: 2\r\n"})
 package("sample.whl", {"kiwi-1.dist-info/METADATA": "Name: kiwi\nVersion: 1\nSummary: A fruit\n"})
@@ -214,7 +218,7 @@ put("sample.dxf", "0\nSECTION\n2\nENTITIES\n0\nLINE\n8\n0\n10\n0\n20\n0\n11\n200
 # Those of the tests of each plugin ------------------------------------------
 for name, source in {"sample.ttf": "font/tests/tiny.ttf", "sample.otf": "font/tests/tiny.ttf", "sample.woff": "font/tests/tiny.woff",
         "sample.woff2": "font/tests/tiny.woff2", "sample.parquet": "parquet/tests/alltypes_plain.snappy.parquet",
-        "sample.cbr": "comic/tests/two-pages.cbr", "ticket.png": "ocr/tests/ticket.png", "signed.jpg": "origin/tests/signed.jpg",
+        "sample.cbr": "comic/tests/two-pages.cbr", "sample.cb7": "comic/tests/two-pages.cb7", "ticket.png": "ocr/tests/ticket.png", "signed.jpg": "origin/tests/signed.jpg",
         "invoice.xml": "bills/tests/facturae.xml", "signed.xsig": "bills/tests/signed-facturae.xsig"}.items():
     shutil.copy(CRATES / f"ferret-plugin-{source}", HERE / name)
 
