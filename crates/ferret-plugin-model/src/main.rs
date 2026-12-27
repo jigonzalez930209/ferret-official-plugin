@@ -44,7 +44,7 @@ fn render(path: &Path, host: &Host) -> Result<Response, String> {
         && let Some(normals) = by_hand(&mut mesh, BY_HAND, &mut blocks, lang)
     {
         return Ok(Response {
-            scene: Some(solid(&mesh, &normals)?),
+            scene: Some(solid(&mesh, &normals, host.can("scene-v2"))?),
             blocks,
             ..Default::default()
         });
@@ -77,11 +77,11 @@ fn by_hand(
     Some(normals)
 }
 
-fn solid(mesh: &Mesh, normals: &[[mesh::V3; 3]]) -> Result<PathBuf, String> {
+fn solid(mesh: &Mesh, normals: &[[mesh::V3; 3]], parts: bool) -> Result<PathBuf, String> {
     let path = frame_path("model", 0, "scene")?;
     let write = || {
         let mut out = BufWriter::new(File::create(&path)?);
-        scene::write(mesh, normals, &mut out)?;
+        scene::write(mesh, normals, parts, &mut out)?;
         out.flush()
     };
     write().map_err(|e| {

@@ -99,6 +99,7 @@ pub fn simplify(mesh: &mut Mesh, most: usize) -> Option<Vec<[V3; 3]>> {
     }
     only(&mut mesh.uvs, &kept);
     only(&mut mesh.paint, &kept);
+    only(&mut mesh.part_of, &kept);
     if !mesh.colors.is_empty() {
         mesh.colors = sums
             .iter()

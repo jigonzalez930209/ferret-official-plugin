@@ -1,4 +1,5 @@
 //! The formats: STL, OBJ, PLY and glTF. (3MF has a module of its own.)
+use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
 
 use base64::Engine as _;
@@ -136,6 +137,10 @@ fn obj(text: &str, folder: &Path) -> Result<Mesh, String> {
     let mut names: Vec<String> = Vec::new();
     let mut paint = None;
     let mut textured = false;
+    // The object and the group of the faces that follow, by name.
+    let mut object = None;
+    let mut part = None;
+    let mut known: HashMap<(Option<u32>, String), u32> = HashMap::new();
     for line in text.lines() {
         let line = line.trim();
         let Some((word, rest)) = line.split_once(char::is_whitespace) else {
@@ -182,9 +187,27 @@ fn obj(text: &str, folder: &Path) -> Result<Mesh, String> {
                     mesh.uvs.push(face.map(|c| c.1));
                     mesh.paint.push(paint);
                 }
+                if let Some(part) = part {
+                    mesh.give(part);
+                }
                 if mesh.faces.len() > MAX_FACES {
                     return Err(too_many());
                 }
+            }
+            "o" | "g" => {
+                let name = rest.trim().to_owned();
+                let parent = object.filter(|_| word == "g");
+                let next = mesh.parts.len();
+                let at = *known
+                    .entry((parent, name.clone()))
+                    .or_insert_with(|| next as u32);
+                if at as usize == next {
+                    mesh.begin(&name, parent);
+                }
+                if word == "o" {
+                    object = Some(at);
+                }
+                part = Some(at);
             }
             "mtllib" => {
                 let file = beside(folder, rest).and_then(|p| read(&p).ok());
@@ -433,21 +456,32 @@ fn scene(bytes: &[u8], folder: &Path) -> Result<Mesh, String> {
         });
     }
     let shown = file.default_scene().or_else(|| file.scenes().next());
-    let mut pending: Vec<(gltf::Node, [[f32; 4]; 4], u8)> = Vec::new();
+    let mut pending: Vec<(gltf::Node, Matrix, u8, Option<u32>)> = Vec::new();
     let same = [
         [1.0, 0.0, 0.0, 0.0],
         [0.0, 1.0, 0.0, 0.0],
         [0.0, 0.0, 1.0, 0.0],
         [0.0, 0.0, 0.0, 1.0],
     ];
-    pending.extend(shown.iter().flat_map(|s| s.nodes()).map(|n| (n, same, 0)));
+    pending.extend(
+        shown
+            .iter()
+            .flat_map(|s| s.nodes())
+            .map(|n| (n, same, 0, None)),
+    );
     let mut uvs = false;
     let mut colors = false;
-    while let Some((node, parent, depth)) = pending.pop() {
+    while let Some((node, parent, depth, group)) = pending.pop() {
         let own = times(parent, node.transform().matrix());
+        let name = node
+            .name()
+            .or_else(|| node.mesh().and_then(|m| m.name()))
+            .filter(|n| !n.trim().is_empty())
+            .map_or_else(|| format!("#{}", node.index() + 1), str::to_owned);
+        let piece = mesh.begin(&name, group);
         // A damaged file could go round in circles.
         if depth < 64 {
-            pending.extend(node.children().map(|c| (c, own, depth + 1)));
+            pending.extend(node.children().map(|c| (c, own, depth + 1, Some(piece))));
         }
         for part in node.mesh().iter().flat_map(|m| m.primitives()) {
             let reader = part.reader(|b| buffers.get(b.index()).map(Vec::as_slice));
@@ -510,6 +544,7 @@ fn scene(bytes: &[u8], folder: &Path) -> Result<Mesh, String> {
                 }
                 _ => {}
             }
+            mesh.give(piece);
             if mesh.faces.len() > MAX_FACES {
                 return Err(too_many());
             }
@@ -525,11 +560,13 @@ fn scene(bytes: &[u8], folder: &Path) -> Result<Mesh, String> {
 }
 
 /// By columns, as glTF has them.
-fn times(a: [[f32; 4]; 4], b: [[f32; 4]; 4]) -> [[f32; 4]; 4] {
+type Matrix = [[f32; 4]; 4];
+
+fn times(a: Matrix, b: Matrix) -> Matrix {
     std::array::from_fn(|c| std::array::from_fn(|r| (0..4).map(|k| a[k][r] * b[c][k]).sum()))
 }
 
-fn moved(m: [[f32; 4]; 4], p: V3) -> V3 {
+fn moved(m: Matrix, p: V3) -> V3 {
     std::array::from_fn(|r| m[0][r] * p[0] + m[1][r] * p[1] + m[2][r] * p[2] + m[3][r])
 }
 
@@ -590,12 +627,23 @@ mod tests {
         for [x, y, z] in cube().points {
             text.push_str(&format!("v {x} {y} {z}\n"));
         }
-        text.push_str("usemtl red\nf 1/1/1 3 4 2\nf 5 6 8 7\nf 1 2 6 5\nf 3 7 8 4\nf 1 5 7 3\nf -7 -5 -1 -3\n");
+        text.push_str("usemtl red\no Box\ng Ends\nf 1/1/1 3 4 2\nf 5 6 8 7\ng Sides\nf 1 2 6 5\nf 3 7 8 4\nf 1 5 7 3\ng Ends\nf -7 -5 -1 -3\n");
         let mesh = obj(&text, dir.path()).unwrap();
         assert_eq!(
             (mesh.faces.len(), mesh.materials[0].color, mesh.paint[0]),
             (12, [1.0, 0.0, 0.0], Some(0))
         );
+        // A group that comes back is the same one.
+        let parts: Vec<_> = mesh
+            .parts
+            .iter()
+            .map(|p| (p.name.as_str(), p.parent))
+            .collect();
+        assert_eq!(
+            parts,
+            [("Box", None), ("Ends", Some(0)), ("Sides", Some(0))]
+        );
+        assert_eq!(mesh.part_of, [1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 1, 1]);
         is_the_box(mesh);
         assert!(
             beside(Path::new("/a"), "../b").is_none() && beside(Path::new("/a"), "/b").is_none()
@@ -662,7 +710,7 @@ mod tests {
         let uri = base64::engine::general_purpose::STANDARD.encode(&data);
         let json = |extra: &str| {
             format!(
-                r#"{{"asset":{{"version":"2.0"}},{extra}"scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0,"translation":[5,0,0]}}],
+                r#"{{"asset":{{"version":"2.0"}},{extra}"scenes":[{{"nodes":[0]}}],"nodes":[{{"name":"Arm","mesh":0,"translation":[5,0,0]}}],
                 "materials":[{{"pbrMetallicRoughness":{{"baseColorFactor":[1,0,0,1]}}}}],
                 "meshes":[{{"primitives":[{{"attributes":{{"POSITION":0}},"indices":1,"material":0}}]}}],
                 "accessors":[{{"bufferView":0,"componentType":5126,"count":8,"type":"VEC3","min":[0,0,0],"max":[10,20,30]}},{{"bufferView":1,"componentType":5123,"count":36,"type":"SCALAR"}}],
@@ -674,6 +722,10 @@ mod tests {
         assert_eq!(
             (read.points[0], read.materials[0].color),
             ([5.0, 0.0, 0.0], [1.0, 0.0, 0.0])
+        );
+        assert_eq!(
+            (read.parts[0].name.as_str(), &read.part_of),
+            ("Arm", &vec![0; 12])
         );
         is_the_box(read);
         let packed = json(

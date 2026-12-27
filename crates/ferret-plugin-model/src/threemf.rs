@@ -32,6 +32,7 @@ struct Object {
     points: Vec<V3>,
     faces: Vec<([u32; 3], Option<u16>)>,
     parts: Vec<Placed>,
+    name: Option<String>,
 }
 
 #[derive(Default)]
@@ -120,7 +121,11 @@ fn read(source: impl Read, materials: &mut Vec<Material>) -> Result<Model, Strin
                     {
                         let paint =
                             number(&e, "pid").map(|p| (p, number(&e, "pindex").unwrap_or(0)));
-                        object = Some((id, Object::default(), paint));
+                        let new = Object {
+                            name: attribute(&e, "name").filter(|n| !n.trim().is_empty()),
+                            ..Default::default()
+                        };
+                        object = Some((id, new, paint));
                     }
                 }
                 (b"vertex", Some((_, o, _))) => {
@@ -159,6 +164,8 @@ struct Package<'a> {
     models: HashMap<String, Model>,
     mesh: Mesh,
     parts: usize,
+    /// What the slicer calls each object.
+    names: HashMap<u32, String>,
 }
 
 impl Package<'_> {
@@ -175,7 +182,14 @@ impl Package<'_> {
         Ok(())
     }
 
-    fn place(&mut self, from: &str, id: u32, at: Move, depth: u8) -> Result<(), String> {
+    fn place(
+        &mut self,
+        from: &str,
+        id: u32,
+        at: Move,
+        depth: u8,
+        group: Option<u32>,
+    ) -> Result<(), String> {
         self.parts += 1;
         // A damaged file could go round in circles.
         if depth > 16 || self.parts > MAX_PARTS {
@@ -185,6 +199,10 @@ impl Package<'_> {
         let Some(o) = self.models.get(from).and_then(|m| m.objects.get(&id)) else {
             return Ok(());
         };
+        let name = o.name.clone().or_else(|| self.names.get(&id).cloned());
+        let part = self
+            .mesh
+            .begin(&name.unwrap_or_else(|| format!("#{id}")), group);
         let first = self.mesh.points.len() as u32;
         self.mesh
             .points
@@ -193,6 +211,7 @@ impl Package<'_> {
             self.mesh.faces.push(face.map(|i| first.saturating_add(i)));
             self.mesh.paint.push(*paint);
         }
+        self.mesh.give(part);
         if self.mesh.faces.len() > MAX_FACES {
             return Err(too_many());
         }
@@ -201,8 +220,8 @@ impl Package<'_> {
             .iter()
             .map(|p| (part_name(p.part.as_deref(), from), p.id, then(p.at, at)))
             .collect();
-        for (part, id, at) in parts {
-            self.place(&part, id, at, depth + 1)?;
+        for (name, id, at) in parts {
+            self.place(&name, id, at, depth + 1, Some(part))?;
         }
         Ok(())
     }
@@ -230,11 +249,13 @@ pub fn load(bytes: &[u8]) -> Result<Mesh, String> {
         ZipArchive::new(Cursor::new(bytes)).map_err(|e| format!("This 3MF is damaged: {e}"))?;
     let root = root(&mut zip).unwrap_or_else(|| "3D/3dmodel.model".into());
     let notes = sliced(&mut zip);
+    let names = names(&mut zip);
     let mut package = Package {
         zip,
         models: HashMap::new(),
         mesh: Mesh::default(),
         parts: 0,
+        names,
     };
     package.model(&root)?;
     let model = package.models.get(&root);
@@ -248,7 +269,7 @@ pub fn load(bytes: &[u8]) -> Result<Mesh, String> {
         })
         .unwrap_or_default();
     for (part, id, at) in build {
-        package.place(&part, id, at, 0)?;
+        package.place(&part, id, at, 0, None)?;
     }
     let mut mesh = package.mesh;
     mesh.notes = notes;
@@ -283,6 +304,37 @@ fn root(zip: &mut Zip) -> Option<String> {
             _ => {}
         }
     }
+}
+
+/// What a slicer of the Bambu Studio family calls each object and each of its parts.
+fn names(zip: &mut Zip) -> HashMap<u32, String> {
+    let mut out = HashMap::new();
+    let mut text = String::new();
+    let read = zip
+        .by_name("Metadata/model_settings.config")
+        .map(|f| f.take(16 << 20).read_to_string(&mut text));
+    if !matches!(read, Ok(Ok(_))) {
+        return out;
+    }
+    let mut id = None;
+    let mut xml = Reader::from_str(&text);
+    while let Ok(event) = xml.read_event() {
+        match event {
+            Event::Start(e) | Event::Empty(e) => match e.local_name().as_ref() {
+                b"object" | b"part" => id = number(&e, "id"),
+                b"metadata" if attribute(&e, "key").as_deref() == Some("name") => {
+                    let name = attribute(&e, "value").filter(|n| !n.trim().is_empty());
+                    if let (Some(id), Some(name)) = (id, name) {
+                        out.entry(id).or_insert(name);
+                    }
+                }
+                _ => {}
+            },
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    out
 }
 
 /// What a slicer of the Bambu Studio family says about printing it.
@@ -363,6 +415,10 @@ pub mod tests {
             ("3D/3dmodel.model", main.as_str()),
             ("3D/Objects/o.model", &other),
             (
+                "Metadata/model_settings.config",
+                r#"<config><object id="2"><metadata key="name" value="Moved"/></object></config>"#,
+            ),
+            (
                 "Metadata/slice_info.config",
                 r#"<config><plate><metadata key="prediction" value="5400"/><metadata key="weight" value="12.34"/></plate></config>"#,
             ),
@@ -387,6 +443,13 @@ pub mod tests {
         // The materials are of the first file only.
         assert_eq!(mesh.paint[12], None);
         assert_eq!(mesh.notes[0].2, "1 h 30 min");
+        let parts: Vec<_> = mesh
+            .parts
+            .iter()
+            .map(|p| (p.name.as_str(), p.parent))
+            .collect();
+        assert_eq!(parts, [("#1", None), ("Moved", None), ("#1", Some(1))]);
+        assert_eq!((mesh.part_of[0], mesh.part_of[12]), (0, 2));
         assert!(load(b"PK").is_err());
     }
 }

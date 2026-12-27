@@ -6,7 +6,7 @@ use rten::Model;
 use rten_tensor::prelude::*;
 use rten_tensor::{NdTensor, NdTensorView};
 
-use crate::find::{self, Line, Read};
+use crate::find::{self, Line, Read, Told};
 
 static FIND: &[u8] = include_bytes!("../models/det.onnx");
 static READ: &[u8] = include_bytes!("../models/rec.onnx");
@@ -49,20 +49,27 @@ impl Reader {
 
     /// The text of a picture, in the order it is read. One that is on its side or upside
     /// down is turned first.
-    pub fn text(&self, img: &RgbImage) -> Result<String, String> {
+    pub fn text(&self, img: &RgbImage) -> Result<Told, String> {
         let lines = self.lines(img)?;
         let upright = lines.iter().filter(|l| l.angle.abs() < 0.8).count();
         if upright * 2 < lines.len() {
             let a = self.read(&imageops::rotate90(img), None)?;
             let b = self.read(&imageops::rotate270(img), None)?;
-            return Ok(find::in_order(if a.1 >= b.1 { a.0 } else { b.0 }));
+            // Its places are those of the picture as it came.
+            return Ok(if a.1 >= b.1 {
+                turned_back(a.0, |[x, y, w, h]| [y, 1.0 - x - w, h, w])
+            } else {
+                turned_back(b.0, |[x, y, w, h]| [1.0 - y - h, x, h, w])
+            });
         }
         let count = lines.len();
-        let mut best = self.read(img, Some(lines))?;
+        let best = self.read(img, Some(lines))?;
         if count >= 2 && best.0.len() * 2 < count {
             let turned = self.read(&imageops::rotate180(img), None)?;
             if turned.1 > best.1 {
-                best = turned;
+                return Ok(turned_back(turned.0, |[x, y, w, h]| {
+                    [1.0 - x - w, 1.0 - y - h, w, h]
+                }));
             }
         }
         Ok(find::in_order(best.0))
@@ -97,7 +104,7 @@ impl Reader {
             }
             if let Some((text, sure)) = said {
                 score += sure;
-                found.push(Read { line, text });
+                found.push(Read::new(line, text, img.dimensions()));
             }
         }
         Ok((found, score))
@@ -126,7 +133,7 @@ impl Reader {
                 break;
             }
         }
-        Ok(found)
+        Ok(find::joined(found))
     }
 
     /// The lines seen when the picture is this many times its size.
@@ -234,6 +241,13 @@ impl Reader {
     }
 }
 
+fn turned_back(mut lines: Vec<Read>, back: impl Fn([f32; 4]) -> [f32; 4]) -> Told {
+    for line in &mut lines {
+        line.place = back(line.place).map(|n| n.clamp(0.0, 1.0));
+    }
+    find::in_order(lines)
+}
+
 fn run(model: &Model, input: NdTensorView<f32, 4>) -> Result<rten::Value, String> {
     model
         .run_one(input.into(), None)
@@ -279,7 +293,12 @@ mod tests {
         let img = image::load_from_memory(include_bytes!("../tests/ticket.png")).unwrap();
         let img = img.into_rgb8();
         let reader = Reader::new().unwrap();
-        let text = reader.text(&img).unwrap();
+        let told = reader.text(&img).unwrap();
+        let place = |t: &Told, what: &str| t.places.iter().find(|p| p.1.contains(what)).unwrap().0;
+        let title = place(&told, "PANADER");
+        let total = place(&told, "TOTAL");
+        assert!(title[1] < 0.1 && total[1] > 0.4, "{title:?} {total:?}");
+        let text = told.text;
         assert!(
             text.starts_with("PANADERÍA NÚÑEZ\nCIF B12345678\n\nPan de molde    1,20\n"),
             "{text}"
@@ -288,17 +307,20 @@ mod tests {
             text.contains("Jamón ibérico    12,50\n\nTOTAL €    14,65"),
             "{text}"
         );
-        for turned in [
-            imageops::rotate90(&img),
-            imageops::rotate180(&img),
-            imageops::rotate270(&img),
+        let [x, y, w, h] = title;
+        for (turned, there) in [
+            (imageops::rotate90(&img), [1.0 - y - h, x, h, w]),
+            (imageops::rotate180(&img), [1.0 - x - w, 1.0 - y - h, w, h]),
+            (imageops::rotate270(&img), [y, 1.0 - x - w, h, w]),
         ] {
-            assert_eq!(
-                reader.text(&turned).unwrap().replace('\n', ""),
-                text.replace('\n', "")
-            );
+            let told = reader.text(&turned).unwrap();
+            assert_eq!(told.text.replace('\n', ""), text.replace('\n', ""));
+            // Marked where it is in the picture as it came.
+            let here = place(&told, "PANADER");
+            let near = here.iter().zip(there).all(|(a, b)| (a - b).abs() < 0.04);
+            assert!(near, "{here:?} {there:?}");
         }
-        assert_eq!(reader.text(&RgbImage::new(200, 200)).unwrap(), "");
+        assert_eq!(reader.text(&RgbImage::new(200, 200)).unwrap().text, "");
     }
 
     /// The receipt is read as well inside a large screen or a long screenshot, which are
@@ -308,17 +330,17 @@ mod tests {
         let img = image::load_from_memory(include_bytes!("../tests/ticket.png")).unwrap();
         let img = img.into_rgb8();
         let reader = Reader::new().unwrap();
-        let alone = reader.text(&img).unwrap();
+        let alone = reader.text(&img).unwrap().text;
         let white = |w, h| RgbImage::from_pixel(w, h, image::Rgb([255; 3]));
         let mut screen = white(3840, 2160);
         // Over the edge between two tiles.
         imageops::replace(&mut screen, &img, 1400, 1400);
-        assert_eq!(reader.text(&screen).unwrap(), alone);
+        assert_eq!(reader.text(&screen).unwrap().text, alone);
         let mut long = white(600, 6000);
         for i in 0..12 {
             imageops::replace(&mut long, &img, 50, 20 + i * 490);
         }
-        let text = reader.text(&long).unwrap();
+        let text = reader.text(&long).unwrap().text;
         assert_eq!(text.matches("Pan de molde    1,20").count(), 12, "{text}");
         assert_eq!(text.matches("TOTAL €    14,65").count(), 12, "{text}");
     }
@@ -326,7 +348,7 @@ mod tests {
     #[test]
     fn a_letter_alone_is_not_on_its_side() {
         let img = image::load_from_memory(include_bytes!("../tests/code.png")).unwrap();
-        let text = Reader::new().unwrap().text(&img.into_rgb8()).unwrap();
+        let text = Reader::new().unwrap().text(&img.into_rgb8()).unwrap().text;
         assert!(text.ends_with("bytes\", total);\n}\n}"), "{text}");
     }
 }

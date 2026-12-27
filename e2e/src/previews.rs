@@ -121,6 +121,22 @@ fn solid(b: &mut Bench, ext: &str, answer: &Response) -> bool {
         bytes.starts_with(b"FERRET3D") && bytes.len() > 16,
         format!(".{ext}: the model is empty"),
     );
+    // For a Ferret that knows them, its parts go after the triangles.
+    #[cfg(feature = "marks")]
+    {
+        let count = bytes.get(8..12).and_then(|b| b.try_into().ok());
+        let end = 16 + count.map_or(0, u32::from_le_bytes) as usize * 82;
+        let tail = bytes.get(end..).unwrap_or_default();
+        b.check(
+            tail.starts_with(b"PARTS-V2"),
+            format!(".{ext}: the parts are missing"),
+        );
+        let named = |what: &[u8]| tail.windows(what.len()).any(|w| w == what);
+        b.check(
+            ext != "obj" || named(b"Left") && named(b"Right"),
+            format!(".{ext}: the names of the parts are missing"),
+        );
+    }
     let _ = std::fs::remove_file(path);
     true
 }

@@ -385,7 +385,32 @@ pub struct ImageFrame {
     pub label: Option<String>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// How large a picture really is, and the texts in it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Overlay {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scale: Option<Scale>,
+    /// In the order they are read.
+    pub boxes: Vec<TextBox>,
+}
+
+/// How wide the whole picture is.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Scale {
+    pub width: f64,
+    pub unit: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TextBox {
+    /// Left, top, width and height, as parts of the picture: from 0 to 1.
+    pub area: [f32; 4],
+    pub text: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Response {
     pub message: Option<String>,
@@ -396,6 +421,9 @@ pub struct Response {
     /// A 3D model to turn by hand, for a Ferret that [`Host::can`] show a `scene`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scene: Option<PathBuf>,
+    /// What goes over the picture of the file, for a Ferret that [`Host::can`] show an `overlay`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub overlay: Option<Overlay>,
     pub total_pages: Option<u32>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub page_sizes: Vec<[u32; 2]>,

@@ -165,6 +165,15 @@ fn ocr(b: &mut Bench) {
         let path = b.sample("ticket.png", &name);
         let shown = b.act("show", &[&path], "");
         b.says(&name, &shown, "TOTAL");
+        #[cfg(feature = "marks")]
+        {
+            let boxes = shown.overlay.map(|o| o.boxes).unwrap_or_default();
+            let total = boxes.iter().find(|t| t.text.contains("TOTAL"));
+            // At the left, halfway down.
+            let there =
+                total.is_some_and(|t| t.area[0] < 0.1 && (0.45..0.55).contains(&t.area[1]));
+            b.check(there, format!("{name}: the total is marked at {total:?}"));
+        }
     }
     let page = b.sample("sample.pdf", "page.pdf");
     let shown = b.act("show", &[&page], "");

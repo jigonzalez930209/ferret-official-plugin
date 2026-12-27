@@ -19,6 +19,11 @@ It needs Ferret 0.29; with an older one, the model only turns by itself. Below i
 | **Closed surface** | A 3D printer needs it closed. With open edges, repair it first |
 | **Printing time**, **Filament** | Only in a 3MF already sliced with Bambu Studio or OrcaSlicer |
 
+## Its parts
+
+In the whole window, a 3MF, OBJ or glTF with several parts lists them by name, as in the program
+it was made with. Hide one to see what is behind it, or leave it alone. It needs Ferret 0.34.
+
 ## Formats
 
 `.stl`, `.3mf`, `.obj`, `.glb`, `.gltf` and `.ply`.

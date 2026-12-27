@@ -188,7 +188,7 @@ put("sample.der", der)
 # 3D: a cube, and a plan -----------------------------------------------------
 corners = [(x, y, z) for x in (0, 9) for y in (0, 9) for z in (0, 9)]
 faces = [(0, 1, 3), (0, 3, 2), (4, 6, 7), (4, 7, 5), (0, 4, 5), (0, 5, 1), (2, 3, 7), (2, 7, 6), (0, 2, 6), (0, 6, 4), (1, 5, 7), (1, 7, 3)]
-put("sample.obj", "".join("v %d %d %d\n" % c for c in corners) + "".join("f %d %d %d\n" % tuple(i + 1 for i in f) for f in faces))
+put("sample.obj", "".join("v %d %d %d\n" % c for c in corners) + "".join(("o Left\n" if n == 0 else "o Right\n" if n == 6 else "") + "f %d %d %d\n" % tuple(i + 1 for i in f) for n, f in enumerate(faces)))
 put("sample.ply", "ply\nformat ascii 1.0\nelement vertex 8\nproperty float x\nproperty float y\nproperty float z\nelement face 12\n"
     "property list uchar int vertex_indices\nend_header\n" + "".join("%d %d %d\n" % c for c in corners) + "".join("3 %d %d %d\n" % f for f in faces))
 put("sample.stl", bytes(80) + struct.pack("<I", 12) + b"".join(
