@@ -562,7 +562,7 @@ fn resolution(tiff: &mut Tiff, image: &Image) -> Option<(f64, f64)> {
     let x = tiff.fraction(image, tag::X_RESOLUTION)?;
     let y = tiff.fraction(image, tag::X_RESOLUTION + 1)?;
     // From 50 pixels in a millimeter on, it is something small.
-    (x / unit > 50.0 && y / unit > 50.0).then(|| (unit / x, unit / y))
+    (x / unit > 50.0 && y / unit > 50.0).then_some((unit / x, unit / y))
 }
 
 /// What the general decoder of pictures makes of it.
