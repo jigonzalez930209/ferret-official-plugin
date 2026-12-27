@@ -2,7 +2,7 @@
 api = 3
 id = "official-pim"
 name = "Calendars & Contacts"
-version = "0.8.0"
+version = "0.8.1"
 description = "Agenda and contact cards for iCalendar (.ics, .vcs) and vCard (.vcf) files, with export to Excel and CSV."
 command = ["ferret-plugin-pim"]
 requires = ["previewers", "blocks", "actions"]
