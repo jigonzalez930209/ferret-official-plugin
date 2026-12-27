@@ -39,6 +39,12 @@ pub struct Material {
     pub texture: Option<RgbaImage>,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct Part {
+    pub name: String,
+    pub parent: Option<u32>,
+}
+
 #[derive(Default)]
 pub struct Mesh {
     pub points: Vec<V3>,
@@ -50,6 +56,10 @@ pub struct Mesh {
     pub materials: Vec<Material>,
     /// The material of each face; none is the usual one.
     pub paint: Vec<Option<u16>>,
+    /// The pieces with a name, each one after the one it is in.
+    pub parts: Vec<Part>,
+    /// The piece of each face, when there are.
+    pub part_of: Vec<u32>,
     /// Millimetres in a unit, when it is known.
     pub unit_mm: Option<f64>,
     /// The Y axis goes up, not the Z.
@@ -87,6 +97,18 @@ pub struct Measures {
 }
 
 impl Mesh {
+    /// Begins a piece: the faces added from now on are of it.
+    pub fn begin(&mut self, name: &str, parent: Option<u32>) -> u32 {
+        let name = name.trim().chars().take(120).collect();
+        self.parts.push(Part { name, parent });
+        self.parts.len() as u32 - 1
+    }
+
+    /// The faces without a piece yet are of this one.
+    pub fn give(&mut self, part: u32) {
+        self.part_of.resize(self.faces.len(), part);
+    }
+
     /// Takes away what cannot be drawn, and says so when nothing is left.
     pub fn check(mut self) -> Result<Self, String> {
         let n = self.points.len() as u32;
@@ -106,6 +128,7 @@ impl Mesh {
         }
         only(&mut self.uvs, &keep);
         only(&mut self.paint, &keep);
+        only(&mut self.part_of, &keep);
         only(&mut self.faces, &keep);
         if self.colors.len() != self.points.len() {
             self.colors.clear();

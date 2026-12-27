@@ -104,8 +104,24 @@ On GitHub, [`e2e.yml`](.github/workflows/e2e.yml) does it on clean machines with
 24.04 and 26.04 and Windows Server 2022 and 2025, and also inside the window of Ferret. A
 release publishes the same packages that were tried, and only if everything passes.
 
+### Versions
+
+Each plugin has its own version, that of the release in which it last changed. Only those
+that change are built and tried; the others go into the next release as they are, the same
+files. To change a plugin:
+
+1. Put the version of the next release in the `Cargo.toml` of the workspace.
+2. Put it too in every `plugin*.toml` of the plugin. The CI says so if you forget.
+
+A change in `ferret-plugin-sdk` or in a dependency does not ask for new versions: the tests of
+every plugin that uses it run, and you raise the version of those that need it, all of them
+if it is a security repair. `scripts/plugins.py plan e2e` says what would be built.
+
+When `e2e/` changes, and each week, the published packages are tried again without building
+them.
+
 For a new format, add `e2e/fixtures/sample.<ext>`; for a new action, its case in
 `e2e/src/actions.rs`.
 
-A plugin is a crate with a `plugin.toml` in `crates/`; the release workflow packages all
-of them and writes the tag's version in their manifests.
+A plugin is a crate with a `plugin.toml` in `crates/`; the release workflow finds
+it there.

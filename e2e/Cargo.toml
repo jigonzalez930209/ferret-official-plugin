@@ -10,8 +10,8 @@ publish = false
 
 [dependencies]
 # The host of the Ferret that people have: the same code, the same sandbox.
-# This is 0.33.0, the first one with all that these plugins use; the next one can be a tag again.
-ferret-plugins = { git = "https://github.com/jigonzalez930209/ferret", rev = "443736d5239845bfe885fca3e1e6702cd211f62a" }
+# This is 0.34.0, the first one with all that these plugins use; the next one can be a tag again.
+ferret-plugins = { git = "https://github.com/jigonzalez930209/ferret", rev = "8bf1c8232dc1f0367e5d9d10d0461f3d55688846" }
 flate2 = "1"
 serde_json = "1"
 socket2 = { version = "0.6", features = ["all"] }
@@ -22,8 +22,10 @@ zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 
 [features]
 # Without it, the tests can be built with a Ferret older than 0.33, which has no forms.
-default = ["forms"]
+default = ["forms", "marks"]
 forms = []
+# The same with one older than 0.34, which marks no texts and knows no parts.
+marks = []
 
 [lints.rust]
 unsafe_code = "forbid"

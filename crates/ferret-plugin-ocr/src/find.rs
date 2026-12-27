@@ -19,6 +19,33 @@ impl Line {
         (x * cos + y * sin).abs() < self.width / 2.0
             && (y * cos - x * sin).abs() < self.height / 2.0
     }
+
+    /// Both as one, when the other goes on where this one ends.
+    fn with(&self, other: &Line) -> Option<Line> {
+        let (low, high) = (self.height.min(other.height), self.height.max(other.height));
+        if (self.angle - other.angle).abs() > 0.1 || low < high * 0.6 {
+            return None;
+        }
+        // Where the other is along this one, and across it.
+        let (x, y) = (other.cx - self.cx, other.cy - self.cy);
+        let (sin, cos) = self.angle.sin_cos();
+        let (u, v) = (x * cos + y * sin, y * cos - x * sin);
+        if v.abs() > low * 0.3 || u.abs() >= (self.width + other.width) / 2.0 {
+            return None;
+        }
+        let start = (-self.width / 2.0).min(u - other.width / 2.0);
+        let end = (self.width / 2.0).max(u + other.width / 2.0);
+        let top = (-self.height / 2.0).min(v - other.height / 2.0);
+        let bottom = (self.height / 2.0).max(v + other.height / 2.0);
+        let (u, v) = ((start + end) / 2.0, (top + bottom) / 2.0);
+        Some(Line {
+            cx: self.cx + u * cos - v * sin,
+            cy: self.cy + u * sin + v * cos,
+            width: end - start,
+            height: bottom - top,
+            angle: self.angle,
+        })
+    }
 }
 
 /// Over this the model says text.
@@ -103,6 +130,29 @@ pub fn merge(far: Vec<Line>, near: Vec<Line>, clear: f32) -> Vec<Line> {
     out
 }
 
+/// The pieces of a line that touch each other, as one: with each on its own, the letter at the
+/// edge is read twice. What is only a speck inside a line goes away.
+pub fn joined(mut lines: Vec<Line>) -> Vec<Line> {
+    lines.sort_by(|a, b| a.cx.total_cmp(&b.cx));
+    let mut out: Vec<Line> = Vec::new();
+    for mut line in lines {
+        while let Some((i, whole)) = out
+            .iter()
+            .enumerate()
+            .find_map(|(i, l)| Some((i, l.with(&line)?)))
+        {
+            out.swap_remove(i);
+            line = whole;
+        }
+        out.push(line);
+    }
+    let speck = |l: &Line| {
+        out.iter()
+            .any(|big| big.covers(l) && l.width.max(l.height) < big.height * 0.6)
+    };
+    out.iter().filter(|l| !speck(l)).copied().collect()
+}
+
 /// The smallest rectangle around some points, grown to the size of the text.
 fn around(points: Vec<(f32, f32)>) -> Option<Line> {
     let hull = hull(points);
@@ -176,9 +226,32 @@ fn hull(mut p: Vec<(f32, f32)>) -> Vec<(f32, f32)> {
 pub struct Read {
     pub line: Line,
     pub text: String,
+    /// Left, top, width and height in the picture, as parts of it.
+    pub place: [f32; 4],
+}
+
+/// The text of a picture, and each line of it with its place, in the same order.
+#[derive(Debug, Default)]
+pub struct Told {
+    pub text: String,
+    pub places: Vec<([f32; 4], String)>,
 }
 
 impl Read {
+    /// `size` is that of the picture it was read in.
+    pub fn new(line: Line, text: String, size: (u32, u32)) -> Self {
+        let mut read = Self {
+            line,
+            text,
+            place: [0.0; 4],
+        };
+        let (left, right, top, bottom) = read.edges();
+        let part = |n: f32, all: u32| (n / all.max(1) as f32).clamp(0.0, 1.0);
+        let (x, y) = (part(left, size.0), part(top, size.1));
+        read.place = [x, y, part(right, size.0) - x, part(bottom, size.1) - y];
+        read
+    }
+
     /// Left, right, top and bottom.
     fn edges(&self) -> (f32, f32, f32, f32) {
         let l = &self.line;
@@ -191,9 +264,9 @@ impl Read {
 
 /// The text as it is read: columns one after the other, and what is on the same row
 /// together.
-pub fn in_order(mut lines: Vec<Read>) -> String {
+pub fn in_order(mut lines: Vec<Read>) -> Told {
     if lines.is_empty() {
-        return String::new();
+        return Told::default();
     }
     // A page in a photo is seldom straight: its rows are, once turned back.
     let mut angles: Vec<f32> = lines
@@ -210,13 +283,14 @@ pub fn in_order(mut lines: Vec<Read>) -> String {
         r.line.cy = x * sin + y * cos;
         r.line.angle -= tilt;
     }
-    let mut out = String::new();
+    let mut out = Told::default();
     bands(lines, &mut out);
-    out.trim().to_owned()
+    out.text = out.text.trim().to_owned();
+    out
 }
 
 /// What goes from side to side (a title) parts the columns over it from those under it.
-fn bands(mut lines: Vec<Read>, out: &mut String) {
+fn bands(mut lines: Vec<Read>, out: &mut Told) {
     lines.sort_by(|a, b| a.line.cy.total_cmp(&b.line.cy));
     let left = lines.iter().map(|r| r.edges().0).fold(f32::MAX, f32::min);
     let right = lines.iter().map(|r| r.edges().1).fold(f32::MIN, f32::max);
@@ -235,7 +309,7 @@ fn bands(mut lines: Vec<Read>, out: &mut String) {
     rows(page, out);
 }
 
-fn end_band(page: &mut Vec<Read>, band: &mut Vec<Read>, out: &mut String) {
+fn end_band(page: &mut Vec<Read>, band: &mut Vec<Read>, out: &mut Told) {
     if columns(band).is_some() {
         rows(std::mem::take(page), out);
         columns_or_rows(std::mem::take(band), out);
@@ -244,7 +318,7 @@ fn end_band(page: &mut Vec<Read>, band: &mut Vec<Read>, out: &mut String) {
     }
 }
 
-fn columns_or_rows(lines: Vec<Read>, out: &mut String) {
+fn columns_or_rows(lines: Vec<Read>, out: &mut Told) {
     match columns(&lines) {
         Some(x) => {
             let (left, right): (Vec<_>, Vec<_>) = lines.into_iter().partition(|r| r.line.cx < x);
@@ -278,7 +352,7 @@ fn columns(lines: &[Read]) -> Option<f32> {
     None
 }
 
-fn rows(mut lines: Vec<Read>, out: &mut String) {
+fn rows(mut lines: Vec<Read>, out: &mut Told) {
     lines.sort_by(|a, b| a.line.cy.total_cmp(&b.line.cy));
     let mut rows: Vec<Vec<Read>> = Vec::new();
     for r in lines {
@@ -310,8 +384,8 @@ fn rows(mut lines: Vec<Read>, out: &mut String) {
         let here = middle(&row);
         let height = row.iter().map(|r| r.line.height).fold(0.0, f32::max);
         let new = last.is_some_and(|l| here - l > (usual * 1.35).max(height * 1.2));
-        if new || last.is_none() && !out.is_empty() {
-            out.push('\n');
+        if new || last.is_none() && !out.text.is_empty() {
+            out.text.push('\n');
         }
         last = Some(here);
         let mut end: Option<f32> = None;
@@ -319,12 +393,13 @@ fn rows(mut lines: Vec<Read>, out: &mut String) {
             if let Some(end) = end {
                 // Far apart, as the price in a receipt.
                 let far = r.edges().0 - end > r.line.height * 1.5;
-                out.push_str(if far { "    " } else { " " });
+                out.text.push_str(if far { "    " } else { " " });
             }
-            out.push_str(r.text.trim());
+            out.text.push_str(r.text.trim());
+            out.places.push((r.place, r.text.trim().to_owned()));
             end = Some(r.edges().1);
         }
-        out.push('\n');
+        out.text.push('\n');
     }
 }
 
@@ -342,6 +417,7 @@ mod tests {
                 angle: 0.0,
             },
             text: text.into(),
+            place: [0.0; 4],
         }
     }
 
@@ -408,6 +484,28 @@ mod tests {
     }
 
     #[test]
+    fn pieces_that_touch_are_one_line() {
+        let line = |x, y, width, height| Line {
+            cx: x,
+            cy: y,
+            width,
+            height,
+            angle: 0.0,
+        };
+        let (word, next) = (
+            line(50.0, 20.0, 100.0, 40.0),
+            line(190.0, 22.0, 200.0, 40.0),
+        );
+        // The price is on the same row, far from them; the other row only touches them.
+        let price = line(500.0, 20.0, 80.0, 40.0);
+        let below = line(145.0, 58.0, 290.0, 40.0);
+        let speck = line(100.0, 25.0, 4.0, 13.0);
+        let mut all = joined(vec![next, speck, price, below, word]);
+        all.sort_by(|a, b| a.cy.total_cmp(&b.cy).then(a.cx.total_cmp(&b.cx)));
+        assert_eq!(all, [price, line(145.0, 21.0, 290.0, 42.0), below]);
+    }
+
+    #[test]
     fn a_receipt_keeps_its_rows() {
         let text = in_order(vec![
             read(300.0, 52.0, 50.0, "1,20"),
@@ -416,7 +514,7 @@ mod tests {
             read(300.0, 75.0, 50.0, "0,95"),
             read(0.0, 140.0, 60.0, "Total"),
         ]);
-        assert_eq!(text, "Bread    1,20\nMilk    0,95\n\nTotal");
+        assert_eq!(text.text, "Bread    1,20\nMilk    0,95\n\nTotal");
     }
 
     #[test]
@@ -428,7 +526,11 @@ mod tests {
             lines.push(read(0.0, y, 300.0, &format!("a{i}")));
         }
         lines.push(read(0.0, 180.0, 620.0, "Foot"));
-        let text = in_order(lines).replace("\n\n", "\n");
+        let told = in_order(lines);
+        // Each line with its place goes in the same order as the text.
+        let places: Vec<&str> = told.places.iter().map(|p| p.1.as_str()).collect();
+        let text = told.text.replace("\n\n", "\n");
+        assert_eq!(places.join("\n"), text);
         assert_eq!(text, "Title\na0\na1\na2\na3\nb0\nb1\nb2\nb3\nFoot");
     }
 }

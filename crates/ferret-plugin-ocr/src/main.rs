@@ -9,9 +9,12 @@ use std::sync::Arc;
 
 use craft_pdf::interpret::InterpreterSettings;
 use craft_pdf::raster::{Options as RasterOptions, RenderCache, render as render_page};
-use ferret_plugin_sdk::{Host, Params, Response, free_name, run_plugin, save_new, tr, trn};
+use ferret_plugin_sdk::{
+    Host, Overlay, Params, Response, TextBox, free_name, run_plugin, save_new, tr, trn,
+};
 use image::{DynamicImage, ImageDecoder, ImageReader, RgbImage};
 
+use find::Told;
 use read::Reader;
 
 const MAX_PAGES: usize = 50;
@@ -41,20 +44,24 @@ fn show(reader: &Reader, paths: &[PathBuf], host: &Host) -> Result<Response, Str
         let text = text_of(reader, path, host, (i, paths.len()));
         // One that cannot be read does not lose the others.
         if paths.len() == 1 {
-            let text = text.and_then(|t| {
-                if t.is_empty() {
+            let told = text.and_then(|t| {
+                if t.text.is_empty() {
                     Err(nothing(lang).into())
                 } else {
                     Ok(t)
                 }
             });
+            let told = told?;
+            // A Ferret that can marks the lines on the picture, to select them there.
+            let marks = host.can("overlay") && !told.places.is_empty();
             return Ok(Response {
-                text: Some(text?),
+                overlay: marks.then(|| over(told.places)),
+                text: Some(told.text),
                 actions: vec!["save".into()],
                 ..Default::default()
             });
         }
-        let text = text.unwrap_or_else(|e| format!("({e})"));
+        let text = text.map_or_else(|e| format!("({e})"), |t| t.text);
         out.push_str(&format!("── {} ──\n\n", name(path)));
         if text.is_empty() {
             out.push_str(&format!("({})", nothing(lang)));
@@ -69,6 +76,16 @@ fn show(reader: &Reader, paths: &[PathBuf], host: &Host) -> Result<Response, Str
     })
 }
 
+fn over(places: Vec<([f32; 4], String)>) -> Overlay {
+    Overlay {
+        scale: None,
+        boxes: places
+            .into_iter()
+            .map(|(area, text)| TextBox { area, text })
+            .collect(),
+    }
+}
+
 fn nothing(lang: &str) -> &'static str {
     tr(lang, "No text was found", "No se ha encontrado texto")
 }
@@ -77,7 +94,7 @@ fn save(reader: &Reader, paths: &[PathBuf], host: &Host) -> Result<Response, Str
     let lang = host.language.as_str();
     let mut saved = Vec::new();
     for (i, path) in paths.iter().enumerate() {
-        let text = text_of(reader, path, host, (i, paths.len()))?;
+        let text = text_of(reader, path, host, (i, paths.len()))?.text;
         if text.is_empty() {
             return Err(format!("{}: {}", name(path), nothing(lang)));
         }
@@ -107,13 +124,14 @@ fn name(path: &Path) -> String {
         .into_owned()
 }
 
-/// The text of a file, the first number of `turn` of as many as the second.
+/// The text of a file, the first number of `turn` of as many as the second. Only that of a
+/// picture has its places.
 fn text_of(
     reader: &Reader,
     path: &Path,
     host: &Host,
     turn: (usize, usize),
-) -> Result<String, String> {
+) -> Result<Told, String> {
     let lang = host.language.as_str();
     let done = |part: f32| Some((turn.0 as f32 + part) / turn.1 as f32);
     let ext = path
@@ -158,7 +176,7 @@ fn text_of(
             .iter()
             .flat_map(|p| [p[0], p[1], p[2]]);
         let img = RgbImage::from_raw(raster.width, raster.height, rgb.collect());
-        let text = reader.text(&img.ok_or("Damaged page")?)?;
+        let text = reader.text(&img.ok_or("Damaged page")?)?.text;
         if total > 1 {
             out.push_str(&format!("— {} {} —\n\n", tr(lang, "Page", "Página"), i + 1));
         }
@@ -171,7 +189,10 @@ fn text_of(
             _ => format!("(Only the first {MAX_PAGES} of {total} pages)"),
         });
     }
-    Ok(out.trim().to_owned())
+    Ok(Told {
+        text: out.trim().to_owned(),
+        places: Vec::new(),
+    })
 }
 
 /// A picture as it is seen: turned as the camera says, and over white.

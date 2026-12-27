@@ -3,3 +3,4 @@ dist/
 *.png
 e2e-*/
 !e2e/fixtures/*.png
+/published

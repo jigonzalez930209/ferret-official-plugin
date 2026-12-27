@@ -9,8 +9,20 @@ const MAX_TEXTURES: usize = 64;
 /// Larger ones are made smaller: they are seen in a window.
 const TEXTURE_SIDE: u32 = 1024;
 
-/// `normals` are those of the corners of each face.
-pub fn write(mesh: &Mesh, normals: &[[V3; 3]], out: &mut impl Write) -> io::Result<()> {
+/// `normals` are those of the corners of each face. With `parts`, for a Ferret that knows
+/// `scene-v2`, it says what a unit is and the pieces it has.
+pub fn write(
+    mesh: &Mesh,
+    normals: &[[V3; 3]],
+    parts: bool,
+    out: &mut impl Write,
+) -> io::Result<()> {
+    let tree = if parts { tree(mesh) } else { Vec::new() };
+    // One piece after another.
+    let mut order: Vec<usize> = (0..mesh.faces.len()).collect();
+    if tree.len() > 1 {
+        order.sort_by_key(|i| mesh.part_of[*i]);
+    }
     // Its number among those written, for each material with a texture.
     let mut number = vec![u32::MAX; mesh.materials.len()];
     let mut textures = Vec::new();
@@ -41,7 +53,10 @@ pub fn write(mesh: &Mesh, normals: &[[V3; 3]], out: &mut impl Write) -> io::Resu
         out.write_all(&t.height().to_le_bytes())?;
         out.write_all(t.as_raw())?;
     }
-    for (i, (face, normals)) in mesh.faces.iter().zip(normals).enumerate() {
+    for i in order {
+        let (Some(face), Some(normals)) = (mesh.faces.get(i), normals.get(i)) else {
+            continue;
+        };
         let points = face.map(|k| mesh.points[k as usize]);
         floats(out, points.as_flattened())?;
         out.write_all(
@@ -75,7 +90,98 @@ pub fn write(mesh: &Mesh, normals: &[[V3; 3]], out: &mut impl Write) -> io::Resu
             .unwrap_or(u32::MAX);
         out.write_all(&texture.to_le_bytes())?;
     }
+    if parts {
+        let unit = unit(mesh.unit_mm);
+        out.write_all(b"PARTS-V2")?;
+        out.write_all(&[unit.len() as u8])?;
+        out.write_all(unit.as_bytes())?;
+        out.write_all(&(tree.len() as u32).to_le_bytes())?;
+        for part in tree {
+            out.write_all(&part.parent.unwrap_or(u32::MAX).to_le_bytes())?;
+            out.write_all(&part.faces.to_le_bytes())?;
+            out.write_all(&(part.name.len() as u16).to_le_bytes())?;
+            out.write_all(part.name.as_bytes())?;
+        }
+    }
     Ok(())
+}
+
+/// What Ferret reads, and no more.
+const MAX_PARTS: usize = 20_000;
+const MAX_DEPTH: usize = 64;
+
+#[derive(Debug, PartialEq)]
+struct Piece<'a> {
+    name: &'a str,
+    parent: Option<u32>,
+    faces: u32,
+}
+
+/// The pieces that have something, or whose pieces do. One without a name when it is all the
+/// same, or when there are too many to choose from.
+fn tree(mesh: &Mesh) -> Vec<Piece<'_>> {
+    let whole = || {
+        vec![Piece {
+            name: "",
+            parent: None,
+            faces: mesh.faces.len() as u32,
+        }]
+    };
+    let count = mesh.parts.len();
+    if mesh.part_of.len() != mesh.faces.len() || count < 2 {
+        return whole();
+    }
+    let mut faces = vec![0u32; count];
+    for p in &mesh.part_of {
+        match faces.get_mut(*p as usize) {
+            Some(n) => *n += 1,
+            None => return whole(),
+        }
+    }
+    let mut kept: Vec<bool> = faces.iter().map(|n| *n > 0).collect();
+    let mut depth = vec![0usize; count];
+    for (i, part) in mesh.parts.iter().enumerate() {
+        if let Some(p) = part.parent.map(|p| p as usize) {
+            // Each one goes after the one it is in.
+            if p >= i {
+                return whole();
+            }
+            depth[i] = depth[p] + 1;
+        }
+    }
+    for i in (0..count).rev() {
+        if let (true, Some(p)) = (kept[i], mesh.parts[i].parent) {
+            kept[p as usize] = true;
+        }
+    }
+    let mut number = vec![0u32; count];
+    let mut out = Vec::new();
+    for (i, part) in mesh.parts.iter().enumerate().filter(|(i, _)| kept[*i]) {
+        number[i] = out.len() as u32;
+        out.push(Piece {
+            name: &part.name,
+            parent: part.parent.map(|p| number[p as usize]),
+            faces: faces[i],
+        });
+    }
+    let named = faces.iter().filter(|n| **n > 0).count();
+    if named < 2 || out.len() > MAX_PARTS || depth.iter().any(|d| *d > MAX_DEPTH) {
+        return whole();
+    }
+    out
+}
+
+fn unit(mm: Option<f64>) -> &'static str {
+    const UNITS: [(f64, &str); 6] = [
+        (0.001, "µm"),
+        (1.0, "mm"),
+        (10.0, "cm"),
+        (25.4, "in"),
+        (304.8, "ft"),
+        (1000.0, "m"),
+    ];
+    let found = UNITS.iter().find(|(size, _)| Some(*size) == mm);
+    found.map_or("", |(_, name)| name)
 }
 
 fn floats(out: &mut impl Write, list: &[f32]) -> io::Result<()> {
@@ -93,7 +199,7 @@ mod tests {
     fn as_ferret_reads_it() {
         let mut mesh = cube();
         let mut out = Vec::new();
-        write(&mesh, &mesh.normals(), &mut out).unwrap();
+        write(&mesh, &mesh.normals(), false, &mut out).unwrap();
         assert_eq!(out.len(), 16 + 12 * 82);
         assert_eq!(&out[..16], b"FERRET3D\x0c\0\0\0\0\0\0\0");
         // The usual color, and no texture.
@@ -106,11 +212,42 @@ mod tests {
         mesh.paint = vec![Some(0); 12];
         mesh.uvs = vec![[[0.5, f32::NAN]; 3]; 12];
         out.clear();
-        write(&mesh, &mesh.normals(), &mut out).unwrap();
+        write(&mesh, &mesh.normals(), false, &mut out).unwrap();
         let start = 16 + 8 + 24;
         assert_eq!(out.len(), start + 12 * 82);
         assert_eq!(out[start + 45..start + 48], [255, 0, 0]);
         assert_eq!(out[start + 58..start + 62], [0; 4]);
         assert_eq!(out[start + 78..start + 82], [0; 4]);
+    }
+    #[test]
+    fn its_pieces_go_at_the_end() {
+        let mut mesh = cube();
+        // Alone, it only says what a unit is.
+        mesh.unit_mm = Some(1.0);
+        let mut out = Vec::new();
+        write(&mesh, &mesh.normals(), true, &mut out).unwrap();
+        let alone = out.split_off(16 + 12 * 82);
+        assert_eq!(alone[..11], *b"PARTS-V2\x02mm");
+        assert_eq!(alone.len(), 8 + 3 + 4 + 10);
+        // The faces of each piece go together, and a group with nothing is left out.
+        let all = mesh.begin("All", None);
+        mesh.begin("Empty", Some(all));
+        let (a, b) = (mesh.begin("Odd", Some(all)), mesh.begin("Even", Some(all)));
+        mesh.part_of = (0..12).map(|i| if i % 2 == 0 { b } else { a }).collect();
+        let pieces: Vec<_> = tree(&mesh)
+            .iter()
+            .map(|p| (p.name, p.parent, p.faces))
+            .collect();
+        assert_eq!(
+            pieces,
+            [("All", None, 0), ("Odd", Some(0), 6), ("Even", Some(0), 6)]
+        );
+        out.clear();
+        write(&mesh, &mesh.normals(), true, &mut out).unwrap();
+        let first = f32::from_le_bytes(out[16..20].try_into().unwrap());
+        assert_eq!(first, mesh.points[mesh.faces[1][0] as usize][0]);
+        // One that says it is inside itself.
+        mesh.parts[0].parent = Some(0);
+        assert_eq!(tree(&mesh).len(), 1);
     }
 }

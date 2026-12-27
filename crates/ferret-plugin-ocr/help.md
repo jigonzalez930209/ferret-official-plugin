@@ -6,7 +6,12 @@ Copies the text of a photo, a screenshot or a scanned document, instead of typin
 
 1. Select one or more images or PDFs.
 2. Right-click them and choose **Read the Text**.
-3. **Copy** takes it to the clipboard. **Save as a Text File** leaves a `.txt` next to the image.
+3. With one image, it opens with its texts marked: drag over those you want and copy them.
+4. With several, or a PDF, the text opens in a window with **Copy**.
+
+In both, **Save as a Text File** leaves a `.txt` next to the image.
+
+The marks need Ferret 0.34; with an older one, the text of an image opens in the window too.
 
 ## What it reads
 
