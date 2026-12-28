@@ -102,7 +102,7 @@ e2e/local.sh official-pdf       # only one
 ```
 
 On GitHub, [`e2e.yml`](.github/workflows/e2e.yml) does it on clean machines with Ubuntu 22.04,
-24.04 and 26.04 and Windows Server 2022 and 2025, and also inside the window of Ferret. A
+24.04 and 26.04 and Windows Server 2025, and also inside the window of Ferret. A
 release publishes the same packages that were tried, and only if everything passes.
 
 ### Versions
