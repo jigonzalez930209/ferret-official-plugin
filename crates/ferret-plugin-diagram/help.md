@@ -19,7 +19,7 @@ When a written diagram has a mistake, you see what is wrong and the text, to cor
 
 ## Save it as a picture
 
-Right-click the file and choose **Save as a Picture (PNG)** or **Save as SVG**. The new file is next to the diagram; with several sheets, there is one for each.
+Right-click the file and choose **Save as a Picture (PNG)**, **Save as SVG** or **Save as PDF**. The new file is next to the diagram; with several sheets, there is one for each, and in the PDF each one is a page.
 
 ## Good to know
 

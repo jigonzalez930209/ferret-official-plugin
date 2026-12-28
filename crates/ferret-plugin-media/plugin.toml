@@ -1,10 +1,10 @@
 api = 3
 id = "official-media"
 name = "Video and Audio"
-version = "0.8.1"
-description = "Makes videos smaller, cuts them, converts them to MP4, and takes out their sound, a GIF or a picture. It needs FFmpeg."
+version = "0.12.0"
+description = "Makes videos smaller, cuts and joins them, evens out their volume, puts their subtitles in, and takes out their sound, a GIF or a picture. It needs FFmpeg."
 command = ["ferret-plugin-media"]
-requires = ["blocks", "actions", "input", "result-actions"]
+requires = ["blocks", "actions", "input", "result-actions", "progress"]
 permissions = ["exec", "write"]
 
 [[actions]]
@@ -79,4 +79,36 @@ when = "result"
 icon = "camera"
 input = "The moment, for example 1:20"
 inputs = { es = "El momento, por ejemplo 1:20" }
+timeout_secs = 600
+
+[[actions]]
+id = "loud"
+title = "Even Out the Volume"
+titles = { es = "Igualar el volumen" }
+when = "result"
+icon = "volume-2"
+timeout_secs = 600
+
+[[actions]]
+id = "join"
+title = "Join Them into One"
+titles = { es = "Unir en uno solo" }
+when = "result"
+icon = "combine"
+timeout_secs = 600
+
+[[actions]]
+id = "subtitles"
+title = "Put Its Subtitles In"
+titles = { es = "Meter sus subtítulos" }
+when = "result"
+icon = "captions"
+timeout_secs = 600
+
+[[actions]]
+id = "burn"
+title = "Write the Subtitles on the Picture"
+titles = { es = "Grabar los subtítulos en la imagen" }
+when = "result"
+icon = "subtitles"
 timeout_secs = 600

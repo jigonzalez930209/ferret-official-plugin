@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use ferret_plugin_sdk::{Params, PreviewBlock, Response, run_plugin, tr};
+use ferret_plugin_sdk::{Choice, Params, PreviewBlock, Response, run_plugin, tr};
 use serde::Deserialize;
 
 /// The names Docker looks for, in its order. The manifest has them too.
@@ -43,8 +43,9 @@ fn run(params: &Params) -> Result<Response, String> {
             project.compose(&["restart"])?;
             after(tr(lang, "Restarted", "Reiniciado"))
         }
-        "logs" => project.logs(),
-        other => Err(format!("Unknown action: {other}")),
+        "logs" => project.logs(None),
+        "usage" => project.usage(),
+        one => project.one(one, params.target.as_deref().unwrap_or("")),
     }
 }
 
@@ -57,6 +58,7 @@ struct Project<'a> {
 #[derive(Debug, Default, Deserialize)]
 #[serde(default, rename_all = "PascalCase")]
 struct Container {
+    name: String,
     service: String,
     image: String,
     state: String,
@@ -96,9 +98,13 @@ impl<'a> Project<'a> {
     }
 
     fn compose(&self, args: &[&str]) -> Result<String, String> {
+        let first = ["compose", "--ansi", "never", "--progress", "quiet"];
+        self.docker(&[&first, args].concat())
+    }
+
+    fn docker(&self, args: &[&str]) -> Result<String, String> {
         let lang = self.lang;
         let out = Command::new("docker")
-            .args(["compose", "--ansi", "never", "--progress", "quiet"])
             .args(args)
             .current_dir(&self.folder)
             .stdin(Stdio::null())
@@ -121,35 +127,8 @@ impl<'a> Project<'a> {
 
     fn state(&self) -> Result<Response, String> {
         let lang = self.lang;
-        // All of them, also those never started.
-        let services = self.compose(&["config", "--services"])?;
-        let mut services: Vec<_> = services.lines().filter(|l| !l.is_empty()).collect();
-        services.sort_unstable();
-        let containers = containers(&self.compose(&["ps", "--all", "--format", "json"])?)?;
-        let mut rows = Vec::new();
-        for service in &services {
-            let own: Vec<_> = containers
-                .iter()
-                .filter(|c| c.service == *service)
-                .collect();
-            if own.is_empty() {
-                let never = tr(lang, "○ Not created", "○ Sin crear").to_owned();
-                rows.push(vec![
-                    (*service).to_owned(),
-                    never,
-                    String::new(),
-                    String::new(),
-                ]);
-            }
-            for c in own {
-                rows.push(vec![
-                    c.service.clone(),
-                    c.shown(lang),
-                    c.ports(),
-                    c.image.clone(),
-                ]);
-            }
-        }
+        let services = self.services()?;
+        let containers = self.containers()?;
         let running = containers.iter().filter(|c| c.state == "running").count();
         let any = !containers.is_empty();
         let mut actions = Vec::new();
@@ -157,33 +136,160 @@ impl<'a> Project<'a> {
             actions.push("start");
         }
         if running > 0 {
-            actions.extend(["stop", "restart"]);
+            actions.extend(["stop", "restart", "usage"]);
         }
         if any {
             actions.push("logs");
         }
-        let headers = [
-            ("Service", "Servicio"),
-            ("State", "Estado"),
-            ("Address", "Dirección"),
-            ("Image", "Imagen"),
-        ];
+        let folder = self.folder.file_name();
+        let folder = folder.map(|n| n.to_string_lossy().into_owned());
+        let mut blocks = vec![table(folder, &services, &containers, lang)];
+        // With only one, the buttons over it do the same.
+        if services.len() > 1 {
+            let one = |service: &String| Choice {
+                id: service.clone(),
+                title: service.clone(),
+                detail: tr(
+                    lang,
+                    "Start, stop, restart or read only this one",
+                    "Iniciar, detener, reiniciar o leer solo este",
+                )
+                .into(),
+                action: "service".into(),
+            };
+            blocks.push(PreviewBlock::Choices {
+                items: services.iter().map(one).collect(),
+            });
+        }
         Ok(Response {
-            blocks: vec![PreviewBlock::Table {
-                title: self
-                    .folder
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned()),
-                headers: headers.map(|(en, es)| tr(lang, en, es).to_owned()).to_vec(),
-                rows,
-            }],
+            blocks,
             actions: actions.into_iter().map(ToOwned::to_owned).collect(),
             ..Default::default()
         })
     }
 
-    fn logs(&self) -> Result<Response, String> {
-        let text = self.compose(&["logs", "--no-color", "--tail", LOG_LINES])?;
+    /// All of them, also those never started.
+    fn services(&self) -> Result<Vec<String>, String> {
+        let said = self.compose(&["config", "--services"])?;
+        let lines = said.lines().filter(|l| !l.is_empty());
+        let mut all: Vec<String> = lines.map(ToOwned::to_owned).collect();
+        all.sort_unstable();
+        Ok(all)
+    }
+
+    fn containers(&self) -> Result<Vec<Container>, String> {
+        containers(&self.compose(&["ps", "--all", "--format", "json"])?)
+    }
+
+    /// Something with a single service.
+    fn one(&self, action: &str, service: &str) -> Result<Response, String> {
+        let lang = self.lang;
+        // Its name goes to Docker: only one that is there.
+        if !self.services()?.iter().any(|s| s == service) {
+            let none = tr(lang, "There is no such service", "Ese servicio no existe");
+            return Err(format!("{none}: {service}"));
+        }
+        let message = match action {
+            "service" => None,
+            "service-start" => {
+                self.compose(&["up", "--detach", "--quiet-pull", service])?;
+                Some(tr(lang, "Started", "Iniciado"))
+            }
+            "service-stop" => {
+                self.compose(&["stop", service])?;
+                Some(tr(lang, "Stopped", "Detenido"))
+            }
+            "service-restart" => {
+                self.compose(&["restart", service])?;
+                Some(tr(lang, "Restarted", "Reiniciado"))
+            }
+            "service-logs" => return self.logs(Some(service)),
+            other => return Err(format!("Unknown action: {other}")),
+        };
+        let own: Vec<_> = self
+            .containers()?
+            .into_iter()
+            .filter(|c| c.service == service)
+            .collect();
+        let running = own.iter().any(|c| c.state == "running");
+        let start = [(
+            "service-start",
+            "With those it needs",
+            "Con los que necesita",
+        )];
+        let others = [
+            (
+                "service-stop",
+                "Only this one: the others go on",
+                "Solo este: los demás siguen",
+            ),
+            (
+                "service-restart",
+                "To begin again with what has changed in its files",
+                "Para que empiece de nuevo con lo que haya cambiado en sus archivos",
+            ),
+        ];
+        let logs = [("service-logs", "What it writes", "Lo que escribe")];
+        let mut can = if running {
+            others.to_vec()
+        } else {
+            start.to_vec()
+        };
+        if !own.is_empty() {
+            can.extend(logs);
+        }
+        let items = can.into_iter().map(|(action, en, es)| Choice {
+            id: service.into(),
+            title: service.into(),
+            detail: tr(lang, en, es).into(),
+            action: action.into(),
+        });
+        Ok(Response {
+            message: message.map(Into::into),
+            blocks: vec![
+                table(None, &[service.to_owned()], &own, lang),
+                PreviewBlock::Choices {
+                    items: items.collect(),
+                },
+            ],
+            actions: vec!["state".into()],
+            ..Default::default()
+        })
+    }
+
+    /// The processor and the memory of each one, at this moment.
+    fn usage(&self) -> Result<Response, String> {
+        let lang = self.lang;
+        let mut running = self.containers()?;
+        running.retain(|c| c.state == "running" && !c.name.is_empty());
+        if running.is_empty() {
+            return Err(tr(lang, "None is running", "No hay ninguno en marcha").into());
+        }
+        let mut args = vec!["stats", "--no-stream", "--format", "{{json .}}", "--"];
+        args.extend(running.iter().map(|c| c.name.as_str()));
+        let rows = usage(&self.docker(&args)?, &running)?;
+        let headers = [
+            ("Service", "Servicio"),
+            ("Processor", "Procesador"),
+            ("Memory", "Memoria"),
+            ("Network (in / out)", "Red (entra / sale)"),
+            ("Disk (read / written)", "Disco (leído / escrito)"),
+        ];
+        Ok(Response {
+            blocks: vec![PreviewBlock::Table {
+                title: None,
+                headers: headers.map(|(en, es)| tr(lang, en, es).to_owned()).to_vec(),
+                rows,
+            }],
+            actions: vec!["state".into(), "usage".into()],
+            ..Default::default()
+        })
+    }
+
+    fn logs(&self, service: Option<&str>) -> Result<Response, String> {
+        let mut args = vec!["logs", "--no-color", "--tail", LOG_LINES];
+        args.extend(service);
+        let text = self.compose(&args)?;
         let text = if text.trim().is_empty() {
             tr(
                 self.lang,
@@ -200,6 +306,72 @@ impl<'a> Project<'a> {
             ..Default::default()
         })
     }
+}
+
+fn table(
+    title: Option<String>,
+    services: &[String],
+    containers: &[Container],
+    lang: &str,
+) -> PreviewBlock {
+    let mut rows = Vec::new();
+    for service in services {
+        let own: Vec<_> = containers
+            .iter()
+            .filter(|c| c.service == *service)
+            .collect();
+        if own.is_empty() {
+            let never = tr(lang, "○ Not created", "○ Sin crear").to_owned();
+            rows.push(vec![service.clone(), never, String::new(), String::new()]);
+        }
+        for c in own {
+            rows.push(vec![
+                c.service.clone(),
+                c.shown(lang),
+                c.ports(),
+                c.image.clone(),
+            ]);
+        }
+    }
+    let headers = [
+        ("Service", "Servicio"),
+        ("State", "Estado"),
+        ("Address", "Dirección"),
+        ("Image", "Imagen"),
+    ];
+    PreviewBlock::Table {
+        title,
+        headers: headers.map(|(en, es)| tr(lang, en, es).to_owned()).to_vec(),
+        rows,
+    }
+}
+
+/// What a container takes, as `docker stats` tells it.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Usage {
+    #[serde(rename = "Name")]
+    name: String,
+    #[serde(rename = "CPUPerc")]
+    processor: String,
+    #[serde(rename = "MemUsage")]
+    memory: String,
+    #[serde(rename = "NetIO")]
+    network: String,
+    #[serde(rename = "BlockIO")]
+    disk: String,
+}
+
+fn usage(json: &str, running: &[Container]) -> Result<Vec<Vec<String>>, String> {
+    let mut rows = Vec::new();
+    for line in json.lines().filter(|l| !l.trim().is_empty()) {
+        let u: Usage = serde_json::from_str(line).map_err(|e| format!("docker stats: {e}"))?;
+        let own = running.iter().find(|c| c.name == u.name);
+        let service = own.map_or(u.name.clone(), |c| c.service.clone());
+        rows.push(vec![service, u.processor, u.memory, u.network, u.disk]);
+    }
+    rows.sort();
+    Ok(rows)
 }
 
 /// A list in older versions, and one object per line since Compose 2.21.
@@ -324,6 +496,17 @@ mod tests {
         assert_eq!(
             (bare.ports(), bare.shown("en")),
             (String::new(), "× Failed (1)".into())
+        );
+    }
+
+    #[test]
+    fn what_each_one_uses_has_the_name_of_its_service() {
+        let line = r#"{"BlockIO":"1MB / 2kB","CPUPerc":"0.52%","Container":"p-db-1","ID":"59c5","MemPerc":"0.1%","MemUsage":"33MiB / 31GiB","Name":"p-db-1","NetIO":"4kB / 5kB","PIDs":"7"}"#;
+        let running = containers(&LINE.replace("{\"Service", "{\"Name\":\"p-db-1\",\"Service"));
+        let rows = usage(line, &running.unwrap()).unwrap();
+        assert_eq!(
+            rows,
+            [["db", "0.52%", "33MiB / 31GiB", "4kB / 5kB", "1MB / 2kB"]]
         );
     }
 

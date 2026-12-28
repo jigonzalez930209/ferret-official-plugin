@@ -117,3 +117,110 @@ fn what_is_not_a_video_says_so() {
     assert!(act("smaller", &file, "").is_err());
     assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
 }
+
+#[test]
+fn the_volume_is_the_same_in_all() {
+    let dir = tempfile::tempdir().unwrap();
+    let quiet = ["-af", "volume=0.05", "-c:v", "libx264", "-c:a", "aac"];
+    let Some(file) = clip(dir.path(), "q.mp4", "320x240", &quiet) else {
+        return;
+    };
+    let level = |path: &Path| -> f64 {
+        let host = Host::default();
+        let filter = Job::new(&host).loudness(path, None).unwrap();
+        let from = filter.split("measured_I=").nth(1).unwrap();
+        from.split(':').next().unwrap().parse().unwrap()
+    };
+    assert!(level(&file) < -30.0);
+    act("loud", &file, "").unwrap();
+    let new = level(&dir.path().join("q (even volume).mp4"));
+    assert!((-17.5..-14.5).contains(&new), "{new}");
+    act("sound", &file, "").unwrap();
+    act("loud", &dir.path().join("q.mp3"), "").unwrap();
+    assert!(dir.path().join("q (even volume).mp3").is_file());
+}
+
+#[test]
+fn different_videos_are_joined() {
+    let dir = tempfile::tempdir().unwrap();
+    let Some(one) = clip(dir.path(), "one.mp4", "640x360", &["-c:v", "libx264"]) else {
+        return;
+    };
+    // Standing up, without sound and with another speed.
+    let two = clip(
+        dir.path(),
+        "two.mkv",
+        "240x426",
+        &["-c:v", "mpeg4", "-r", "15", "-an"],
+    )
+    .unwrap();
+    let many = |paths: Vec<PathBuf>| {
+        run(&Params {
+            action: "join".into(),
+            paths,
+            ..Default::default()
+        })
+    };
+    many(vec![one.clone(), two.clone()]).unwrap();
+    let info = ffmpeg::info(&dir.path().join("one (joined).mp4"), "en").unwrap();
+    let video = info.video.unwrap();
+    assert_eq!((video.width, video.height), (640, 360));
+    assert!((7.8..8.3).contains(&info.seconds.unwrap()));
+    assert!(info.audio.is_some());
+
+    act("sound", &one, "").unwrap();
+    let song = dir.path().join("one.mp3");
+    assert!(many(vec![one.clone(), song.clone()]).is_err());
+    assert!(many(vec![one]).is_err());
+    many(vec![song.clone(), song]).unwrap();
+    let info = ffmpeg::info(&dir.path().join("one (joined).mp3"), "en").unwrap();
+    assert!((7.8..8.4).contains(&info.seconds.unwrap()));
+}
+
+#[test]
+fn subtitles_go_with_their_video() {
+    let dir = tempfile::tempdir().unwrap();
+    // A name with all that means something to FFmpeg.
+    let name = "it's, a [b] 50%.mp4";
+    let codec = ["-c:v", "libx264", "-c:a", "aac"];
+    let Some(file) = clip(dir.path(), name, "640x360", &codec) else {
+        return;
+    };
+    assert!(act("burn", &file, "").is_err());
+    let text = b"1\r\n00:00:00,000 --> 00:00:04,000\r\n\xA1Lim\xF3n!\r\n";
+    std::fs::write(dir.path().join("it's, a [b] 50% 2.srt"), text).unwrap();
+    assert!(subtitles::beside(&file).is_none());
+    std::fs::write(dir.path().join("it's, a [b] 50%.es.srt"), text).unwrap();
+    let shown = act("tools", &file, "").unwrap();
+    assert!(shown.actions.iter().any(|a| a == "burn"));
+
+    act("subtitles", &file, "").unwrap();
+    let with = dir.path().join("it's, a [b] 50% (subtitles).mp4");
+    let out = Command::new("ffmpeg")
+        .args(["-v", "error", "-i"])
+        .arg(&with)
+        .args(["-map", "0:s:0", "-f", "srt", "-"])
+        .output()
+        .unwrap();
+    assert!(String::from_utf8_lossy(&out.stdout).contains("¡Limón!"));
+
+    act("burn", &file, "").unwrap();
+    let bottom = |path: &Path| {
+        let out = Command::new("ffmpeg")
+            .args(["-v", "error", "-i"])
+            .arg(path)
+            .args(["-frames:v", "1", "-vf", "crop=iw:80:0:270"])
+            .args(["-f", "rawvideo", "-pix_fmt", "gray", "-"])
+            .output()
+            .unwrap();
+        out.stdout
+    };
+    let burnt = dir.path().join("it's, a [b] 50% (with subtitles).mp4");
+    let (before, after) = (bottom(&file), bottom(&burnt));
+    assert_eq!(before.len(), after.len());
+    let changed = before
+        .iter()
+        .zip(&after)
+        .filter(|(a, b)| a.abs_diff(**b) > 60);
+    assert!(changed.count() > 300);
+}

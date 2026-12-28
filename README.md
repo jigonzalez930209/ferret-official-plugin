@@ -7,7 +7,7 @@ Official native plugins for [Ferret](https://github.com/jigonzalez930209/ferret)
 | Plugin | ID | Supported Formats |
 | --- | --- | --- |
 | Document Preview | `official-docs` | `.docx`, `.doc`, `.odt`, `.fodt`, `.rtf`, page by page, and PDFs of them and of Markdown |
-| Diagrams | `official-diagram` | `.drawio`, `.excalidraw`, `.mmd` (Mermaid), `.dot` (Graphviz), and pictures of them |
+| Diagrams | `official-diagram` | `.drawio`, `.excalidraw`, `.mmd` (Mermaid), `.dot` (Graphviz), saved as PNG, SVG or PDF |
 | Routes and Maps | `official-geo` | `.gpx`, `.kml`, `.kmz`, `.geojson`, `.tcx`, `.fit`: the route, its heights and its pace, and one kind to another |
 | Music and Sound | `official-audio` | `.mp3`, `.flac`, `.ogg`, `.opus`, `.m4a`, `.aac`, `.wav`, `.aiff`, `.lrc`: cover, tags to edit, lyrics, loudness and tones |
 | SVG & Animated SVG | `official-svg` | `.svg`, `.svgz` (static & SMIL/CSS animated), also as PNG or PDF |
@@ -18,8 +18,8 @@ Official native plugins for [Ferret](https://github.com/jigonzalez930209/ferret)
 | Calendars & Contacts | `official-pim` | `.ics`, `.ical`, `.vcs` calendars and `.vcf`, `.vcard` contacts, with export to Excel and CSV |
 | QR & Barcodes | `official-qr` | Read QR, Aztec, Data Matrix and barcodes from images and PDFs offline, and generate PNG, SVG or Wi-Fi QR codes |
 | CAD Plans | `official-cad` | `.dxf`, `.dwg`: the drawing and its sheets |
-| Video and Audio | `official-media` | Make smaller, convert to MP4, cut, take out or remove the sound, GIF, picture. Needs FFmpeg |
-| Docker | `official-docker` | The services of a Compose project: state, start, stop, restart, logs. Needs Docker |
+| Video and Audio | `official-media` | Make smaller, convert to MP4, cut, join, even out the volume, subtitles, take out or remove the sound, GIF, picture. Needs FFmpeg |
+| Docker | `official-docker` | The services of a Compose project: state, start, stop, restart, logs, of all or of one, and what they use. Needs Docker |
 | Origin of a Picture | `official-origin` | Content Credentials (C2PA) of pictures, videos, sounds and PDFs, and labels of AI generators, checked offline, one by one or a whole folder |
 | Encrypt with a Password | `official-encrypt` | Files and folders, in the open [`age`](https://age-encryption.org) format, with a password or for the SSH or age key of somebody |
 | Compare Files | `official-compare` | Two texts, documents, PDFs or sheets, line by line, and two pictures or the pages of two PDFs by how they look |

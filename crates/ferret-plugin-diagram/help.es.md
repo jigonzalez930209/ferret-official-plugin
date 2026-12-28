@@ -19,7 +19,7 @@ Si un diagrama escrito tiene un error, ves cuál es y el texto, para corregirlo.
 
 ## Guardarlo como imagen
 
-Haz clic derecho en el archivo y elige **Guardar como imagen (PNG)** o **Guardar como SVG**. El archivo nuevo queda al lado del diagrama; si tiene varias hojas, hay uno por cada una.
+Haz clic derecho en el archivo y elige **Guardar como imagen (PNG)**, **Guardar como SVG** o **Guardar como PDF**. El archivo nuevo queda al lado del diagrama; si tiene varias hojas, hay uno por cada una, y en el PDF cada una es una página.
 
 ## Conviene saber
 

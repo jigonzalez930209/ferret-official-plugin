@@ -18,7 +18,9 @@ Each service with its state, the address to open it from this computer and its i
 | × | It failed, or it runs but says that it is not well |
 | ○ | Stopped, or never started |
 
-The buttons **start**, **stop** and **restart** the whole project, and **Logs** shows the last lines of all its services.
+The buttons **start**, **stop** and **restart** the whole project, and **Logs** shows the last lines of all its services. **What They Use** tells the processor, the memory, the network and the disk of each one at that moment.
+
+With several services, each one is below with its button **Only This One**, to start it, stop it, restart it or read what it writes without touching the others.
 
 ## Good to know
 

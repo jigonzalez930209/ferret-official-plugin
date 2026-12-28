@@ -226,6 +226,8 @@ fn diagram(b: &mut Bench) {
             let ok = new.len() == sheets && new.iter().all(good);
             b.check(ok, format!("{action} of .{ext} made {new:?}"));
         }
+        // All its sheets are in one.
+        b.makes("pdf", &[&file], "", b"%PDF");
     }
 }
 
@@ -707,6 +709,14 @@ fn media(b: &mut Bench) {
     b.makes("mute", &[&video], "", mp4);
     b.makes("gif", &[&video], "0:00-0:02", b"GIF89a");
     b.makes("picture", &[&video], "0:01", b"\x89PNG");
+    b.makes("loud", &[&video], "", mp4);
+    b.makes("join", &[&video, &film], "", mp4);
+    let none = b.try_act("subtitles", &[&video], "", "");
+    b.check(none.is_err(), "it puts subtitles that are not there");
+    let line = "1\n00:00:00,000 --> 00:00:01,000\nkiwi ñ\n";
+    b.write("Vídeo de prueba.es.srt", line);
+    b.makes("subtitles", &[&video], "", mp4);
+    b.makes("burn", &[&video], "", mp4);
 }
 
 /// With the smallest model, which is downloaded for real and checked.
@@ -805,7 +815,7 @@ fn docker(b: &mut Bench) {
     let image = var("E2E_DOCKER_IMAGE", "busybox:latest");
     let command = var("E2E_DOCKER_COMMAND", "sh -c 'echo kiwi; sleep 600'");
     let body = format!(
-        "name: ferret-e2e-{}\nservices:\n  fruit:\n    image: {image}\n    command: {command}\n    stop_grace_period: 1s\n",
+        "name: ferret-e2e-{}\nservices:\n  fruit:\n    image: {image}\n    command: {command}\n    stop_grace_period: 1s\n  other:\n    image: {image}\n    command: {command}\n    stop_grace_period: 1s\n",
         std::process::id()
     );
     let names = b.plugin.manifest.actions[0].beside.clone();
@@ -835,6 +845,25 @@ fn docker(b: &mut Bench) {
     b.says("logs", &logs, if cfg!(windows) { "fruit" } else { "kiwi" });
     let state = b.act("restart", &[&folder], "");
     b.says("restart", &state, "Running");
+    let used = b.act("usage", &[&folder], "");
+    b.says("what they use", &used, "fruit");
+    // Only one of them.
+    let one = b.act_on("service", &[&folder], "fruit", "");
+    b.says("a service", &one, "service-stop");
+    let one = b.act_on("service-stop", &[&folder], "fruit", "");
+    b.says("a service that stops", &one, "Stopped");
+    let state = b.act("state", &[&folder], "");
+    b.says("the other goes on", &state, "Running");
+    b.act_on("service-start", &[&folder], "fruit", "");
+    let one = b.act_on("service-restart", &[&folder], "fruit", "");
+    b.says("a service that starts again", &one, "Running");
+    let logs = b.act_on("service-logs", &[&folder], "fruit", "");
+    b.check(
+        !said(&logs).contains("other"),
+        "the logs of one have those of another",
+    );
+    let none = b.try_act("service-stop", &[&folder], "--all", "");
+    b.check(none.is_err(), "it stops a service that is not there");
     let state = b.act("stop", &[&folder], "");
     b.says("stop", &state, "Stopped");
     // Only the project made here.

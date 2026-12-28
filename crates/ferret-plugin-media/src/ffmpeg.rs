@@ -1,9 +1,12 @@
 //! FFmpeg, as another program.
+use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use ferret_plugin_sdk::{free_name, tr};
+use ferret_plugin_sdk::{Host, free_name, tr};
 use serde::Deserialize;
 
 /// Ferret stops an action after ten minutes. Stopping a little before leaves time to
@@ -52,6 +55,14 @@ struct Stream {
     height: u32,
     pix_fmt: String,
     disposition: Disposition,
+    side_data_list: Vec<Side>,
+}
+
+/// Phones record lying down, and write how to turn it.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Side {
+    rotation: f64,
 }
 
 #[derive(Default, Deserialize)]
@@ -123,10 +134,19 @@ pub fn info(path: &Path, lang: &str) -> Result<Info, String> {
     for s in probe.streams {
         // The cover of a song is not a video.
         if s.codec_type == "video" && info.video.is_none() && s.disposition.attached_pic == 0 {
+            let turned = s
+                .side_data_list
+                .iter()
+                .any(|d| (d.rotation / 90.0).round() as i64 % 2 != 0);
+            let (width, height) = if turned {
+                (s.height, s.width)
+            } else {
+                (s.width, s.height)
+            };
             info.video = Some(Video {
                 codec: s.codec_name,
-                width: s.width,
-                height: s.height,
+                width,
+                height,
                 pixels: s.pix_fmt,
             });
         } else if s.codec_type == "audio" && info.audio.is_none() {
@@ -169,19 +189,52 @@ pub fn h264(info: &Info, quality: u8) -> Vec<String> {
     args
 }
 
-/// The time shared by all the files of one call.
-pub struct Job {
-    end: Instant,
+/// How loud it is, as FFmpeg tells it, to take all of it to the same place at once.
+#[derive(Deserialize)]
+struct Loud {
+    input_i: String,
+    input_tp: String,
+    input_lra: String,
+    input_thresh: String,
+    target_offset: String,
 }
 
-impl Job {
-    pub fn new() -> Self {
+/// The volume of the platforms of video and podcasts, by the norm EBU R128.
+const LOUD: &str = "loudnorm=I=-16:TP=-1.5:LRA=11";
+
+/// One file to read, with what goes before its name.
+pub struct Source {
+    pub before: Vec<String>,
+    pub path: PathBuf,
+}
+
+impl From<&Path> for Source {
+    fn from(path: &Path) -> Self {
+        Self {
+            before: Vec::new(),
+            path: path.to_owned(),
+        }
+    }
+}
+
+/// The time shared by all the files of one call.
+pub struct Job<'a> {
+    end: Instant,
+    host: &'a Host,
+    /// The file it is at, and how many there are.
+    pub at: (usize, usize),
+}
+
+impl<'a> Job<'a> {
+    pub fn new(host: &'a Host) -> Self {
         Self {
             end: Instant::now() + MOST,
+            host,
+            at: (0, 1),
         }
     }
 
-    /// Writes `name (what).ext` next to the original.
+    /// Writes `name (what).ext` next to the original, without its subtitles.
     pub fn write(
         &self,
         path: &Path,
@@ -189,31 +242,56 @@ impl Job {
         ext: &str,
         before: &[String],
         args: &[String],
-        lang: &str,
+        seconds: Option<f64>,
     ) -> Result<PathBuf, String> {
+        let source = Source {
+            before: before.to_vec(),
+            path: path.to_owned(),
+        };
+        let mut all = vec!["-sn".into(), "-dn".into()];
+        all.extend_from_slice(args);
+        self.make(&[source], (what, ext), &all, seconds, None)
+    }
+
+    /// The same, of several files, the first of which gives its name. It works in `folder`.
+    pub fn make(
+        &self,
+        sources: &[Source],
+        (what, ext): (&str, &str),
+        args: &[String],
+        seconds: Option<f64>,
+        folder: Option<&Path>,
+    ) -> Result<PathBuf, String> {
+        let lang = self.host.language.as_str();
+        let path = &sources.first().ok_or("There is no file")?.path;
         let stem = path.file_stem().unwrap_or_default().to_string_lossy();
         let what = if what.is_empty() {
             String::new()
         } else {
             format!(" ({what})")
         };
-        let folder = path.parent().unwrap_or(Path::new("."));
-        let last = free_name(&folder.join(format!("{stem}{what}.{ext}")));
+        let beside = path.parent().unwrap_or(Path::new("."));
+        let last = free_name(&beside.join(format!("{stem}{what}.{ext}")));
         // With another name until it is whole.
-        let part = free_name(&folder.join(format!("{stem}{what}.part.{ext}")));
+        let part = free_name(&beside.join(format!("{stem}{what}.part.{ext}")));
         let mut cmd = tool("ffmpeg");
-        cmd.args(["-nostdin", "-n", "-protocol_whitelist", "file"])
-            .args(before)
-            .arg("-i")
-            .arg(source(path))
-            .args(["-threads", "8", "-sn", "-dn"])
-            .args(args);
-        if ext == "mp4" {
+        cmd.args(["-nostdin", "-n", "-nostats", "-progress", "pipe:1"]);
+        for s in sources {
+            cmd.args(["-protocol_whitelist", "file"])
+                .args(&s.before)
+                .arg("-i")
+                .arg(source(&s.path));
+        }
+        cmd.args(["-threads", "8"]).args(args);
+        if matches!(ext, "mp4" | "m4v" | "mov") {
             // It begins to play before it is all there.
             cmd.args(["-movflags", "+faststart"]);
         }
-        let done = self.wait(cmd.arg(source(&part)), lang);
-        let done = done.and_then(|()| {
+        if let Some(folder) = folder {
+            cmd.current_dir(folder);
+        }
+        let done = self.wait(cmd.arg(source(&part)), &stem, seconds);
+        let done = done.and_then(|_| {
             let empty = std::fs::metadata(&part).map_or(true, |m| m.len() == 0);
             if empty {
                 return Err(tr(lang, "there is nothing there", "ahí no hay nada").into());
@@ -227,9 +305,46 @@ impl Job {
         Ok(last)
     }
 
-    fn wait(&self, cmd: &mut Command, lang: &str) -> Result<(), String> {
+    /// The filter that leaves the sound of a file as loud as those of the platforms.
+    pub fn loudness(&self, path: &Path, seconds: Option<f64>) -> Result<String, String> {
+        let lang = self.host.language.as_str();
+        let mut cmd = tool("ffmpeg");
+        // It is said among the messages, which are the errors only otherwise.
+        cmd.args(["-v", "info", "-nostdin", "-nostats", "-progress", "pipe:1"])
+            .args(["-protocol_whitelist", "file", "-i"])
+            .arg(source(path))
+            .args(["-map", "0:a:0", "-af"])
+            .arg(format!("{LOUD}:print_format=json"))
+            .args(["-f", "null", "-"]);
+        let said = self.wait(&mut cmd, &file_name(path), seconds)?;
+        let silent = || tr(lang, "it has no sound that is heard", "no se oye nada").to_owned();
+        let start = said.rfind('{').ok_or_else(silent)?;
+        let end = said[start..].find('}').ok_or_else(silent)?;
+        let loud: Loud = serde_json::from_str(&said[start..=start + end]).map_err(|_| silent())?;
+        let known = [
+            &loud.input_i,
+            &loud.input_tp,
+            &loud.input_lra,
+            &loud.input_thresh,
+            &loud.target_offset,
+        ];
+        if !known
+            .iter()
+            .all(|n| n.parse().is_ok_and(|n: f64| n.is_finite()))
+        {
+            return Err(silent());
+        }
+        Ok(format!(
+            "{LOUD}:measured_I={}:measured_TP={}:measured_LRA={}:measured_thresh={}:offset={}:linear=true",
+            loud.input_i, loud.input_tp, loud.input_lra, loud.input_thresh, loud.target_offset
+        ))
+    }
+
+    /// Runs it to its end, telling how far it is. Gives what it said.
+    fn wait(&self, cmd: &mut Command, name: &str, seconds: Option<f64>) -> Result<String, String> {
+        let lang = self.host.language.as_str();
         let mut child = cmd
-            .stdout(Stdio::null())
+            .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
             .map_err(|e| e.to_string())?;
@@ -241,6 +356,19 @@ impl Job {
                 String::from_utf8_lossy(&all).into_owned()
             })
         });
+        let done = Arc::new(AtomicU64::new(0));
+        if let Some(out) = child.stdout.take() {
+            let done = Arc::clone(&done);
+            std::thread::spawn(move || {
+                for line in BufReader::new(out).lines().map_while(Result::ok) {
+                    let time = line.strip_prefix("out_time_us=");
+                    if let Some(time) = time.and_then(|t| t.parse().ok()) {
+                        done.store(time, Ordering::Relaxed);
+                    }
+                }
+            });
+        }
+        let mut told = Instant::now();
         let status = loop {
             if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
                 break status;
@@ -255,12 +383,20 @@ impl Job {
                 )
                 .into());
             }
+            if told.elapsed() > Duration::from_millis(500) {
+                told = Instant::now();
+                let done = done.load(Ordering::Relaxed) as f64 / 1e6;
+                let part = seconds.filter(|s| *s > 0.0).map(|s| (done / s).min(1.0));
+                let (at, all) = self.at;
+                let whole = part.map(|p| ((at as f64 + p) / all as f64) as f32);
+                self.host.progress(whole, name);
+            }
             std::thread::sleep(Duration::from_millis(40));
         };
-        if status.success() {
-            return Ok(());
-        }
         let said = errors.and_then(|t| t.join().ok()).unwrap_or_default();
+        if status.success() {
+            return Ok(said);
+        }
         // The last line is the reason; those before, its way there.
         let why = said
             .lines()
@@ -269,4 +405,9 @@ impl Job {
             .unwrap_or("FFmpeg");
         Err(why.trim().chars().take(300).collect())
     }
+}
+
+fn file_name(path: &Path) -> String {
+    let name = path.file_name().unwrap_or_default();
+    name.to_string_lossy().into_owned()
 }

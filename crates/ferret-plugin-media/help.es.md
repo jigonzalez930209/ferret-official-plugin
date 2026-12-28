@@ -1,6 +1,6 @@
 # Vídeo y audio
 
-Reduce vídeos, los corta, los convierte, y saca de ellos el sonido, un GIF o una imagen.
+Reduce vídeos, los corta, los une, los convierte, iguala su volumen, les mete los subtítulos, y saca de ellos el sonido, un GIF o una imagen.
 
 ## Primeros pasos
 
@@ -14,11 +14,17 @@ Reduce vídeos, los corta, los convierte, y saca de ellos el sonido, un GIF o un
 | **Convertir a MP4** | El formato que leen móviles, televisores y navegadores |
 | **Cortar…** | Solo la parte que escribas: `0:10-0:45`, o `1:20` para empezar ahí |
 | **Guardar el sonido (MP3)** | La música o la voz, sin la imagen |
+| **Igualar el volumen** | El sonido, tan alto como en las plataformas de vídeo y pódcast |
 | **Quitar el sonido** | El mismo vídeo, mudo |
 | **Hacer un GIF…** | Una parte de 20 segundos como mucho, para compartir |
 | **Guardar una imagen…** | La imagen de ese momento, en PNG |
+| **Unir en uno solo** | Con varios seleccionados: uno detrás de otro, al tamaño del primero |
+| **Meter sus subtítulos** | Como una pista, que cada uno activa o quita |
+| **Grabar los subtítulos en la imagen** | Para donde no se pueden activar |
 
-Con un sonido, puedes cortarlo o guardarlo como MP3.
+Con un sonido, puedes cortarlo, igualar su volumen o guardarlo como MP3.
+
+Los botones de los subtítulos salen cuando están **junto al vídeo y con su nombre**: `pelicula.srt` o `pelicula.es.srt` para `pelicula.mp4`. Pueden ser `.srt`, `.ass` o `.vtt`.
 
 ## Conviene saber
 

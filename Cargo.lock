@@ -4330,9 +4330,11 @@ dependencies = [
  "image",
  "layout-rs",
  "merman",
+ "pdf-writer 0.12.1",
  "resvg 0.51.0",
  "roxmltree 0.21.3",
  "serde_json",
+ "svg2pdf",
  "tempfile",
  "tiny-skia 0.12.0",
  "usvg 0.51.0",
@@ -4463,6 +4465,7 @@ dependencies = [
 name = "ferret-plugin-media"
 version = "0.12.0"
 dependencies = [
+ "encoding_rs",
  "ferret-plugin-sdk",
  "serde",
  "serde_json",

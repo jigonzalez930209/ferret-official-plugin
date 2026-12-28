@@ -15,9 +15,12 @@ layout-rs = "0.1.3"
 # Without ELK, which has another licence.
 # Newer ones ask for a unicode-segmentation that the engine of the sheets does not take.
 merman = { version = "=0.12.2", default-features = false, features = ["all-diagrams", "svg", "layout-dagre", "layout-shoal", "native-compact"] }
+# The one of svg2pdf.
+pdf-writer = "0.12"
 resvg.workspace = true
 roxmltree.workspace = true
 serde_json.workspace = true
+svg2pdf = "0.13"
 tiny-skia.workspace = true
 usvg.workspace = true
 
