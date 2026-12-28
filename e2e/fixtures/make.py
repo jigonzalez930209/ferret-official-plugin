@@ -8,7 +8,8 @@ GCC, wat2wasm, and Rust with the target x86_64-pc-windows-msvc.
 `sample.arrow`, `.feather` and `.avro` are made by
 `cargo test -p ferret-plugin-parquet samples -- --ignored`.
 
-The images of disks are made by `disks.sh`, and `private.*` by `private.py`.
+The images of disks are made by `disks.sh`, `private.*` by `private.py`,
+and the keys and requests of certificates by `keys.sh`.
 
 Not made here: `sample.xls`, `.ppt` and `.pptx` come from Apache POI (Apache-2.0),
 `sample.heif` and `.avif` from c2pa-rs (MIT or Apache-2.0), and `sample.dwg` is

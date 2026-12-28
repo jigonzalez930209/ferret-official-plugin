@@ -1,10 +1,20 @@
 api = 2
 id = "official-cert"
 name = "Certificates"
-version = "0.8.1"
-description = "Shows subject, issuer, validity and fingerprint of PEM/DER certificates and chains. Private keys are never displayed."
+version = "0.12.0"
+description = "Shows whose certificates and SSH or OpenPGP public keys are, and until when they are good. Private keys are never displayed."
 command = ["ferret-plugin-cert"]
-requires = ["previewers", "blocks"]
+requires = ["previewers", "blocks", "actions", "input"]
 
 [[previewers]]
-extensions = ["pem", "crt", "cer", "der"]
+extensions = ["pem", "crt", "cer", "der", "csr", "crl", "p12", "pfx", "pub", "asc", "gpg", "pgp"]
+
+[[actions]]
+id = "open"
+title = "Open with Its Password…"
+titles = { es = "Abrir con su contraseña…" }
+when = "file"
+extensions = ["p12", "pfx"]
+icon = "lock-open"
+input = "Its password. It is not kept anywhere"
+inputs = { es = "Su contraseña. No se guarda en ningún sitio" }

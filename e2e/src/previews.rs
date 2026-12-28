@@ -183,6 +183,7 @@ fn good(b: &mut Bench, id: &str, ext: &str, answer: &Response) {
             _ => None,
         },
         "official-parquet" if ext == "parquet" => Some("bool_col"),
+        "official-cert" if ext == "p12" => Some("password"),
         "official-cert" => Some("ferret-test"),
         "official-diskimg" if ext == "wim" => Some("Kiwi 11"),
         "official-binary" if ext == "exe" => Some("KERNEL32"),

@@ -45,7 +45,7 @@ Official native plugins for [Ferret](https://github.com/jigonzalez930209/ferret)
 | Camera RAW | `official-raw` | `.cr2`, `.cr3`, `.nef`, `.arw`, `.dng`, `.orf`, `.rw2`, `.raf` (embedded JPEG) |
 | Parquet, Arrow & Avro | `official-parquet` | `.parquet`, `.arrow`, `.feather`, `.avro`: rows and columns, also as Excel, CSV or JSON |
 | Layered Images | `official-psd` | `.psd`, `.psb`, `.xcf`, `.kra`, `.ora` and their layers, also as PNG |
-| Certificates | `official-cert` | `.pem`, `.crt`, `.cer`, `.der` (private keys are never shown) |
+| Certificates | `official-cert` | `.pem`, `.crt`, `.cer`, `.der`, `.csr`, `.crl`, `.p12`, `.pfx`, and the public keys of SSH (`.pub`) and OpenPGP (`.asc`, `.gpg`, `.pgp`). Private keys are never shown |
 | Git | `official-git` | Branches as a graph, the state of each file, commit, pull, push, branches, merges, stash, history, changes and blame. See [below](#git) |
 
 Install directly from Ferret via **Settings -> Plugins -> Official Plugins -> Refresh catalog**.

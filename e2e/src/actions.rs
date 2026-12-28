@@ -59,6 +59,17 @@ pub fn run(b: &mut Bench) {
         "official-qr" => qr(b),
         "official-redact" => private(b),
         "official-torrent" => torrent(b),
+        "official-cert" => {
+            for (ext, password) in [("p12", "kiwi"), ("pfx", "")] {
+                let file = b.sample(&format!("sample.{ext}"), &format!("Clave ñ.{ext}"));
+                let bad = b.try_act("open", &[&file], "", "kiwo");
+                b.check(bad.is_err(), "it opens with another password");
+                if ext == "p12" {
+                    let shown = b.act("open", &[&file], password);
+                    b.says("the store", &shown, "ferret-test");
+                }
+            }
+        }
         "official-transcribe" => transcribe(b),
         // The others only have previews. A new action without its case is told at the end.
         _ => {}
