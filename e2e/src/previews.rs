@@ -54,6 +54,12 @@ pub fn run(b: &mut Bench) {
             }
         }
     }
+    if id == "official-pdf" {
+        let pdf = b.sample("sample.pdf", "Páginas.pdf");
+        let page = b.page(&pdf, &ferret_plugins::Options::new(), 1);
+        let ok = page.is_some_and(|(w, _)| w == 300);
+        b.check(ok, format!("the first page is {page:?}"));
+    }
     if id == "official-comic" {
         for (ext, layout) in [("cbz", "single"), ("cb7", "spread")] {
             let comic = b.sample(&format!("sample.{ext}"), &format!("Páginas.{ext}"));

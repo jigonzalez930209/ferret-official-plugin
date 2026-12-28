@@ -4,7 +4,9 @@ Lee un PDF en la vista previa, y únelo, divídelo, gíralo, redúcelo o protég
 
 ## Qué ves
 
-Las primeras **30 páginas** como imágenes, cada una con su número. Para verlas de cerca, pulsa <kbd>Shift</kbd>+<kbd>Espacio</kbd>.
+**Todas las páginas**, que se dibujan al llegar a ellas y siempre nítidas, por mucho que las amplíes. Para leer en toda la ventana, pulsa <kbd>Shift</kbd>+<kbd>Espacio</kbd>. La búsqueda recorre el documento entero.
+
+Antes de Ferret 0.32, solo las 30 primeras páginas.
 
 ## Las herramientas
 

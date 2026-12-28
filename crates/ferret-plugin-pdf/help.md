@@ -4,7 +4,9 @@ Read a PDF in the previewer, and merge, split, turn, shrink or protect it.
 
 ## What you see
 
-The first **30 pages** as pictures, each with its number. To read more closely, press <kbd>Shift</kbd>+<kbd>Space</kbd>.
+**Every page**, drawn when you get to it and always sharp, however much you enlarge it. To read in the whole window, press <kbd>Shift</kbd>+<kbd>Space</kbd>. The search goes through the whole document.
+
+Before Ferret 0.32, only the first 30 pages.
 
 ## The tools
 
