@@ -2,8 +2,8 @@
 api = 3
 id = "official-ocr"
 name = "Text in Images"
-version = "0.9.0"
-description = "Copies the text of photos, screenshots and scanned PDFs. It reads it on this computer: nothing is sent anywhere."
+version = "0.12.0"
+description = "Copies the text of photos, screenshots and scanned PDFs, puts it under them to search it, and takes out their tables. It reads it on this computer: nothing is sent anywhere."
 command = ["ferret-plugin-ocr"]
 requires = ["actions", "result-actions"]
 permissions = ["write"]
@@ -23,4 +23,20 @@ title = "Save as a Text File"
 titles = { es = "Guardar como archivo de texto" }
 when = "result"
 icon = "download"
+timeout_secs = 600
+
+[[actions]]
+id = "pdf"
+title = "Save as a PDF That Can Be Searched"
+titles = { es = "Guardar como PDF en el que buscar" }
+when = "result"
+icon = "file-search"
+timeout_secs = 600
+
+[[actions]]
+id = "table"
+title = "Save Its Table as Excel"
+titles = { es = "Guardar su tabla como Excel" }
+when = "result"
+icon = "file-spreadsheet"
 timeout_secs = 600

@@ -537,6 +537,12 @@ fn ocr(b: &mut Bench) {
     b.says("a PDF", &shown, "kiwi");
     let path = b.work.join("ticket.png");
     b.makes("save", &[&path], "", b"");
+    b.makes("table", &[&path], "", b"PK");
+    let photo = b.work.join("ticket.jpg");
+    let pdf = b.makes("pdf", &[&path, &photo], "", b"%PDF");
+    // Its letters are there, and it is not done twice.
+    let again = b.try_act("pdf", &[&pdf], "", "");
+    b.check(again.is_err(), "the new PDF has no text");
 }
 
 fn origin(b: &mut Bench) {

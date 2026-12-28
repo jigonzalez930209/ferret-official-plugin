@@ -4538,7 +4538,9 @@ version = "0.12.0"
 dependencies = [
  "craft-pdf 0.1.0 (git+https://github.com/storytold/craft-libs?rev=c09cc994ba803972cbf7ae7f0c911035a6f43ce4)",
  "ferret-plugin-sdk",
+ "ferret-plugin-table",
  "image",
+ "lopdf 0.48.0",
  "rten",
  "rten-tensor",
  "tempfile",
