@@ -4410,11 +4410,15 @@ version = "0.12.0"
 dependencies = [
  "ferret-plugin-sdk",
  "flate2",
+ "image",
  "lzma-rust2",
+ "msi",
+ "roxmltree 0.21.3",
  "ruzstd",
  "serde_json",
  "tar",
  "tempfile",
+ "toml 1.2.3+spec-1.1.0",
  "zip",
 ]
 
@@ -7485,6 +7489,18 @@ checksum = "c43bc72de2af4ccf9054523f29f90a5d5358c7fa55b10cbed92de2208ba71191"
 dependencies = [
  "num-traits",
  "pxfm",
+]
+
+[[package]]
+name = "msi"
+version = "0.11.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d152e3015f63c656d51617047e0516ffa055874fc11e7bdbda83b7a96cb84354"
+dependencies = [
+ "byteorder",
+ "cfb",
+ "encoding_rs",
+ "uuid",
 ]
 
 [[package]]

@@ -106,7 +106,7 @@ fn be(b: &[u8], at: usize) -> Option<u32> {
     Some(u32::from_be_bytes(*b.get(at..)?.first_chunk()?))
 }
 
-pub fn blocks(mut file: impl Read) -> Result<Vec<PreviewBlock>, String> {
+pub fn blocks(mut file: impl Read, lang: &str) -> Result<Vec<PreviewBlock>, String> {
     let mut lead = [0u8; 96];
     file.read_exact(&mut lead)
         .map_err(|_| "Not an RPM package")?;
@@ -127,6 +127,7 @@ pub fn blocks(mut file: impl Read) -> Result<Vec<PreviewBlock>, String> {
     }
     let size = head.numbers(SIZE).first().copied();
     let mut blocks = summary(
+        lang,
         "RPM package",
         &head.text(NAME),
         &version,
@@ -165,7 +166,7 @@ pub fn blocks(mut file: impl Read) -> Result<Vec<PreviewBlock>, String> {
         })
         .collect();
     if !names.is_empty() {
-        blocks.push(file_table(rows, names.len()));
+        blocks.push(file_table(lang, rows, names.len()));
     }
     Ok(blocks)
 }
@@ -208,11 +209,11 @@ mod tests {
             (BASE_NAMES, 8, 2, b"a\0b\0"),
             (DIR_NAMES, 8, 2, b"/x/\0/y/\0"),
         ]));
-        let out = format!("{:?}", blocks(rpm.as_slice()).unwrap());
+        let out = format!("{:?}", blocks(rpm.as_slice(), "en").unwrap());
         assert!(out.contains("demo 1.0-3") && out.contains("Short"), "{out}");
         assert!(out.contains("/y/a") && out.contains("/x/b"), "{out}");
         for len in [10, 100, 120, rpm.len() - 1] {
-            assert!(blocks(&rpm[..len]).is_err());
+            assert!(blocks(&rpm[..len], "en").is_err());
         }
     }
 }

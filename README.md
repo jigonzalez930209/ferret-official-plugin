@@ -34,7 +34,7 @@ Official native plugins for [Ferret](https://github.com/jigonzalez930209/ferret)
 | EPUB Books | `official-epub` | `.epub`, `.fb2` |
 | SQLite Databases | `official-sqlite` | `.sqlite`, `.sqlite3`, `.db`: every row of each table, also as Excel or CSV |
 | Jupyter Notebooks | `official-notebook` | `.ipynb` with its plots and tables, also as HTML, Markdown or code |
-| Package Metadata | `official-package` | `.apk`, `.jar`, `.deb`, `.rpm`, `.whl`, `.vsix` (name, version, files) |
+| Package Metadata | `official-package` | `.msi`, `.deb`, `.rpm`, `.appimage`, `.snap`, `.flatpak`, `.apk`, `.jar`, `.whl`, `.vsix`, `.nupkg`, `.crate`: name, version, permissions and files |
 | Disk Images | `official-diskimg` | `.iso`, `.img`, `.vhd`, `.vhdx`, `.qcow2`, `.vmdk`: their partitions and files, to take them out without mounting; `.wim`: what it installs |
 | Programs and Libraries | `official-binary` | `.exe`, `.dll`, `.sys`, `.so`, `.elf`, `.o`, `.a`, `.lib`, `.rlib`, `.wasm`: what they are, what they need and how they are protected |
 | Private Data | `official-redact` | Finds emails, phones, accounts, cards, passwords and hidden details in photos, PDFs, Office and LibreOffice documents and texts, and saves a copy without them |

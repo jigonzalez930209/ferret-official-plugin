@@ -9,7 +9,7 @@ GCC, wat2wasm, and Rust with the target x86_64-pc-windows-msvc.
 `cargo test -p ferret-plugin-parquet samples -- --ignored`.
 
 The images of disks are made by `disks.sh`, `private.*` by `private.py`,
-and the keys and requests of certificates by `keys.sh`.
+the keys and requests of certificates by `keys.sh`, and the installers by `packages.sh`.
 
 Not made here: `sample.xls`, `.ppt` and `.pptx` come from Apache POI (Apache-2.0),
 `sample.heif` and `.avif` from c2pa-rs (MIT or Apache-2.0), and `sample.dwg` is
@@ -336,6 +336,7 @@ put("sample.fb2", '<?xml version="1.0" encoding="utf-8"?><FictionBook><descripti
 package("sample.cbz", {"1.png": png, "2.png": png})
 package("sample.jar", {"META-INF/MANIFEST.MF": "Manifest-Version: 1.0\r\nImplementation-Title: Kiwi\r\nImplementation-Version: 2\r\n"})
 package("sample.whl", {"kiwi-1.dist-info/METADATA": "Name: kiwi\nVersion: 1\nSummary: A fruit\n"})
+package("sample.nupkg", {"Kiwi.nuspec": '<?xml version="1.0"?><package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd"><metadata><id>Kiwi</id><version>2.0.1</version><authors>Ana</authors><description>A green fruit</description></metadata></package>', "lib/net8.0/Kiwi.dll": "kiwi"})
 package("sample.vsix", {"extension/package.json": '{"name":"kiwi","displayName":"Kiwi","version":"3","publisher":"me"}'})
 package("sample.apk", {"AndroidManifest.xml": b"\x03\0\x08\0", "classes.dex": "kiwi", "res/kiwi.txt": "kiwi"})
 pem = (CRATES / "ferret-plugin-cert/tests/cert.pem").read_text()

@@ -9,8 +9,12 @@ license.workspace = true
 ferret-plugin-sdk.workspace = true
 serde_json.workspace = true
 zip.workspace = true
+msi.workspace = true
+roxmltree.workspace = true
+toml.workspace = true
 flate2.workspace = true
 tar.workspace = true
+image.workspace = true
 lzma-rust2.workspace = true
 ruzstd.workspace = true
 

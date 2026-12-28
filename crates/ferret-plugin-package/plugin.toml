@@ -1,10 +1,10 @@
 api = 2
 id = "official-package"
 name = "Package Metadata"
-version = "0.8.1"
-description = "Shows name, version and contents of APK, JAR, DEB, RPM, WHL and VSIX packages."
+version = "0.12.0"
+description = "Shows name, version and contents of installers and packages of Windows, Linux, Android, Java, Python, .NET and Rust."
 command = ["ferret-plugin-package"]
 requires = ["previewers", "blocks"]
 
 [[previewers]]
-extensions = ["apk", "jar", "deb", "rpm", "whl", "vsix"]
+extensions = ["apk", "jar", "deb", "rpm", "whl", "vsix", "msi", "appimage", "snap", "flatpak", "nupkg", "crate"]

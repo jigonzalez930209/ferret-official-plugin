@@ -13,6 +13,9 @@ Its name, version and description, what else it says about itself, and up to **1
 | `.jar` | Java programs and libraries |
 | `.whl` | Python packages |
 | `.vsix` | Extensions of VS Code |
+| `.msi` | Installers of Windows: for whom, how many **steps of its own** it runs, its services and whether it is signed |
+| `.appimage`, `.snap`, `.flatpak` | Linux programs in one file, with their icon and what they are allowed to see |
+| `.nupkg`, `.crate` | Packages of .NET and Rust |
 
 ## Good to know
 
