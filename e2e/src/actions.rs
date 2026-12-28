@@ -59,6 +59,14 @@ pub fn run(b: &mut Bench) {
         "official-qr" => qr(b),
         "official-redact" => private(b),
         "official-torrent" => torrent(b),
+        "official-html" => pages(b),
+        "official-code" => ordered(b),
+        "official-raw" => {
+            for ext in ["cr2", "cr3", "nef", "arw", "dng", "orf", "rw2", "raf"] {
+                let file = b.sample(&format!("sample.{ext}"), &format!("Foto ñ {ext}.{ext}"));
+                b.makes("jpeg", &[&file], "", b"\xFF\xD8\xFF");
+            }
+        }
         "official-cert" => {
             for (ext, password) in [("p12", "kiwi"), ("pfx", "")] {
                 let file = b.sample(&format!("sample.{ext}"), &format!("Clave ñ.{ext}"));
@@ -397,6 +405,55 @@ fn disks(b: &mut Bench) {
         let file = image.with_extension("").join(inside).join("kiwi.txt");
         let good = std::fs::read(&file).is_ok_and(|t| t.starts_with(b"The kiwi is green"));
         b.check(good, format!(".{ext}: the file is not taken out"));
+    }
+}
+
+fn pages(b: &mut Bench) {
+    for ext in ["html", "htm", "xhtml"] {
+        let table = "<table><tr><th>Fruit<th>Units<tr><td>Kiwi ñ<td>3</table>";
+        let page = b.write(&format!("Página ñ {ext}.{ext}"), table);
+        let saved = b.makes("csv", &[&page], "", b"Fruit,Units");
+        let text = std::fs::read_to_string(saved).unwrap_or_default();
+        b.check(text.contains("Kiwi ñ,3"), format!("the table is {text}"));
+        b.makes("xlsx", &[&page], "", b"PK");
+    }
+    let none = b.write("nada.html", "<p>kiwi</p>");
+    let answer = b.try_act("csv", &[&none], "", "");
+    b.check(
+        answer.is_err(),
+        "it saves the tables of a page without them",
+    );
+    // What is beside the page is seen, also in the sandbox.
+    b.sample("sample.png", "kiwi.png");
+    let page = b.write("foto.html", "<p>kiwi</p><img src='kiwi.png'>");
+    let pictures = b.preview(&page).map(|r| r.frames.len());
+    b.check(
+        matches!(pictures, Ok(1)),
+        format!("the picture beside the page: {pictures:?}"),
+    );
+}
+
+fn ordered(b: &mut Bench) {
+    for (ext, body, start) in [
+        (
+            "json",
+            "{\"kiwi\":[1.10,{}]}",
+            "{\n  \"kiwi\": [\n    1.10,",
+        ),
+        ("xml", "<a><kiwi/><b>c</b></a>", "<a>\n  <kiwi/>\n"),
+    ] {
+        let file = b.write(&format!("Datos ñ.{ext}"), body);
+        let copy = b.makes("format", &[&file], "", start.as_bytes());
+        let small = b.makes("minify", &[&copy], "", b"");
+        let same = std::fs::read(small).is_ok_and(|t| t == body.as_bytes());
+        b.check(same, format!(".{ext} is not the same again"));
+    }
+    let bad = b.write("mal.json", "{\n  \"kiwi\" 1\n}");
+    let answer = b.try_act("format", &[&bad], "", "");
+    b.check(answer.is_err(), "it puts a wrong file in order");
+    match b.preview(&bad) {
+        Ok(answer) => b.says("a wrong file", &answer, "Line 2, column 10"),
+        Err(e) => b.check(false, format!("a wrong file: {e}")),
     }
 }
 

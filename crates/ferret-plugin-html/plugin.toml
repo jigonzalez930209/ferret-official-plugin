@@ -1,10 +1,27 @@
 api = 2
 id = "official-html"
 name = "HTML Preview"
-version = "0.8.1"
-description = "Renders HTML files as headings, paragraphs, lists and code. Scripts and styles are dropped."
+version = "0.12.0"
+description = "Shows web pages with their pictures, their tables and who wrote them, and saves their tables as CSV or Excel. Scripts are dropped."
 command = ["ferret-plugin-html"]
-requires = ["previewers", "blocks"]
+requires = ["previewers", "blocks", "frames", "actions"]
+permissions = ["write"]
 
 [[previewers]]
 extensions = ["html", "htm", "xhtml"]
+
+[[actions]]
+id = "csv"
+title = "Save Its Tables as CSV"
+titles = { es = "Guardar sus tablas como CSV" }
+when = "file"
+extensions = ["html", "htm", "xhtml"]
+icon = "table"
+
+[[actions]]
+id = "xlsx"
+title = "Save Its Tables as Excel"
+titles = { es = "Guardar sus tablas como Excel" }
+when = "file"
+extensions = ["html", "htm", "xhtml"]
+icon = "file-spreadsheet"

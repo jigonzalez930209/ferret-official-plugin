@@ -28,8 +28,8 @@ Official native plugins for [Ferret](https://github.com/jigonzalez930209/ferret)
 | Subtitles and Transcription | `official-transcribe` | What is said in videos and recordings, as `.srt` or `.txt`, and translated to English. Needs FFmpeg |
 | 3D Models | `official-model` | `.stl`, `.step`, `.3mf`, `.obj`, `.glb`, `.gltf`, `.ply` |
 | Markdown Preview | `official-markdown` | `.md`, `.markdown`, `.mdx` |
-| HTML Preview | `official-html` | `.html`, `.htm`, `.xhtml` |
-| Code Syntax Highlighting | `official-code` | Rust, Python, JS/TS, Go, C/C++, Java, Kotlin, C#, Ruby, PHP, Shell, TOML, YAML, JSON, CSS, SQL, Zig, Swift, and more |
+| HTML Preview | `official-html` | `.html`, `.htm`, `.xhtml`, with their pictures and tables; tables as CSV or Excel |
+| Code Syntax Highlighting | `official-code` | Rust, Python, JS/TS, Go, C/C++, Java, Kotlin, C#, Ruby, PHP, Shell, TOML, YAML, JSON, CSS, SQL, Zig, Swift, and more; where JSON, TOML, YAML and XML are wrong; JSON and XML in order |
 | CSV & Tables | `official-csv` | `.csv`, `.tsv`, `.jsonl`: every row, to sort, to search and to save as Excel or JSON |
 | EPUB Books | `official-epub` | `.epub`, `.fb2` |
 | SQLite Databases | `official-sqlite` | `.sqlite`, `.sqlite3`, `.db`: every row of each table, also as Excel or CSV |
@@ -42,7 +42,7 @@ Official native plugins for [Ferret](https://github.com/jigonzalez930209/ferret)
 | Torrent Info | `official-torrent` | `.torrent`: what it brings, its magnet link, and whether what was downloaded is whole |
 | Comic Books | `official-comic` | `.cbz`, `.cbr`, `.cb7` |
 | Microscope Images | `official-micro` | `.tif`, `.tiff` of 8 to 64 bits, stacks and channels (OME-TIFF, ImageJ), `.lsm`, and Bruker and Veeco atomic force scans (`.spm`, `.000` to `.999`) |
-| Camera RAW | `official-raw` | `.cr2`, `.cr3`, `.nef`, `.arw`, `.dng`, `.orf`, `.rw2`, `.raf` (embedded JPEG) |
+| Camera RAW | `official-raw` | `.cr2`, `.cr3`, `.nef`, `.arw`, `.dng`, `.orf`, `.rw2`, `.raf`: the picture of the camera, how it was taken and its histogram; saved as JPEG |
 | Parquet, Arrow & Avro | `official-parquet` | `.parquet`, `.arrow`, `.feather`, `.avro`: rows and columns, also as Excel, CSV or JSON |
 | Layered Images | `official-psd` | `.psd`, `.psb`, `.xcf`, `.kra`, `.ora` and their layers, also as PNG |
 | Certificates | `official-cert` | `.pem`, `.crt`, `.cer`, `.der`, `.csr`, `.crl`, `.p12`, `.pfx`, and the public keys of SSH (`.pub`) and OpenPGP (`.asc`, `.gpg`, `.pgp`). Private keys are never shown |
