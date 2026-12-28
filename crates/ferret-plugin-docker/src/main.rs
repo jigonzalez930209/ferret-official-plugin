@@ -4,6 +4,8 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+mod podman;
+
 use ferret_plugin_sdk::{Choice, Params, PreviewBlock, Response, run_plugin, tr};
 use serde::Deserialize;
 
@@ -51,6 +53,8 @@ fn run(params: &Params) -> Result<Response, String> {
 
 struct Project<'a> {
     folder: PathBuf,
+    /// There is no Docker, but there is Podman, which does the same.
+    podman: bool,
     lang: &'a str,
 }
 
@@ -93,18 +97,26 @@ impl<'a> Project<'a> {
         })?;
         Ok(Self {
             folder: folder.to_owned(),
+            podman: podman::instead(),
             lang,
         })
     }
 
     fn compose(&self, args: &[&str]) -> Result<String, String> {
         let first = ["compose", "--ansi", "never", "--progress", "quiet"];
-        self.docker(&[&first, args].concat())
+        // The one that Podman uses does not have those.
+        let first = if self.podman { &first[..1] } else { &first };
+        self.docker(&[first, args].concat())
     }
 
     fn docker(&self, args: &[&str]) -> Result<String, String> {
         let lang = self.lang;
-        let out = Command::new("docker")
+        let mut program = if self.podman {
+            podman::program()
+        } else {
+            Command::new("docker")
+        };
+        let out = program
             .args(args)
             .current_dir(&self.folder)
             .stdin(Stdio::null())
@@ -114,15 +126,19 @@ impl<'a> Project<'a> {
             .map_err(|_| {
                 tr(
                     lang,
-                    "Docker is not installed. You can get it at docs.docker.com/get-docker",
-                    "Docker no está instalado. Lo tienes en docs.docker.com/get-docker",
+                    "Neither Docker nor Podman is installed. You can get Docker at docs.docker.com/get-docker",
+                    "No está instalado ni Docker ni Podman. Docker lo tienes en docs.docker.com/get-docker",
                 )
                 .to_owned()
             })?;
         if out.status.success() {
             return Ok(String::from_utf8_lossy(&out.stdout).into_owned());
         }
-        Err(explain(&String::from_utf8_lossy(&out.stderr), lang))
+        let said = String::from_utf8_lossy(&out.stderr);
+        if let Some(known) = podman::explain(&said, lang).filter(|_| self.podman) {
+            return Err(known);
+        }
+        Err(explain(&said, lang))
     }
 
     fn state(&self) -> Result<Response, String> {
@@ -178,6 +194,9 @@ impl<'a> Project<'a> {
     }
 
     fn containers(&self) -> Result<Vec<Container>, String> {
+        if self.podman {
+            return podman::containers(&self.docker(&podman::LIST)?, &self.folder);
+        }
         containers(&self.compose(&["ps", "--all", "--format", "json"])?)
     }
 
@@ -265,9 +284,9 @@ impl<'a> Project<'a> {
         if running.is_empty() {
             return Err(tr(lang, "None is running", "No hay ninguno en marcha").into());
         }
-        let mut args = vec!["stats", "--no-stream", "--format", "{{json .}}", "--"];
+        let mut args = vec!["stats", "--no-stream", "--format", USAGE, "--"];
         args.extend(running.iter().map(|c| c.name.as_str()));
-        let rows = usage(&self.docker(&args)?, &running)?;
+        let rows = usage(&self.docker(&args)?, &running);
         let headers = [
             ("Service", "Servicio"),
             ("Processor", "Procesador"),
@@ -290,6 +309,7 @@ impl<'a> Project<'a> {
         let mut args = vec!["logs", "--no-color", "--tail", LOG_LINES];
         args.extend(service);
         let text = self.compose(&args)?;
+        let text = podman::plain(&text);
         let text = if text.trim().is_empty() {
             tr(
                 self.lang,
@@ -346,32 +366,20 @@ fn table(
     }
 }
 
-/// What a container takes, as `docker stats` tells it.
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct Usage {
-    #[serde(rename = "Name")]
-    name: String,
-    #[serde(rename = "CPUPerc")]
-    processor: String,
-    #[serde(rename = "MemUsage")]
-    memory: String,
-    #[serde(rename = "NetIO")]
-    network: String,
-    #[serde(rename = "BlockIO")]
-    disk: String,
-}
+/// What each container takes: Docker and Podman have the same names for it.
+const USAGE: &str = "{{.Name}}|{{.CPUPerc}}|{{.MemUsage}}|{{.NetIO}}|{{.BlockIO}}";
 
-fn usage(json: &str, running: &[Container]) -> Result<Vec<Vec<String>>, String> {
+fn usage(said: &str, running: &[Container]) -> Vec<Vec<String>> {
     let mut rows = Vec::new();
-    for line in json.lines().filter(|l| !l.trim().is_empty()) {
-        let u: Usage = serde_json::from_str(line).map_err(|e| format!("docker stats: {e}"))?;
-        let own = running.iter().find(|c| c.name == u.name);
-        let service = own.map_or(u.name.clone(), |c| c.service.clone());
-        rows.push(vec![service, u.processor, u.memory, u.network, u.disk]);
+    for line in said.lines().filter(|l| !l.trim().is_empty()) {
+        let mut row: Vec<String> = line.split('|').map(|c| c.trim().to_owned()).collect();
+        if let Some(own) = running.iter().find(|c| c.name == row[0]) {
+            row[0].clone_from(&own.service);
+        }
+        rows.push(row);
     }
     rows.sort();
-    Ok(rows)
+    rows
 }
 
 /// A list in older versions, and one object per line since Compose 2.21.
@@ -501,9 +509,9 @@ mod tests {
 
     #[test]
     fn what_each_one_uses_has_the_name_of_its_service() {
-        let line = r#"{"BlockIO":"1MB / 2kB","CPUPerc":"0.52%","Container":"p-db-1","ID":"59c5","MemPerc":"0.1%","MemUsage":"33MiB / 31GiB","Name":"p-db-1","NetIO":"4kB / 5kB","PIDs":"7"}"#;
+        let line = "p-db-1|0.52%|33MiB / 31GiB|4kB / 5kB|1MB / 2kB\n";
         let running = containers(&LINE.replace("{\"Service", "{\"Name\":\"p-db-1\",\"Service"));
-        let rows = usage(line, &running.unwrap()).unwrap();
+        let rows = usage(line, &running.unwrap());
         assert_eq!(
             rows,
             [["db", "0.52%", "33MiB / 31GiB", "4kB / 5kB", "1MB / 2kB"]]

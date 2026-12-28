@@ -25,5 +25,6 @@ Si hay varios servicios, debajo sale cada uno con su botón **Solo este**, para 
 ## Conviene saber
 
 - Necesita Docker con Compose, y que tu usuario pueda usarlo. Si no, el plugin te dice qué hacer.
+- **Si no tienes Docker pero sí Podman**, usa Podman, con `podman-compose` o Docker Compose. En Linux, pon en marcha su servicio una vez: `systemctl --user enable --now podman.socket`.
 - **Iniciar** descarga las imágenes que falten, y puede tardar minutos. Ejecuta lo que diga el proyecto: inicia solo los de confianza.
 - **Detener** no borra nada: los contenedores y sus datos siguen ahí.

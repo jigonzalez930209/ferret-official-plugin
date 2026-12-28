@@ -25,5 +25,6 @@ With several services, each one is below with its button **Only This One**, to s
 ## Good to know
 
 - It needs Docker with Compose, and your user must be allowed to use it. If not, the plugin tells you what to do.
+- **If you have Podman and not Docker**, it uses Podman, with `podman-compose` or Docker Compose. On Linux, start its service once: `systemctl --user enable --now podman.socket`.
 - **Start** downloads the images that are missing, which can take minutes. It runs what the project says: start only those you trust.
 - **Stop** deletes nothing: the containers and their data stay there.
