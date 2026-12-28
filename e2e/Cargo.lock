@@ -148,16 +148,16 @@ dependencies = [
 
 [[package]]
 name = "ferret-confine"
-version = "0.35.0"
-source = "git+https://github.com/jigonzalez930209/ferret?tag=v0.35.0#52c296258d5124c65f6e8462e42f39eae62596ee"
+version = "0.35.1"
+source = "git+https://github.com/jigonzalez930209/ferret?rev=ea50d51032057be8b9943bdd1e77ca71c56c961f#ea50d51032057be8b9943bdd1e77ca71c56c961f"
 dependencies = [
  "windows-sys 0.61.2",
 ]
 
 [[package]]
 name = "ferret-plugins"
-version = "0.35.0"
-source = "git+https://github.com/jigonzalez930209/ferret?tag=v0.35.0#52c296258d5124c65f6e8462e42f39eae62596ee"
+version = "0.35.1"
+source = "git+https://github.com/jigonzalez930209/ferret?rev=ea50d51032057be8b9943bdd1e77ca71c56c961f#ea50d51032057be8b9943bdd1e77ca71c56c961f"
 dependencies = [
  "crossbeam-channel",
  "ferret-confine",

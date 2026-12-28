@@ -28,11 +28,9 @@ const SHORT: f64 = 240.0;
 const PAPER: Rgb = Rgb(255, 255, 255);
 
 fn main() {
-    // A DWG is read in another process, so that a damaged one cannot take this one down.
-    if let Some(code) = dwg_worker::serve_if_asked() {
-        std::process::exit(code);
-    }
-    dwg_worker::use_own_worker();
+    // The reader of DWG would rather be in another process, as a damaged one can take it down.
+    // This one is already only for a file, and the sandbox does not let it start others.
+    dwg_worker::allow_in_process();
     run_plugin(
         &["preview/render", "action/run"],
         |method, params| match method {
