@@ -1053,6 +1053,30 @@ fn git(b: &mut Bench) {
         "stash-pop brings nothing",
     );
     b.act("commit", &[&ours], "con uva");
+    // Two things put aside, and the first of them back.
+    let (one, two) = (ours.join("uno.txt"), ours.join("dos.txt"));
+    for new in [&one, &two] {
+        std::fs::write(new, "x").expect("a new file");
+        b.act("stash", &[&ours], "");
+    }
+    let shown = b.act("stashes", &[&ours], "");
+    let first = shown.blocks.iter().find_map(|block| match block {
+        PreviewBlock::Choices { items } => items.iter().find(|i| i.detail.contains("uno.txt")),
+        _ => None,
+    });
+    let first = first.map(|i| i.id.clone()).unwrap_or_default();
+    b.act_on("stash-take", &[&ours], &first, "");
+    b.check(
+        one.is_file() && !two.exists(),
+        "another stash came back, not the chosen one",
+    );
+    b.act("stash-pop", &[&ours], "");
+    b.act("commit-these", &[&one], "solo uno");
+    b.check(
+        run(&ours, &["status", "--porcelain"]).trim() == "?? dos.txt",
+        "it commits more than what is selected",
+    );
+    std::fs::remove_file(&two).expect("the other file");
 
     run(&ours, &["remote", "add", "origin", &address]);
     b.act("push", &[&ours], "");

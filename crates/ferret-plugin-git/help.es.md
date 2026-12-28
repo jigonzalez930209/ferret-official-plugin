@@ -22,7 +22,7 @@ La historia de tu proyecto, sus ramas y lo que has cambiado, sin la terminal.
 ## Guardar tu trabajo
 
 1. Selecciona los archivos y elige **Git: preparar**.
-2. En el espacio vacío, elige **Confirmar (commit)…** y escribe qué has hecho.
+2. En el espacio vacío, elige **Confirmar (commit)…** y escribe qué has hecho. Para confirmar solo algunos archivos, selecciónalos y elige **Git: confirmar solo esto…**
 3. **Enviar (push)** lo manda al servidor. **Traer (pull)** trae lo que hicieron los demás.
 
 ## El grafo
@@ -38,7 +38,7 @@ Haz clic derecho en un archivo para **Git: ver cambios**, **Git: historial** y *
 
 ## Si algo va mal
 
-- **Tienes cambios y no puedes cambiar de rama**: haz un commit, o usa **Guardar cambios aparte** y después **Recuperar lo guardado**.
+- **Tienes cambios y no puedes cambiar de rama**: haz un commit, o usa **Guardar cambios aparte** y después **Recuperar lo guardado**. Si has guardado varias cosas, **Elegir qué recuperar** las enseña con sus archivos.
 - **Una fusión tiene conflictos**: arregla los archivos marcados con `!`, prepáralos y haz el commit. **Abortar** lo deja como estaba antes.
 - **No puede iniciar sesión**: nunca pide contraseñas. Usa una clave SSH en el agente, o el gestor de credenciales de Git.
 

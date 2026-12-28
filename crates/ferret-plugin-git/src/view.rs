@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use ferret_plugin_sdk::{GraphBadge, GraphRow, Mark, PreviewBlock, Response, StyledSpan};
+use ferret_plugin_sdk::{Choice, GraphBadge, GraphRow, Mark, PreviewBlock, Response, StyledSpan};
 
 use crate::lanes::Lanes;
 use crate::repo::{Repo, root_above};
@@ -149,7 +149,14 @@ pub fn operation(repo: &Repo) -> Option<(&'static str, &'static str)> {
 
 /// The page of a repository. Without `graph`, for a Ferret that cannot draw one, the
 /// history is a plain list.
-pub fn page(repo: &Repo, commits: usize, graph: bool, l: Lang) -> Result<Response, String> {
+/// With `pick`, one of several stashes can be chosen.
+pub fn page(
+    repo: &Repo,
+    commits: usize,
+    graph: bool,
+    pick: bool,
+    l: Lang,
+) -> Result<Response, String> {
     let branch = match repo.git(&["symbolic-ref", "--short", "-q", "HEAD"]) {
         Ok(name) => name.trim().to_owned(),
         Err(_) => match repo.git(&["rev-parse", "--short", "HEAD"]) {
@@ -226,6 +233,9 @@ pub fn page(repo: &Repo, commits: usize, graph: bool, l: Lang) -> Result<Respons
             }
             if !stashes.is_empty() {
                 actions.push("stash-pop");
+            }
+            if pick && stashes.len() > 1 {
+                actions.push("stashes");
             }
         }
     }
@@ -481,6 +491,44 @@ fn branches(repo: &Repo, l: Lang) -> Option<PreviewBlock> {
 fn stashes(repo: &Repo) -> Vec<Vec<String>> {
     let out = repo.git(&["stash", "list", "--format=%gd%x1f%gs"]);
     lines_of(&out.unwrap_or_default())
+}
+
+/// All that was put aside, to bring back any of it. Each one goes by the id of its commit:
+/// its number changes as others come and go.
+pub fn pick_stash(repo: &Repo, l: Lang) -> Result<Response, String> {
+    let out = repo.git(&["stash", "list", "--format=%H%x1f%gs%x1f%ct"])?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |t| t.as_secs());
+    let mut items = Vec::new();
+    for line in lines_of(&out) {
+        let [id, title, at] = line.as_slice() else {
+            continue;
+        };
+        let files = repo.git(&["stash", "show", "--include-untracked", "--name-only", id]);
+        let files = files.unwrap_or_default();
+        let names: Vec<&str> = files.lines().collect();
+        let mut detail = names.iter().take(4).copied().collect::<Vec<_>>().join(", ");
+        if names.len() > 4 {
+            detail += &format!("… ({})", names.len());
+        }
+        let when = ago(now.saturating_sub(at.parse().unwrap_or(now)), l);
+        items.push(Choice {
+            id: id.clone(),
+            title: title.clone(),
+            detail: format!("{when} · {detail}"),
+            action: "stash-take".into(),
+        });
+    }
+    if items.is_empty() {
+        return Err(l
+            .t("Nothing is put aside", "No hay nada guardado aparte")
+            .into());
+    }
+    Ok(Response {
+        blocks: vec![PreviewBlock::Choices { items }],
+        ..Default::default()
+    })
 }
 
 fn lines_of(text: &str) -> Vec<Vec<String>> {

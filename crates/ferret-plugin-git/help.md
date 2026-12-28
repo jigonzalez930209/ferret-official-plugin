@@ -22,7 +22,7 @@ The history of your project, its branches and what you have changed, without the
 ## Saving your work
 
 1. Select the files and choose **Git: Stage**.
-2. In the empty space, choose **Commit…** and write what you did.
+2. In the empty space, choose **Commit…** and write what you did. To commit only some files, select them and choose **Git: Commit Only This…**
 3. **Push** sends it to the server. **Pull** brings what others did.
 
 ## The graph
@@ -38,7 +38,7 @@ Right-click a file for **Git: Show Changes**, **Git: History** and **Git: Who Ch
 
 ## If something goes wrong
 
-- **You have changes and cannot switch branch**: commit them, or use **Put Changes Aside** and later **Bring Changes Back**.
+- **You have changes and cannot switch branch**: commit them, or use **Put Changes Aside** and later **Bring Changes Back**. With several things put aside, **Choose What to Bring Back** shows them with their files.
 - **A merge has conflicts**: fix the files marked with `!`, stage them and commit. **Abort** goes back to how it was before.
 - **It cannot sign in**: it never asks for passwords. Use an SSH key in the agent, or the credential helper of Git.
 
