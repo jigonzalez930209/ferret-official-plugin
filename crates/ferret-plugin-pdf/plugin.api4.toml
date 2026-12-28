@@ -1,11 +1,11 @@
-# For Ferret 0.32 or newer. Older ones read plugin.api3.toml or plugin.toml.
+# For Ferret 0.33 or newer. Older ones read plugin.api3.toml or plugin.toml.
 api = 4
 id = "official-pdf"
 name = "PDF"
 version = "0.10.0"
 description = "Shows the pages of a PDF, and merges, splits, turns, shrinks and protects PDFs."
 command = ["ferret-plugin-pdf"]
-requires = ["previewers", "blocks", "frames", "pages", "actions", "input", "result-actions", "session", "lazy-pages"]
+requires = ["previewers", "blocks", "frames", "pages", "actions", "input", "result-actions", "session", "lazy-pages", "forms"]
 session = true
 permissions = ["write"]
 
@@ -70,6 +70,53 @@ titles = { es = "Ordenar las páginas" }
 when = "result"
 icon = "layout-grid"
 timeout_secs = 300
+
+# Asked by the window where the form is filled in (Ferret 0.34.1).
+[[actions]]
+id = "fill"
+title = "Fill in the Form"
+titles = { es = "Rellenar el formulario" }
+when = "result"
+icon = "square-pen"
+timeout_secs = 300
+
+[[actions]]
+id = "signatures"
+title = "Check the Signatures"
+titles = { es = "Comprobar las firmas" }
+when = "result"
+icon = "badge-check"
+timeout_secs = 120
+
+[[actions]]
+id = "pictures"
+title = "Save the Pages as Pictures…"
+titles = { es = "Guardar las páginas como imágenes…" }
+when = "result"
+icon = "image"
+timeout_secs = 600
+
+[[actions.fields]]
+id = "pages"
+type = "page_range"
+label = "Pages"
+labels = { es = "Páginas" }
+required = false
+
+[[actions.fields]]
+id = "format"
+type = "select"
+label = "Kind"
+labels = { es = "Tipo" }
+options = [{ id = "png", label = "PNG, without losing anything", labels = { es = "PNG, sin perder nada" } }, { id = "jpg", label = "JPG, smaller", labels = { es = "JPG, más pequeña" } }]
+
+[[actions.fields]]
+id = "size"
+type = "select"
+label = "Size"
+labels = { es = "Tamaño" }
+options = [{ id = "96", label = "For the screen (96 dpi)", labels = { es = "Para la pantalla (96 ppp)" } }, { id = "150", label = "To read (150 dpi)", labels = { es = "Para leer (150 ppp)" } }, { id = "300", label = "To print (300 dpi)", labels = { es = "Para imprimir (300 ppp)" } }]
+value = "150"
 
 [[actions]]
 id = "split"

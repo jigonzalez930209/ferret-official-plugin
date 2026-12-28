@@ -101,11 +101,11 @@ pub fn inherited(doc: &Document, page: ObjectId, key: &[u8]) -> Option<Object> {
 }
 
 /// The dictionary a value is, itself or by reference.
-fn dict_of<'a>(doc: &'a Document, value: Option<&'a Object>) -> Option<&'a Dictionary> {
+pub fn dict_of<'a>(doc: &'a Document, value: Option<&'a Object>) -> Option<&'a Dictionary> {
     doc.dereference(value?).ok()?.1.as_dict().ok()
 }
 
-fn array_of<'a>(doc: &'a Document, value: Option<&'a Object>) -> &'a [Object] {
+pub fn array_of<'a>(doc: &'a Document, value: Option<&'a Object>) -> &'a [Object] {
     value
         .and_then(|v| doc.dereference(v).ok())
         .and_then(|(_, v)| v.as_array().ok())
@@ -420,7 +420,7 @@ fn outlines(doc: &mut Document, chapters: Vec<(String, ObjectId, Option<Outline>
 }
 
 /// A text of any language.
-fn text(s: &str) -> Object {
+pub fn text(s: &str) -> Object {
     let utf16 = std::iter::once(0xFEFF).chain(s.encode_utf16());
     Object::String(
         utf16.flat_map(u16::to_be_bytes).collect(),

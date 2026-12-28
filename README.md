@@ -6,10 +6,11 @@ Official native plugins for [Ferret](https://github.com/jigonzalez930209/ferret)
 
 | Plugin | ID | Supported Formats |
 | --- | --- | --- |
-| Document Preview | `official-docs` | `.docx`, `.doc`, `.odt`, `.fodt`, `.rtf`, page by page |
+| Document Preview | `official-docs` | `.docx`, `.doc`, `.odt`, `.fodt`, `.rtf`, page by page, and PDFs of them and of Markdown |
+| Diagrams | `official-diagram` | `.drawio`, `.excalidraw`, `.mmd` (Mermaid), `.dot` (Graphviz), and pictures of them |
 | SVG & Animated SVG | `official-svg` | `.svg`, `.svgz` (static & SMIL/CSS animated) |
 | Office & Spreadsheets | `official-office` | `.xlsx`, `.xlsm`, `.xls`, `.ods` as visual pages and sortable tables; `.pptx`, `.ppt`, `.odp` as rendered slides |
-| PDF | `official-pdf` | `.pdf`: its pages, and tools to merge, extract, split, turn, shrink, protect and make one from images |
+| PDF | `official-pdf` | `.pdf`: its pages, forms and signatures, and tools to merge, extract, split, turn, shrink, protect and make one from images |
 | Text in Images | `official-ocr` | The text of images and scanned PDFs, read on the computer |
 | Electronic Invoices | `official-bills` | `.xml`, `.xsig` and PDFs with one inside: Facturae, Peppol BIS 3.0, UBL, CII / Factur-X, CFDI, FatturaPA, KSeF, with offline digital signature check and Excel tax summary |
 | Calendars & Contacts | `official-pim` | `.ics`, `.ical`, `.vcs` calendars and `.vcf`, `.vcard` contacts, with export to Excel and CSV |

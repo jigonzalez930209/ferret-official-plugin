@@ -8,7 +8,8 @@ use craft_pdf::interpret::InterpreterSettings;
 use craft_pdf::raster::{Options as RasterOptions, RenderCache, render};
 use craft_pdf::syntax::Pdf;
 use ferret_plugin_sdk::{
-    ImageFrame, PageTextRange, Params, Part, Response, draw_pages, paged_text, tr, write_rgba_png,
+    Fill, ImageFrame, PageTextRange, Params, Part, Response, draw_pages, paged_text, tr,
+    write_rgba_png,
 };
 use image::{DynamicImage, RgbaImage};
 
@@ -26,7 +27,7 @@ const TEXT_AT_ONCE: usize = 4 << 20;
 #[derive(Default)]
 pub struct Reader(Option<Open>);
 
-struct Open {
+pub struct Open {
     path: PathBuf,
     stamp: Option<(u64, SystemTime)>,
     bytes: Arc<Vec<u8>>,
@@ -73,7 +74,7 @@ impl Reader {
 }
 
 impl Open {
-    fn new(path: &Path, lang: &str) -> Result<Self, String> {
+    pub fn new(path: &Path, lang: &str) -> Result<Self, String> {
         let stamp = stamp(path);
         let bytes = fs::read(path).map_err(|e| format!("Cannot read {}: {e}", path.display()))?;
         let bytes = Arc::new(bytes);
@@ -129,14 +130,46 @@ impl Open {
                 })
             })
             .filter(|t| t.chars().any(char::is_alphanumeric));
+        let (fill, signed) = self.form().unwrap_or_default();
         Ok(Response {
             text,
             frames,
             total_pages: Some(sizes.len() as u32),
             page_sizes: sizes,
+            outline: crate::marks::read(&self.pdf),
             arrange: Some("arrange".into()),
+            fill,
+            // Whoever gets a signed document wants to know if it is good.
+            actions: signed.then(|| "signatures".into()).into_iter().collect(),
             ..Default::default()
         })
+    }
+
+    /// The fields that can be filled in. Reading the document in the other way takes longer,
+    /// so only when it has some.
+    fn form(&self) -> Option<(Option<Fill>, bool)> {
+        use craft_pdf::syntax::object::{Array, Dict};
+        let root: Dict<'_> = self.pdf.xref().get(self.pdf.xref().root_id())?;
+        let form = root.get::<Dict<'_>>(b"AcroForm".as_slice())?;
+        let fields = form.get::<Array<'_>>(b"Fields".as_slice())?;
+        fields.raw_iter().next()?;
+        if self.bytes.len() > MOST_TEXT {
+            return None;
+        }
+        // It must not take the pages away when it does not understand something.
+        let read = || {
+            let doc = lopdf::Document::load_mem(&self.bytes).ok()?;
+            let locked = doc.is_encrypted() || doc.was_encrypted();
+            if locked {
+                None
+            } else {
+                Some((
+                    crate::fill::read(&doc, "fill"),
+                    crate::fill::is_signed(&doc),
+                ))
+            }
+        };
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(read)).ok()?
     }
 
     /// Every page or piece asked for, at once. An empty one for what cannot be drawn.
@@ -150,6 +183,29 @@ impl Open {
                 .into_iter()
                 .map(|w| w.join().ok().flatten().unwrap_or_default())
                 .collect()
+        })
+    }
+
+    #[cfg(test)]
+    pub fn pdf(&self) -> &Pdf {
+        &self.pdf
+    }
+
+    pub fn len(&self) -> usize {
+        self.pdf.pages().len()
+    }
+
+    /// A page, from 1, as large as it is on paper with these dots per inch.
+    pub fn at_dpi(&self, page: usize, dpi: f32) -> Result<RgbaImage, String> {
+        const MOST: f32 = 60_000_000.0;
+        let pages = self.pdf.pages();
+        let place = page.checked_sub(1).and_then(|i| pages.get(i));
+        let (w, h) = place.ok_or("There is no such page")?.render_dimensions();
+        let by = (dpi / 72.0).min((MOST / (w * h).max(1.0)).sqrt());
+        self.picture(&Part {
+            page: page as u32,
+            width: (w * by).round().max(1.0) as u32,
+            area: None,
         })
     }
 
@@ -238,7 +294,7 @@ impl Open {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
     use ferret_plugin_sdk::Host;
     use image::GenericImageView;

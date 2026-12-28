@@ -60,6 +60,23 @@ pub fn run(b: &mut Bench) {
         let ok = page.is_some_and(|(w, _)| w == 300);
         b.check(ok, format!("the first page is {page:?}"));
     }
+    if id == "official-diagram" {
+        let two = b.sample("sample.drawio", "Hojas.drawio");
+        let page = b.page(&two, &ferret_plugins::Options::new(), 2);
+        let ok = page.is_some_and(|(w, _)| w == 300);
+        b.check(ok, format!("the second sheet is {page:?}"));
+        let wrong = b.write("mal.mmd", "flowchart TD\n  A[kiwi");
+        match b.preview(&wrong) {
+            Ok(answer) => b.says("a diagram with a mistake", &answer, "A[kiwi"),
+            Err(e) => b.check(false, format!("a diagram with a mistake: {e}")),
+        }
+    }
+    if id == "official-docs" {
+        let word = b.sample("sample.docx", "Páginas.docx");
+        let page = b.page(&word, &ferret_plugins::Options::new(), 1);
+        let ok = page.is_some_and(|(w, _)| w == 300);
+        b.check(ok, format!("the first page is {page:?}"));
+    }
     if id == "official-comic" {
         for (ext, layout) in [("cbz", "single"), ("cb7", "spread")] {
             let comic = b.sample(&format!("sample.{ext}"), &format!("Páginas.{ext}"));
@@ -115,7 +132,7 @@ fn good(b: &mut Bench, id: &str, ext: &str, answer: &Response) {
     }
     let drawn = match id {
         "official-svg" | "official-font" | "official-raw" | "official-psd" | "official-pdf"
-        | "official-docs" | "official-cad" => 1,
+        | "official-docs" | "official-cad" | "official-diagram" => 1,
         "official-comic" => 2,
         "official-micro" if ext.starts_with("tif") => 3,
         "official-micro" => 2,

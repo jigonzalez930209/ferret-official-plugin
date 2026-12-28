@@ -61,6 +61,14 @@ inputs = { es = "Páginas que sobran, por ejemplo 2, 7-9" }
 timeout_secs = 300
 
 [[actions]]
+id = "signatures"
+title = "Check the Signatures"
+titles = { es = "Comprobar las firmas" }
+when = "result"
+icon = "badge-check"
+timeout_secs = 120
+
+[[actions]]
 id = "split"
 title = "One File per Page"
 titles = { es = "Un archivo por página" }

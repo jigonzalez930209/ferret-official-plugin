@@ -2,8 +2,11 @@
 
 //! PDFs: their pages as pictures, and tools to merge, split, turn, shrink and protect them.
 
+mod fill;
+mod marks;
 mod pages;
 mod shrink;
+mod signed;
 mod tools;
 mod view;
 

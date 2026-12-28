@@ -69,6 +69,7 @@ two-face = { version = "0.5", default-features = false, features = ["syntect-def
 # The engines of WordCraft and DeckCraft draw the pages and the slides.
 wordcraft-doc = { git = "https://github.com/storytold/wordcraft", rev = "a780b8a32d4413d279cd459e3bdc757820972c23" }
 wordcraft-engine = { git = "https://github.com/storytold/wordcraft", rev = "a780b8a32d4413d279cd459e3bdc757820972c23" }
+wordcraft-geom = { git = "https://github.com/storytold/wordcraft", rev = "a780b8a32d4413d279cd459e3bdc757820972c23" }
 wordcraft-layout = { git = "https://github.com/storytold/wordcraft", rev = "a780b8a32d4413d279cd459e3bdc757820972c23" }
 wordcraft-render = { git = "https://github.com/storytold/wordcraft", rev = "a780b8a32d4413d279cd459e3bdc757820972c23" }
 deckcraft-engine = { git = "https://github.com/storytold/deckcraft", rev = "6e86994b84537b32cf6daa61bbddf52e8db78c38" }
@@ -86,6 +87,7 @@ gridcraft-engine = { git = "https://github.com/storytold/gridcraft", rev = "9d1b
 gridcraft-model = { git = "https://github.com/storytold/gridcraft", rev = "9d1b49a5773fcba1ecaa170127b81a2bbbef01a8" }
 gridcraft-pdf = { git = "https://github.com/storytold/gridcraft", rev = "9d1b49a5773fcba1ecaa170127b81a2bbbef01a8" }
 craft-pdf = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4", features = ["raster"] }
+craft-pkcs7 = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }
 
 [profile.dev]
 incremental = false

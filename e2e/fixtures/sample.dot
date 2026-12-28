@@ -1,0 +1,4 @@
+digraph fruit {
+  kiwi [shape=box];
+  kiwi -> shop [label="yes"];
+}

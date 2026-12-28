@@ -1,0 +1,30 @@
+# Diagrams
+
+See a diagram without the program it was made with, and save it as a picture.
+
+## What you see
+
+The whole drawing, always sharp however much you enlarge it: <kbd>Ctrl</kbd> and the wheel, or <kbd>Shift</kbd>+<kbd>Space</kbd> for the whole window.
+
+| File | From |
+|---|---|
+| `.drawio`, `.dio` | draw.io (diagrams.net), with all its sheets |
+| `.excalidraw` | Excalidraw |
+| `.mmd`, `.mermaid` | Mermaid: flows, sequences, classes, plans, mind maps and the rest |
+| `.dot`, `.gv` | Graphviz |
+
+The button **Contents** goes to each sheet of a draw.io file, and the search finds the words of the drawing.
+
+When a written diagram has a mistake, you see what is wrong and the text, to correct it.
+
+## Save it as a picture
+
+Right-click the file and choose **Save as a Picture (PNG)** or **Save as SVG**. The new file is next to the diagram; with several sheets, there is one for each.
+
+## Good to know
+
+- **It only looks.** To change a diagram, open it with its program.
+- Of draw.io, the drawings of its libraries (Amazon, Cisco…) are seen as a box with their color.
+- Of Graphviz, the least common shapes are seen as a circle.
+- Nothing is brought from the internet: a picture that is only linked is not seen.
+- Older Word templates also end in `.dot`: those are not diagrams.
