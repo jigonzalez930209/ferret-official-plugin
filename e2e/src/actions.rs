@@ -14,7 +14,9 @@ pub fn run(b: &mut Bench) {
         "official-assistant" => crate::talker::run(b),
         "official-bills" => bills(b),
         "official-compare" => compare(b),
+        "official-diagram" => diagram(b),
         "official-docker" => docker(b),
+        "official-docs" => docs(b),
         "official-encrypt" => encrypt(b),
         "official-git" => git(b),
         "official-media" => media(b),
@@ -139,6 +141,40 @@ fn compare(b: &mut Bench) {
     );
 }
 
+fn diagram(b: &mut Bench) {
+    for ext in ["drawio", "dio", "excalidraw", "mmd", "mermaid", "dot", "gv"] {
+        // Each sheet is a picture: they are tried in a folder of their own.
+        let inside = format!("{ext}/Plano ñ.{ext}");
+        let file = b.write(&inside, "");
+        let sample = b.sample(&format!("sample.{ext}"), &format!("de {ext}"));
+        std::fs::rename(sample, &file).expect("a sample");
+        let folder = file.parent().expect("a folder").to_owned();
+        let sheets = if matches!(ext, "drawio" | "dio") {
+            2
+        } else {
+            1
+        };
+        for (action, start) in [("png", &b"\x89PNG"[..]), ("svg", &b"<"[..])] {
+            let before = crate::bench::names(&folder);
+            b.act(action, &[&file], "");
+            let after = crate::bench::names(&folder);
+            let new: Vec<_> = after.difference(&before).collect();
+            let good = |n: &&String| {
+                std::fs::read(folder.join(n)).is_ok_and(|f| f.starts_with(start) && f.len() > 200)
+            };
+            let ok = new.len() == sheets && new.iter().all(good);
+            b.check(ok, format!("{action} of .{ext} made {new:?}"));
+        }
+    }
+}
+
+fn docs(b: &mut Bench) {
+    for ext in ["docx", "doc", "odt", "fodt", "rtf", "md", "markdown"] {
+        let file = b.sample(&format!("sample.{ext}"), &format!("Carta {ext}.{ext}"));
+        b.makes("pdf", &[&file], "", PDF);
+    }
+}
+
 fn encrypt(b: &mut Bench) {
     let password = "una contraseña larga";
     let file = b.write("carta.txt", "a secret about the kiwi");
@@ -215,6 +251,9 @@ fn pdf(b: &mut Bench) {
     b.says("the merged PDF", &shown, "3");
     b.makes("extract", &[&all], "1, 3", PDF);
     b.makes("remove", &[&all], "2", PDF);
+    let ordered = b.makes("arrange", &[&all], "3,1@90", PDF);
+    let shown = b.act("tools", &[&ordered], "");
+    b.says("the PDF in another order", &shown, "2");
     b.makes("split", &[&all], "", b"");
     b.makes("rotate-right", &[&one], "", PDF);
     b.makes("rotate-left", &[&one], "", PDF);
@@ -234,9 +273,60 @@ fn pdf(b: &mut Bench) {
         "it shows a PDF with a password",
     );
     b.makes("unlock", &[&locked], "a password", PDF);
+    #[cfg(feature = "forms")]
+    pdf_forms(b);
     for ext in IMAGES {
         let path = b.sample(&format!("sample.{ext}"), &format!("imagen {ext}.{ext}"));
         b.makes("from-images", &[&path], "", PDF);
+    }
+}
+
+#[cfg(feature = "forms")]
+fn pdf_forms(b: &mut Bench) {
+    let folder = b.work.clone();
+    let new = |b: &mut Bench, action: &str, path: &Path, fields: &[(&str, &str)]| {
+        let before = crate::bench::names(&folder);
+        b.act_form(action, path, fields);
+        let after = crate::bench::names(&folder);
+        let new: Vec<_> = after.difference(&before).cloned().collect();
+        b.check(new.len() == 1, format!("{action} made {new:?}"));
+        folder.join(new.first().map_or("nothing", |n| n.as_str()))
+    };
+    let form = b.sample("form.pdf", "Solicitud ñ.pdf");
+    // The field is the object 5 of the document.
+    let filled = new(b, "fill", &form, &[("5-0", "Kiwi Peña")]);
+    let written = std::fs::read(&filled).unwrap_or_default();
+    b.check(
+        written.starts_with(PDF),
+        "the form that is filled in is not a PDF",
+    );
+    let mut look = |path: &Path| {
+        let frame = b.preview(path).ok()?.frames.into_iter().next()?;
+        let picture = std::fs::read(&frame.path).ok();
+        let _ = std::fs::remove_file(&frame.path);
+        picture
+    };
+    let (before, after) = (look(&form), look(&filled));
+    let ok = after.is_some() && before != after;
+    b.check(ok, "what was written in the form is not seen");
+    let many = b.sample("sample.pdf", "Láminas.pdf");
+    let pictures = new(
+        b,
+        "pictures",
+        &many,
+        &[("pages", "1"), ("format", "png"), ("size", "150")],
+    );
+    b.check(pictures.exists(), "there are no pictures of the pages");
+    for (sample, good) in [("signed.pdf", true), ("changed.pdf", false)] {
+        let file = b.sample(sample, &format!("Firmado {sample}"));
+        let shown = b.act("signatures", &[&file], "");
+        let says = said(&shown).to_lowercase();
+        b.check(
+            !says.is_empty(),
+            format!("{sample}: it says nothing of its signature"),
+        );
+        let valid = !says.contains("not valid");
+        b.check(valid == good, format!("{sample}: {says}"));
     }
 }
 

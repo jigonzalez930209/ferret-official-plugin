@@ -1,0 +1,66 @@
+{
+ "type": "excalidraw",
+ "version": 2,
+ "elements": [
+  {
+   "x": 0,
+   "y": 0,
+   "width": 200,
+   "height": 90,
+   "strokeColor": "#1e1e1e",
+   "strokeWidth": 2,
+   "roughness": 1,
+   "seed": 3,
+   "id": "a",
+   "type": "rectangle",
+   "backgroundColor": "#b2f2bb",
+   "fillStyle": "hachure",
+   "roundness": {
+    "type": 3
+   }
+  },
+  {
+   "x": 70,
+   "y": 32,
+   "width": 60,
+   "height": 25,
+   "strokeColor": "#1e1e1e",
+   "strokeWidth": 2,
+   "roughness": 1,
+   "seed": 3,
+   "id": "b",
+   "type": "text",
+   "text": "kiwi",
+   "fontSize": 20,
+   "fontFamily": 5,
+   "textAlign": "center"
+  },
+  {
+   "x": 210,
+   "y": 45,
+   "width": 120,
+   "height": 40,
+   "strokeColor": "#1e1e1e",
+   "strokeWidth": 2,
+   "roughness": 1,
+   "seed": 3,
+   "id": "c",
+   "type": "arrow",
+   "points": [
+    [
+     0,
+     0
+    ],
+    [
+     120,
+     40
+    ]
+   ],
+   "endArrowhead": "arrow"
+  }
+ ],
+ "appState": {
+  "viewBackgroundColor": "#ffffff"
+ },
+ "files": {}
+}

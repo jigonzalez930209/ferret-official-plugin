@@ -7,10 +7,12 @@ license.workspace = true
 
 [dependencies]
 ferret-plugin-sdk.workspace = true
-craft-pdf.workspace = true
+craft-pdf = { workspace = true, features = ["crypt", "fonts"] }
+craft-pkcs7.workspace = true
 image = { workspace = true, features = ["jpeg", "webp", "bmp", "tiff", "gif"] }
 lopdf.workspace = true
 rand = "0.10"
+serde_json.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

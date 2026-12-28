@@ -9,6 +9,8 @@ license.workspace = true
 ferret-plugin-sdk.workspace = true
 zip.workspace = true
 roxmltree.workspace = true
+base64.workspace = true
+encoding_rs.workspace = true
 image.workspace = true
 
 [dev-dependencies]

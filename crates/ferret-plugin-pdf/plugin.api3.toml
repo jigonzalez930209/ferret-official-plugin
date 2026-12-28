@@ -2,7 +2,7 @@
 api = 3
 id = "official-pdf"
 name = "PDF"
-version = "0.8.1"
+version = "0.10.0"
 description = "Shows the pages of a PDF, and merges, splits, turns, shrinks and protects PDFs."
 command = ["ferret-plugin-pdf"]
 requires = ["previewers", "blocks", "frames", "pages", "actions", "input", "result-actions"]
@@ -59,6 +59,14 @@ icon = "file-minus"
 input = "Pages to take away, for example 2, 7-9"
 inputs = { es = "Páginas que sobran, por ejemplo 2, 7-9" }
 timeout_secs = 300
+
+[[actions]]
+id = "signatures"
+title = "Check the Signatures"
+titles = { es = "Comprobar las firmas" }
+when = "result"
+icon = "badge-check"
+timeout_secs = 120
 
 [[actions]]
 id = "split"

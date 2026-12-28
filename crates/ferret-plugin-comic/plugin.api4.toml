@@ -1,0 +1,25 @@
+# For Ferret 0.32 or newer. Older versions read plugin.toml.
+api = 4
+id = "official-comic"
+name = "Comic Books"
+version = "0.10.0"
+description = "Shows every page of CBZ, CBR and CB7 comics, alone or two at a time."
+command = ["ferret-plugin-comic"]
+requires = ["previewers", "frames", "pages", "session", "lazy-pages", "controls"]
+session = true
+
+[[previewers]]
+extensions = ["cbz", "cbr", "cb7"]
+lazy_pages = true
+
+[[previewers.controls]]
+id = "layout"
+type = "choice"
+label = "Pages"
+labels = { es = "Páginas" }
+value = "single"
+options = [
+    { id = "single", label = "One at a time", labels = { es = "De una en una" } },
+    { id = "spread", label = "Two at a time", labels = { es = "De dos en dos" } },
+    { id = "manga", label = "Two, from right to left", labels = { es = "De dos en dos, de derecha a izquierda" } },
+]

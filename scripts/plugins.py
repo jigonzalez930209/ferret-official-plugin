@@ -25,6 +25,7 @@ import urllib.request
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 REPO = os.environ.get("GITHUB_REPOSITORY", "jigonzalez930209/ferret-official-plugin")
 PUBLISHED = ROOT / "published" / "plugins.json"
+FETCHED = []
 PLATFORMS = {"linux-x86_64": "tar.gz", "windows-x86_64": "zip"}
 # Every plugin has it. What it gains does not change those published, so it asks for no
 # new versions; what does (a repair in it) needs the version of the plugins to go up.
@@ -48,7 +49,8 @@ def fetch(url):
 
 def published():
     """The last catalog, by plugin, and the tag it came with."""
-    if not PUBLISHED.is_file():
+    # One from the last time may be old: only the jobs of a run share it.
+    if not (PUBLISHED.is_file() and (FETCHED or "GITHUB_ACTIONS" in os.environ)):
         base = f"https://github.com/{REPO}/releases/latest/download/plugins.json"
         catalog, signature = fetch(base), bytes.fromhex(fetch(base + ".sig").decode().strip())
         key = bytes.fromhex((ROOT / "packaging/plugin-key.pub").read_text().strip())
@@ -63,6 +65,7 @@ def published():
                 check=True, stdout=subprocess.DEVNULL)
         PUBLISHED.parent.mkdir(exist_ok=True)
         PUBLISHED.write_bytes(catalog)
+        FETCHED.append(True)
     plugins = {p["id"]: p for p in json.loads(PUBLISHED.read_text())["plugins"]}
     tags = {a["url"].split("/")[-2] for p in plugins.values() for a in p["assets"].values()}
     if len(tags) != 1:

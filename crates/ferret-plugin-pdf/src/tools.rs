@@ -11,16 +11,19 @@ use lopdf::{
 };
 use rand::RngExt as _;
 
+use crate::fill::Wrong;
 use crate::pages::{self, Builder, inherited};
 use crate::shrink;
 
 /// The buttons, as they are in the manifest.
 const FOR_ONE: &[&str] = &[
+    "signatures",
     "extract",
     "remove",
     "split",
     "rotate-right",
     "rotate-left",
+    "pictures",
     "compress",
     "protect",
     "unlock",
@@ -40,10 +43,14 @@ pub fn run(params: &Params) -> Result<Response, String> {
         _ => Err(tr(lang, "Select only one PDF", "Selecciona un solo PDF").to_owned()),
     };
     match params.action.as_str() {
-        "tools" => Ok(tools(&paths, lang)),
+        "tools" => Ok(tools(&paths, params.ferret.can("forms"), lang)),
         "merge" => merge(&paths, lang),
         "extract" => take(one()?, input, true, lang),
         "remove" => take(one()?, input, false, lang),
+        "arrange" => arrange(one()?, input, lang),
+        "signatures" => signatures(one()?, lang),
+        "pictures" => pictures(one()?, params),
+        "fill" => fill_in(one()?, &params.form, lang),
         "split" => split(one()?, lang),
         "rotate-right" => each(&paths, lang, |p| rotate(p, 90, lang)),
         "rotate-left" => each(&paths, lang, |p| rotate(p, 270, lang)),
@@ -56,12 +63,15 @@ pub fn run(params: &Params) -> Result<Response, String> {
 }
 
 /// The documents chosen, in the order they would be merged, and what can be done.
-fn tools(paths: &[PathBuf], lang: &str) -> Response {
-    let mut locked = false;
+fn tools(paths: &[PathBuf], forms: bool, lang: &str) -> Response {
+    let (mut locked, mut signed) = (false, false);
     let rows = paths.iter().map(|p| {
         let size = std::fs::metadata(p).map_or(0, |m| m.len());
         let pages = match load(p, lang) {
-            Ok(doc) => pages::pages(&doc).len().to_string(),
+            Ok(doc) => {
+                signed = crate::fill::is_signed(&doc);
+                pages::pages(&doc).len().to_string()
+            }
             Err(Failure::Locked(_)) => {
                 locked = true;
                 tr(lang, "password", "con contraseña").to_owned()
@@ -99,7 +109,17 @@ fn tools(paths: &[PathBuf], lang: &str) -> Response {
     let actions = match (many, locked) {
         (true, _) => FOR_MANY.to_vec(),
         (false, true) => vec!["unlock"],
-        (false, false) => FOR_ONE.iter().copied().filter(|a| *a != "unlock").collect(),
+        (false, false) => FOR_ONE
+            .iter()
+            .copied()
+            .filter(|a| match *a {
+                "unlock" => false,
+                "signatures" => signed,
+                // It asks with a form.
+                "pictures" => forms,
+                _ => true,
+            })
+            .collect(),
     };
     Response {
         blocks: vec![table, PreviewBlock::note(note)],
@@ -262,6 +282,182 @@ fn take(path: &Path, input: &str, keep: bool, lang: &str) -> Result<Response, St
     Ok(saved(&file, lang))
 }
 
+/// The pages in the order chosen in the window of Ferret: `3,1-2@90` is the third page, and
+/// the first two turned to the right.
+fn arrange(path: &Path, input: &str, lang: &str) -> Result<Response, String> {
+    let doc = load(path, lang)?;
+    let all = pages::pages(&doc);
+    let mut chosen = Vec::new();
+    let mut turns = Vec::new();
+    for item in input.split(',') {
+        let (numbers, turn) = item.split_once('@').unwrap_or((item, "0"));
+        let turn = turn.parse().ok().filter(|t: &i64| t % 90 == 0);
+        let numbers = pages::parse(numbers, all.len());
+        let (Some(numbers), Some(turn)) = (numbers, turn) else {
+            let why = tr(
+                lang,
+                "The document has changed. Open it again",
+                "El documento ha cambiado. Ábrelo otra vez",
+            );
+            return Err(why.into());
+        };
+        turns.resize(turns.len() + numbers.len(), turn);
+        chosen.extend(numbers.iter().map(|n| all[n - 1]));
+    }
+    let mut out = Builder::new();
+    out.add(&doc, &chosen, Some(""))?;
+    let mut new = out.finish();
+    for (page, turn) in pages::pages(&new).into_iter().zip(turns) {
+        turn_page(&mut new, page, turn);
+    }
+    let file = beside(path, tr(lang, "arranged", "ordenado"));
+    write(&mut new, &file)?;
+    Ok(saved(&file, lang))
+}
+
+fn signatures(path: &Path, lang: &str) -> Result<Response, String> {
+    let doc = load(path, lang)?;
+    let file = std::fs::read(path).map_err(|e| format!("{}: {e}", name(path)))?;
+    let blocks = crate::signed::report(&doc, &file, lang);
+    let none = || tr(lang, "Nobody has signed it", "Nadie lo ha firmado");
+    Ok(Response {
+        blocks: blocks.unwrap_or_else(|| vec![PreviewBlock::text(none())]),
+        ..Default::default()
+    })
+}
+
+/// The pages as pictures: a file, or a folder with several.
+fn pictures(path: &Path, params: &Params) -> Result<Response, String> {
+    let lang = params.ferret.language.as_str();
+    let doc = crate::view::Open::new(path, lang)?;
+    let total = doc.len();
+    let ranges = params.form.get("pages").and_then(|p| p.as_array());
+    let mut pages: Vec<usize> = Vec::new();
+    for range in ranges.into_iter().flatten() {
+        let end = |i: usize| range.get(i).and_then(serde_json::Value::as_u64);
+        let first = end(0).unwrap_or(1) as usize;
+        let last = end(1).map_or(total, |n| n as usize);
+        if first < 1 || last > total || first > last {
+            return Err(match lang {
+                "es" => format!("Páginas no válidas: hay {total}"),
+                _ => format!("Those pages are not valid: there are {total}"),
+            });
+        }
+        pages.extend(first..=last);
+    }
+    if pages.is_empty() {
+        pages = (1..=total).collect();
+    }
+    pages.sort_unstable();
+    pages.dedup();
+    if pages.len() > MAX_SPLIT {
+        return Err(match lang {
+            "es" => format!("Son más de {MAX_SPLIT} páginas: elige menos"),
+            _ => format!("There are more than {MAX_SPLIT} pages: choose fewer"),
+        });
+    }
+    let text = |key: &str| params.form.get(key).and_then(|v| v.as_str());
+    let jpeg = text("format") == Some("jpg");
+    let dpi: f32 = text("size").and_then(|s| s.parse().ok()).unwrap_or(150.0);
+    let extension = if jpeg { "jpg" } else { "png" };
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+    let word = tr(lang, "page", "página");
+    let digits = total.to_string().len();
+    let file_of = |page: usize| format!("{stem} {word} {page:0digits$}.{extension}");
+    let draw = |page: usize| -> Result<Vec<u8>, String> {
+        let picture = doc.at_dpi(page, dpi.clamp(20.0, 600.0))?;
+        let mut out = std::io::Cursor::new(Vec::new());
+        let done = if jpeg {
+            let rgb = image::DynamicImage::ImageRgba8(picture).into_rgb8();
+            rgb.write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(
+                &mut out, 90,
+            ))
+        } else {
+            picture.write_to(&mut out, image::ImageFormat::Png)
+        };
+        done.map_err(|e| e.to_string())?;
+        Ok(out.into_inner())
+    };
+    if let [one] = pages[..] {
+        let file = free_name(&path.with_file_name(file_of(one)));
+        save_new(&file, &draw(one)?)?;
+        return Ok(saved(&file, lang));
+    }
+    let what = tr(lang, "pictures", "imágenes");
+    let folder = free_name(&path.with_file_name(format!("{stem} ({what})")));
+    std::fs::create_dir(&folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+    // Several at once, without filling the memory.
+    let workers = std::thread::available_parallelism()
+        .map_or(2, usize::from)
+        .clamp(1, 4);
+    let many = pages.len();
+    for (i, some) in pages.chunks(workers).enumerate() {
+        let done = i * workers;
+        params
+            .ferret
+            .progress(Some(done as f32 / many as f32), &format!("{done} / {many}"));
+        std::thread::scope(|scope| {
+            let (draw, file_of, folder) = (&draw, &file_of, &folder);
+            let jobs: Vec<_> = some
+                .iter()
+                .map(|page| {
+                    scope.spawn(move || save_new(&folder.join(file_of(*page)), &draw(*page)?))
+                })
+                .collect();
+            jobs.into_iter()
+                .try_for_each(|j| j.join().map_err(|_| "Cannot draw a page".to_owned())?)
+        })?;
+    }
+    let files = trn(lang, many, ("picture", "pictures"), ("imagen", "imágenes"));
+    Ok(done(format!(
+        "{files} {} {}",
+        tr(lang, "in", "en"),
+        name(&folder)
+    )))
+}
+
+/// What was written in the form, in a copy.
+fn fill_in(
+    path: &Path,
+    values: &std::collections::BTreeMap<String, serde_json::Value>,
+    lang: &str,
+) -> Result<Response, String> {
+    let mut doc = load(path, lang)?;
+    let signed = crate::fill::is_signed(&doc);
+    let foreign = crate::fill::write(&mut doc, values).map_err(|e| match (e, lang) {
+        (Wrong::Gone, _) => tr(
+            lang,
+            "The document has changed. Open it again",
+            "El documento ha cambiado. Ábrelo otra vez",
+        )
+        .to_owned(),
+        (Wrong::Value(label), "es") => format!("«{label}» no admite eso"),
+        (Wrong::Value(label), _) => format!("\"{label}\" does not take that"),
+    })?;
+    let file = beside(path, tr(lang, "filled in", "rellenado"));
+    write(&mut doc, &file)?;
+    let mut done = saved(&file, lang);
+    let more = [
+        (
+            signed,
+            "The copy is not signed any more",
+            "La copia ya no está firmada",
+        ),
+        (
+            foreign,
+            "Some letters are only seen in other PDF readers",
+            "Algunas letras solo se ven en otros lectores de PDF",
+        ),
+    ];
+    for (_, en, es) in more.into_iter().filter(|(on, ..)| *on) {
+        if let Some(message) = &mut done.message {
+            message.push_str(". ");
+            message.push_str(tr(lang, en, es));
+        }
+    }
+    Ok(done)
+}
+
 /// A folder with a file for each page.
 fn split(path: &Path, lang: &str) -> Result<Response, String> {
     let doc = load(path, lang)?;
@@ -299,16 +495,23 @@ fn split(path: &Path, lang: &str) -> Result<Response, String> {
 fn rotate(path: &Path, degrees: i64, lang: &str) -> Result<PathBuf, String> {
     let mut doc = load(path, lang)?;
     for page in pages::pages(&doc) {
-        let now = inherited(&doc, page, b"Rotate")
-            .and_then(|r| doc.dereference(&r).ok()?.1.as_i64().ok());
-        let now = now.unwrap_or(0);
-        if let Ok(page) = doc.get_dictionary_mut(page) {
-            page.set("Rotate", (now + degrees).rem_euclid(360));
-        }
+        turn_page(&mut doc, page, degrees);
     }
     let file = beside(path, tr(lang, "rotated", "girado"));
     write(&mut doc, &file)?;
     Ok(file)
+}
+
+/// More to the right than it was.
+fn turn_page(doc: &mut Document, page: lopdf::ObjectId, degrees: i64) {
+    let now = inherited(doc, page, b"Rotate")
+        .and_then(|r| doc.dereference(&r).ok()?.1.as_i64().ok())
+        .unwrap_or(0);
+    if degrees != 0
+        && let Ok(page) = doc.get_dictionary_mut(page)
+    {
+        page.set("Rotate", (now + degrees).rem_euclid(360));
+    }
 }
 
 fn compress(paths: &[PathBuf], lang: &str) -> Result<Response, String> {
@@ -604,6 +807,17 @@ mod tests {
         run(&params)
     }
 
+    #[test]
+    fn what_can_be_done_with_a_signed_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let pdf = sample(dir.path(), "a.pdf", 1);
+        let has = |r: &Response, what: &str| r.actions.iter().any(|a| a == what);
+        let tools = act("tools", &[&pdf], "").unwrap();
+        assert!(!has(&tools, "signatures") && !has(&tools, "pictures"));
+        let none = act("signatures", &[&pdf], "").unwrap();
+        assert!(format!("{:?}", none.blocks).contains("Nobody"));
+    }
+
     /// Width and turn of each page, as another program reads them.
     fn widths(path: &Path) -> Vec<i64> {
         // It can be shown, too.
@@ -694,6 +908,78 @@ mod tests {
         let folder = dir.path().join("a (pages)");
         assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 12);
         assert_eq!(widths(&folder.join("a 03.pdf")), [102]);
+    }
+
+    #[test]
+    fn pages_as_pictures() {
+        let dir = tempfile::tempdir().unwrap();
+        let pdf = sample(dir.path(), "a.pdf", 12);
+        let act = |form: serde_json::Value| {
+            let mut params = Params {
+                action: "pictures".into(),
+                paths: vec![pdf.clone()],
+                form: serde_json::from_value(form).unwrap(),
+                ..Default::default()
+            };
+            params.ferret.language = "en".into();
+            run(&params).map(|r| r.message.unwrap())
+        };
+        let one = act(serde_json::json!({"pages": [[2, 2]], "format": "jpg", "size": "72"}));
+        assert_eq!(one.unwrap(), "Saved as a page 02.jpg");
+        // The page is turned.
+        let size = image::image_dimensions(dir.path().join("a page 02.jpg")).unwrap();
+        assert_eq!(size, (200, 101));
+        let some =
+            act(serde_json::json!({"pages": [[11, null], [1, 1]], "format": "png", "size": "144"}));
+        assert_eq!(some.unwrap(), "3 pictures in a (pictures)");
+        let made = dir.path().join("a (pictures)");
+        assert_eq!(std::fs::read_dir(&made).unwrap().count(), 3);
+        let size = image::image_dimensions(made.join("a page 12.png")).unwrap();
+        assert_eq!(size, (400, 222));
+        assert!(act(serde_json::json!({"pages": [[13, 13]]})).is_err());
+    }
+
+    #[test]
+    fn pages_in_the_order_of_the_window() {
+        let dir = tempfile::tempdir().unwrap();
+        let pdf = sample(dir.path(), "a.pdf", 5);
+        // A link by name, as those of LaTeX, and a bookmark: they go on going to their page.
+        let mut doc = Document::load(&pdf).unwrap();
+        let first = pages::pages(&doc)[0];
+        let names = dictionary! { "Names" => vec![
+            Object::string_literal("start"), vec![first.into(), "Fit".into()].into(),
+        ] };
+        let names = dictionary! { "Dests" => names };
+        doc.catalog_mut().unwrap().set("Names", names);
+        doc.save(&pdf).unwrap();
+        let r = act("arrange", &[&pdf], "5,1-2@90,4").unwrap();
+        assert_eq!(r.message.unwrap(), "Saved as a (arranged).pdf");
+        let file = dir.path().join("a (arranged).pdf");
+        assert_eq!(widths(&file), [104, 100, 101, 103]);
+        let doc = Document::load(&file).unwrap();
+        let ids = pages::pages(&doc);
+        let turn = |i: usize| {
+            inherited(&doc, ids[i], b"Rotate")
+                .unwrap()
+                .as_i64()
+                .unwrap()
+        };
+        // All of them were turned 90 by their parent.
+        assert_eq!([turn(0), turn(1), turn(2), turn(3)], [90, 180, 180, 90]);
+        let catalog = doc.catalog().unwrap();
+        let place = catalog.get(b"Names").unwrap().as_dict().unwrap();
+        let place = place.get(b"Dests").unwrap().as_dict().unwrap();
+        let place = place.get(b"Names").unwrap().as_array().unwrap()[1]
+            .as_array()
+            .unwrap();
+        assert_eq!(place[0].as_reference().unwrap(), ids[1]);
+        let marks = catalog.get(b"Outlines").unwrap().as_reference().unwrap();
+        let mark = doc.get_dictionary(marks).unwrap().get(b"First").unwrap();
+        let mark = doc.get_dictionary(mark.as_reference().unwrap()).unwrap();
+        assert_eq!(mark.get(b"Title").unwrap().as_str().unwrap(), b"Start");
+        for bad in ["", "6", "1@45", "1@x"] {
+            assert!(act("arrange", &[&pdf], bad).is_err(), "{bad}");
+        }
     }
 
     #[test]

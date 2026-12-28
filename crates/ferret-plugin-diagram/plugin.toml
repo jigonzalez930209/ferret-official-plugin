@@ -1,0 +1,27 @@
+api = 2
+id = "official-diagram"
+name = "Diagrams"
+version = "0.10.0"
+description = "Shows diagrams of draw.io, Excalidraw, Mermaid and Graphviz, and saves them as pictures."
+command = ["ferret-plugin-diagram"]
+requires = ["previewers", "blocks", "frames", "actions"]
+permissions = ["write"]
+
+[[previewers]]
+extensions = ["drawio", "dio", "excalidraw", "mmd", "mermaid", "dot", "gv"]
+
+[[actions]]
+id = "png"
+title = "Save as a Picture (PNG)"
+titles = { es = "Guardar como imagen (PNG)" }
+when = "file"
+extensions = ["drawio", "dio", "excalidraw", "mmd", "mermaid", "dot", "gv"]
+icon = "image-down"
+
+[[actions]]
+id = "svg"
+title = "Save as SVG"
+titles = { es = "Guardar como SVG" }
+when = "file"
+extensions = ["drawio", "dio", "excalidraw", "mmd", "mermaid", "dot", "gv"]
+icon = "pen-tool"

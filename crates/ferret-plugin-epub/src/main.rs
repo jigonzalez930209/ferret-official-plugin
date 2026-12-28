@@ -1,96 +1,164 @@
+//! Books: the cover, what they say of themselves and the text of each chapter.
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
-use std::fs::File;
-use std::path::Path;
+mod epub;
+mod fb2;
 
 use ferret_plugin_sdk::{
-    PreviewBlock, Response, html, image_frame, read_limited, run_preview_plugin,
+    Control, ControlKind, ControlOption, OptionValue, Params, PreviewBlock, Response, image_frame,
+    run_plugin, tr,
 };
-use zip::ZipArchive;
 
-const MAX_BLOCKS: usize = 80;
-const MAX_CHAPTERS: usize = 12;
-/// Text after which the preview has shown enough pages.
+/// The most that is shown of a chapter.
+const MAX_BLOCKS: usize = 3000;
+/// The most of the beginning of the book.
+const BEGINNING: usize = 80;
+/// Text after which the beginning has shown enough pages.
 const MIN_LETTERS: usize = 1500;
+const START: &str = "start";
+
+#[derive(Default)]
+struct Book {
+    title: Option<String>,
+    author: Option<String>,
+    publisher: Option<String>,
+    language: Option<String>,
+    cover: Option<Vec<u8>>,
+    chapters: Vec<Chapter>,
+}
+
+struct Chapter {
+    title: String,
+    /// How many chapters it is inside of.
+    depth: usize,
+}
 
 fn main() {
-    run_preview_plugin(render);
+    run_plugin(&["preview/render"], |_, params| render(params));
 }
 
-fn render(path: &Path, _dark: bool) -> Result<Response, String> {
-    let file = File::open(path).map_err(|e| format!("Cannot read {}: {e}", path.display()))?;
-    let mut zip = ZipArchive::new(file).map_err(|e| format!("EPUB is not a valid ZIP: {e}"))?;
-    let container = read_zip(&mut zip, "META-INF/container.xml")?;
-    let opf_path = opf_from_container(&container)?;
-    let opf = read_zip(&mut zip, &opf_path)?;
-    let base = Path::new(&opf_path)
-        .parent()
-        .map(|p| p.to_string_lossy().replace('\\', "/"))
-        .unwrap_or_default();
-    let meta = parse_opf(&opf, &base)?;
-
-    let mut frames = Vec::new();
-    if let Some(cover) = &meta.cover
-        && let Ok(bytes) = read_zip_bytes(&mut zip, cover)
-        && let Ok(img) = image::load_from_memory(&bytes)
-    {
-        frames.push(image_frame("epub", 0, img, Some("Cover".into()))?);
-    }
-
-    let mut blocks = vec![PreviewBlock::heading(
-        1,
-        meta.title.unwrap_or_else(|| "EPUB".into()),
-    )];
-    for (label, value) in [
-        ("Author", meta.author),
-        ("Publisher", meta.publisher),
-        ("Language", meta.language),
-    ] {
-        blocks.extend(value.map(|v| PreviewBlock::field(label, v)));
-    }
-    // The first files are often a cover, a title page and a license: go on until there
-    // is something to read.
-    blocks.push(PreviewBlock::Rule);
-    let mut letters = 0;
-    for chapter in meta.spine.iter().take(MAX_CHAPTERS) {
-        let Ok(page) = read_zip(&mut zip, chapter) else {
-            continue;
+fn render(params: &Params) -> Result<Response, String> {
+    let path = params.path.as_deref().ok_or("Missing params.path")?;
+    let chosen = params.options.get("chapter").and_then(OptionValue::as_str);
+    let chosen = chosen.and_then(|id| id.parse::<usize>().ok());
+    let is_fb2 = path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("fb2"));
+    let (book, chosen, text) = if is_fb2 {
+        let xml = fb2::read(path)?;
+        let doc = fb2::parse(&xml)?;
+        let (inside, book) = fb2::Fb2::open(&doc)?;
+        let chosen = chosen.filter(|c| *c < book.chapters.len());
+        let text = match chosen {
+            Some(chapter) => inside.chapter(chapter),
+            None => (inside.beginning(enough), false),
         };
-        let (text, _) = html::to_blocks(&page, MAX_BLOCKS);
-        letters += page_letters(&text);
-        blocks.extend(text);
-        if letters > MIN_LETTERS || blocks.len() > MAX_BLOCKS {
-            break;
-        }
-    }
-    blocks.truncate(MAX_BLOCKS);
-    Ok(Response {
-        blocks,
-        frames,
-        ..Default::default()
-    })
+        (book, chosen, text)
+    } else {
+        let (mut inside, book) = epub::Epub::open(path)?;
+        let chosen = chosen.filter(|c| *c < book.chapters.len());
+        let text = match chosen {
+            Some(chapter) => inside.chapter(chapter),
+            None => (inside.beginning(enough), false),
+        };
+        (book, chosen, text)
+    };
+    Ok(answer(book, chosen, text, params))
 }
 
-fn page_letters(blocks: &[PreviewBlock]) -> usize {
-    blocks
+fn answer(
+    mut book: Book,
+    chosen: Option<usize>,
+    (text, cut): (Vec<PreviewBlock>, bool),
+    params: &Params,
+) -> Response {
+    let language = &params.ferret.language;
+    let mut response = Response::default();
+    if params.ferret.can("controls") && !book.chapters.is_empty() {
+        response.controls = vec![list(&book.chapters, chosen, language)];
+    }
+    if let Some(chapter) = chosen {
+        // Many chapters do not say their name, or say it with a picture.
+        let named = text
+            .iter()
+            .take(3)
+            .any(|b| matches!(b, PreviewBlock::Heading { .. }));
+        if !named {
+            let title = book.chapters.swap_remove(chapter).title;
+            response.blocks.push(PreviewBlock::heading(1, title));
+        }
+        response.blocks.extend(text);
+        if cut {
+            response.blocks.push(PreviewBlock::note(tr(
+                language,
+                "The chapter goes on. Open the book to read the rest.",
+                "El capítulo sigue. Abre el libro para leer el resto.",
+            )));
+        }
+        return response;
+    }
+    // One picture that cannot be read does not hide the book.
+    let cover = book.cover.and_then(|c| image::load_from_memory(&c).ok());
+    let label = || Some(tr(language, "Cover", "Portada").to_owned());
+    response.frames = cover
+        .and_then(|c| image_frame("epub", 0, c, label()).ok())
+        .into_iter()
+        .collect();
+    let title = book.title.unwrap_or_else(|| "EPUB".into());
+    response.blocks.push(PreviewBlock::heading(1, title));
+    for (label, value) in [
+        (tr(language, "Author", "Autor"), book.author),
+        (tr(language, "Publisher", "Editorial"), book.publisher),
+        (tr(language, "Language", "Idioma"), book.language),
+    ] {
+        let field = value.map(|v| PreviewBlock::field(label, v));
+        response.blocks.extend(field);
+    }
+    response.blocks.push(PreviewBlock::Rule);
+    response.blocks.extend(text);
+    response.blocks.truncate(BEGINNING);
+    response
+}
+
+/// The list of chapters for the header of the preview.
+fn list(chapters: &[Chapter], chosen: Option<usize>, language: &str) -> Control {
+    let start = ControlOption {
+        id: START.into(),
+        label: tr(language, "Cover and beginning", "Portada y comienzo").into(),
+        labels: Default::default(),
+    };
+    let one = |(i, c): (usize, &Chapter)| ControlOption {
+        id: i.to_string(),
+        label: format!("{}{}", "\u{2003}".repeat(c.depth.min(4)), c.title),
+        labels: Default::default(),
+    };
+    Control {
+        id: "chapter".into(),
+        kind: ControlKind::Choice,
+        label: tr(language, "Chapter", "Capítulo").into(),
+        labels: Default::default(),
+        options: std::iter::once(start)
+            .chain(chapters.iter().enumerate().map(one))
+            .collect(),
+        value: Some(OptionValue::Text(
+            chosen.map_or_else(|| START.into(), |c| c.to_string()),
+        )),
+    }
+}
+
+fn enough(blocks: &[PreviewBlock]) -> bool {
+    let letters: usize = blocks
         .iter()
         .map(|b| match b {
             PreviewBlock::Paragraph { spans } => spans.iter().map(|s| s.text.len()).sum(),
             _ => 0,
         })
-        .sum()
+        .sum();
+    letters > MIN_LETTERS || blocks.len() > BEGINNING
 }
 
-fn read_zip(zip: &mut ZipArchive<File>, name: &str) -> Result<String, String> {
-    let bytes = read_zip_bytes(zip, name)?;
-    Ok(String::from_utf8_lossy(&bytes).into_owned())
-}
-
-fn read_zip_bytes(zip: &mut ZipArchive<File>, name: &str) -> Result<Vec<u8>, String> {
-    let file = zip
-        .by_name(name)
-        .map_err(|_| format!("EPUB is missing {name}"))?;
-    read_limited(file, 32 * 1024 * 1024, name)
+fn squeeze(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// Books often declare a DTD, which the parser refuses unless told otherwise.
@@ -103,162 +171,169 @@ fn parse_xml<'a>(xml: &'a str, what: &str) -> Result<roxmltree::Document<'a>, St
         .map_err(|e| format!("{what}: {e}"))
 }
 
-fn opf_from_container(xml: &str) -> Result<String, String> {
-    parse_xml(xml, "container.xml")?
-        .descendants()
-        .find(|n| n.tag_name().name() == "rootfile")
-        .and_then(|n| n.attribute("full-path"))
-        .map(ToOwned::to_owned)
-        .ok_or_else(|| "EPUB container has no rootfile".into())
-}
-
-struct OpfMeta {
-    title: Option<String>,
-    author: Option<String>,
-    publisher: Option<String>,
-    language: Option<String>,
-    cover: Option<String>,
-    /// The book's pages, in reading order.
-    spine: Vec<String>,
-}
-
-/// An archive path for `href`, which is a URL relative to the folder `base`.
-fn resolve(base: &str, href: &str) -> String {
-    let href = href.split('#').next().unwrap_or("");
-    let mut bytes = Vec::with_capacity(href.len());
-    let mut rest = href.as_bytes();
-    while let [first, tail @ ..] = rest {
-        let hex = (*first == b'%')
-            .then(|| std::str::from_utf8(tail.get(..2)?).ok())
-            .flatten()
-            .and_then(|h| u8::from_str_radix(h, 16).ok());
-        bytes.push(hex.unwrap_or(*first));
-        rest = if hex.is_some() { &tail[2..] } else { tail };
-    }
-    let href = String::from_utf8_lossy(&bytes).into_owned();
-    let mut parts: Vec<&str> = Vec::new();
-    for part in base.split('/').chain(href.split('/')) {
-        match part {
-            "" | "." => {}
-            ".." => {
-                parts.pop();
-            }
-            p => parts.push(p),
-        }
-    }
-    parts.join("/")
-}
-
-fn parse_opf(xml: &str, base: &str) -> Result<OpfMeta, String> {
-    let doc = parse_xml(xml, "OPF")?;
-    let named = |tag: &'static str| {
-        doc.descendants()
-            .filter(move |n| n.tag_name().name() == tag)
-    };
-    let text = |tag| {
-        named(tag)
-            .filter_map(|n| n.text())
-            .map(|s| s.split_whitespace().collect::<Vec<_>>().join(" "))
-            .find(|s| !s.is_empty())
-    };
-    let items: Vec<_> = named("item").collect();
-    let by_id = |id: &str| items.iter().find(|n| n.attribute("id") == Some(id));
-    let is_image = |n: &&roxmltree::Node| {
-        n.attribute("media-type")
-            .is_some_and(|m| m.starts_with("image/"))
-    };
-    let href = |n: &roxmltree::Node| n.attribute("href").map(|h| resolve(base, h));
-    // EPUB 3 marks the cover, EPUB 2 names it in a <meta>; else guess from the id.
-    let cover = items
-        .iter()
-        .find(|n| {
-            n.attribute("properties")
-                .is_some_and(|p| p.split_whitespace().any(|p| p == "cover-image"))
-        })
-        .or_else(|| {
-            named("meta")
-                .find(|n| n.attribute("name") == Some("cover"))
-                .and_then(|n| by_id(n.attribute("content")?))
-                .filter(is_image)
-        })
-        .or_else(|| {
-            items.iter().filter(is_image).find(|n| {
-                n.attribute("id")
-                    .is_some_and(|id| id.to_ascii_lowercase().contains("cover"))
-            })
-        })
-        .and_then(href);
-    let spine = named("itemref")
-        .filter_map(|n| href(by_id(n.attribute("idref")?)?))
-        .collect();
-    Ok(OpfMeta {
-        title: text("title"),
-        author: text("creator"),
-        publisher: text("publisher"),
-        language: text("language"),
-        cover,
-        spine,
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs::File;
     use std::io::Write;
+    use std::path::Path;
     use zip::ZipWriter;
     use zip::write::SimpleFileOptions;
 
-    #[test]
-    fn reads_title_and_chapter() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("book.epub");
-        let file = File::create(&path).unwrap();
-        let mut zip = ZipWriter::new(file);
-        let opts = SimpleFileOptions::default();
-        zip.start_file("META-INF/container.xml", opts).unwrap();
-        zip.write_all(
-            br#"<?xml version="1.0"?><container><rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>"#,
-        )
-        .unwrap();
-        zip.start_file("OEBPS/content.opf", opts).unwrap();
-        zip.write_all(
-            br#"<?xml version="1.0"?><package xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata><dc:title>Dune</dc:title><dc:creator>Herbert</dc:creator><dc:language>en</dc:language></metadata><manifest><item id="c1" href="ch1.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/></spine></package>"#,
-        )
-        .unwrap();
-        zip.start_file("OEBPS/ch1.xhtml", opts).unwrap();
-        zip.write_all(br#"<html><body><p>A beginning is a very delicate time.</p></body></html>"#)
-            .unwrap();
+    const CONTAINER: &str =
+        r#"<container><rootfiles><rootfile full-path="O/b.opf"/></rootfiles></container>"#;
+
+    fn epub(path: &Path, files: &[(&str, &str)]) {
+        let mut zip = ZipWriter::new(File::create(path).unwrap());
+        for (name, body) in files {
+            zip.start_file(*name, SimpleFileOptions::default()).unwrap();
+            zip.write_all(body.as_bytes()).unwrap();
+        }
         zip.finish().unwrap();
-        let resp = render(&path, false).unwrap();
-        assert!(matches!(&resp.blocks[0], PreviewBlock::Heading { text, .. } if text == "Dune"));
-        assert!(
-            resp.blocks
-                .iter()
-                .any(|b| format!("{b:?}").contains("delicate"))
-        );
+    }
+
+    fn ask(path: &Path, chapter: &str) -> Response {
+        let mut params = Params {
+            path: Some(path.to_owned()),
+            ..Default::default()
+        };
+        params.ferret.capabilities.push("controls".into());
+        let chapter = OptionValue::Text(chapter.into());
+        params.options.insert("chapter".into(), chapter);
+        render(&params).unwrap()
+    }
+
+    fn names(response: &Response) -> Vec<&str> {
+        let options = &response.controls[0].options;
+        options.iter().skip(1).map(|o| o.label.as_str()).collect()
+    }
+
+    /// The headings and the texts of an answer.
+    fn said(response: &Response) -> Vec<&str> {
+        let blocks = response.blocks.iter();
+        blocks
+            .filter_map(|b| match b {
+                PreviewBlock::Heading { text, .. } => Some(text.as_str()),
+                PreviewBlock::Paragraph { spans } => Some(spans[0].text.as_str()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    const PAGES: [(&str, &str); 2] = [
+        (
+            "O/a.xhtml",
+            "<body><p>Before</p><h1 id=\"one\">One</h1><p>first</p><h2 class='x' id='two'>Two</h2><p>second</p></body>",
+        ),
+        ("O/b.xhtml", "<body><p>still two</p></body>"),
+    ];
+
+    fn opf(extra: &str) -> String {
+        format!(
+            r#"<package xmlns:dc="d"><metadata><dc:title>Dune</dc:title><dc:creator>Herbert</dc:creator></metadata>
+            <manifest><item id="a" href="a.xhtml"/><item id="b" href="b.xhtml"/><item id="c" href="c.xhtml"/>{extra}</manifest>
+            <spine><itemref idref="a"/><itemref idref="b"/><itemref idref="c"/></spine></package>"#
+        )
     }
 
     #[test]
-    fn paths_inside_the_book() {
-        assert_eq!(
-            resolve("OEBPS/text", "../img/a%20b.jpg#x"),
-            "OEBPS/img/a b.jpg"
-        );
-        assert_eq!(resolve("", "./c.xhtml"), "c.xhtml");
-        assert_eq!(resolve("a", "100%.html"), "a/100%.html");
+    fn the_chapters_of_an_epub_3() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("b.epub");
+        let opf = opf(r#"<item id="n" href="nav.xhtml" properties="nav"/>"#);
+        let nav = r##"<!DOCTYPE html><html xmlns:epub="e"><body><nav epub:type="landmarks"><ol><li><a href="b.xhtml">No</a></li></ol></nav>
+            <nav epub:type="toc"><ol><li><a href="a.xhtml#one">Part <b>One</b></a><ol><li><a href="a.xhtml#two">Two</a></li></ol></li>
+            <li><a href="c.xhtml">Three</a></li><li><a href="gone.xhtml">Gone</a></li></ol></nav></body></html>"##;
+        let mut files = vec![
+            ("META-INF/container.xml", CONTAINER),
+            ("O/b.opf", &opf),
+            ("O/nav.xhtml", nav),
+        ];
+        files.extend(PAGES);
+        files.push(("O/c.xhtml", "<body><p>third</p></body>"));
+        epub(&path, &files);
+
+        let start = ask(&path, START);
+        assert_eq!(names(&start), ["Part One", "\u{2003}Two", "Three"]);
+        assert_eq!(said(&start)[0], "Dune");
+        assert!(said(&start).contains(&"Before"));
+        assert_eq!(said(&ask(&path, "0")), ["One", "first"]);
+        // It goes on in the next file.
+        assert_eq!(said(&ask(&path, "1")), ["Two", "second", "still two"]);
+        // It has no heading of its own.
+        assert_eq!(said(&ask(&path, "2")), ["Three", "third"]);
+        // A chapter of another book.
+        assert_eq!(said(&ask(&path, "99"))[0], "Dune");
     }
 
     #[test]
-    fn cover_from_metadata_wins_over_the_name() {
-        let opf = r#"<!DOCTYPE package><package xmlns:dc="d"><metadata><dc:title> A
-            B </dc:title><meta name="cover" content="pic"/></metadata><manifest>
-            <item id="cover-page" href="cover.xhtml" media-type="application/xhtml+xml"/>
-            <item id="cover-small" href="s.jpg" media-type="image/jpeg"/>
-            <item id="pic" href="big.jpg" media-type="image/jpeg"/></manifest>
-            <spine><itemref idref="cover-page"/></spine></package>"#;
-        let meta = parse_opf(opf, "O").unwrap();
-        assert_eq!(meta.title.as_deref(), Some("A B"));
-        assert_eq!(meta.cover.as_deref(), Some("O/big.jpg"));
-        assert_eq!(meta.spine, ["O/cover.xhtml"]);
+    fn the_chapters_of_an_epub_2_and_of_one_without_them() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("b.epub");
+        let with = opf(r#"<item id="n" href="toc.ncx" media-type="application/x-dtbncx+xml"/>"#);
+        let ncx = r#"<ncx><navMap><navPoint><navLabel><text>First</text></navLabel><content src="a.xhtml"/>
+            <navPoint><navLabel><text>Inside</text></navLabel><content src="b.xhtml"/></navPoint></navPoint></navMap></ncx>"#;
+        let mut files = vec![
+            ("META-INF/container.xml", CONTAINER),
+            ("O/b.opf", with.as_str()),
+            ("O/toc.ncx", ncx),
+        ];
+        files.extend(PAGES);
+        epub(&path, &files);
+        assert_eq!(names(&ask(&path, START)), ["First", "\u{2003}Inside"]);
+        assert_eq!(said(&ask(&path, "1")), ["Inside", "still two"]);
+
+        let without = opf("");
+        files[1].1 = &without;
+        epub(&path, &files);
+        assert_eq!(names(&ask(&path, START)), ["One"]);
+    }
+
+    #[test]
+    fn a_fiction_book() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("b.fb2");
+        let xml = r##"<?xml version="1.0" encoding="windows-1251"?><FictionBook xmlns:l="x"><description><title-info>
+            <author><first-name>Лев</first-name><last-name>Толстой</last-name></author><book-title>Детство</book-title>
+            <coverpage><image l:href="#c.png"/></coverpage></title-info></description>
+            <body><section><title><p>Глава</p><p>Первая</p></title><p>Привет, <emphasis>мир</emphasis></p>
+            <section><title><p>Внутри</p></title><p>текст</p></section><section><p>без имени</p></section></section></body>
+            <body name="notes"><section><title><p>1</p></title><p>note</p></section></body>
+            <binary id="c.png">PNG</binary></FictionBook>"##;
+        let mut png = Vec::new();
+        image::DynamicImage::new_rgb8(4, 6)
+            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .unwrap();
+        use base64::Engine as _;
+        let code = base64::engine::general_purpose::STANDARD.encode(png);
+        let xml = xml.replace(">PNG<", &format!(">\n{code}\n<"));
+        std::fs::write(&path, encoding_rs::WINDOWS_1251.encode(&xml).0).unwrap();
+
+        let start = ask(&path, START);
+        assert_eq!(names(&start), ["Глава. Первая", "\u{2003}Внутри"]);
+        assert_eq!((said(&start)[0], start.frames[0].width), ("Детство", 4));
+        assert!(format!("{:?}", start.blocks).contains("Лев Толстой"));
+        std::fs::remove_file(&start.frames[0].path).unwrap();
+        let first = ask(&path, "0");
+        assert_eq!(said(&first), ["Глава. Первая", "Привет, мир", "без имени"]);
+        assert_eq!(said(&ask(&path, "1")), ["Внутри", "текст"]);
+    }
+
+    #[test]
+    fn an_older_ferret_gets_no_list() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("b.epub");
+        let opf = opf("");
+        let mut files = vec![
+            ("META-INF/container.xml", CONTAINER),
+            ("O/b.opf", opf.as_str()),
+        ];
+        files.extend(PAGES);
+        epub(&path, &files);
+        let response = render(&Params {
+            path: Some(path),
+            ..Default::default()
+        });
+        assert!(response.unwrap().controls.is_empty());
     }
 }

@@ -6,10 +6,11 @@ Official native plugins for [Ferret](https://github.com/jigonzalez930209/ferret)
 
 | Plugin | ID | Supported Formats |
 | --- | --- | --- |
-| Document Preview | `official-docs` | `.docx`, `.doc`, `.odt`, `.fodt`, `.rtf`, page by page |
+| Document Preview | `official-docs` | `.docx`, `.doc`, `.odt`, `.fodt`, `.rtf`, page by page, and PDFs of them and of Markdown |
+| Diagrams | `official-diagram` | `.drawio`, `.excalidraw`, `.mmd` (Mermaid), `.dot` (Graphviz), and pictures of them |
 | SVG & Animated SVG | `official-svg` | `.svg`, `.svgz` (static & SMIL/CSS animated) |
 | Office & Spreadsheets | `official-office` | `.xlsx`, `.xlsm`, `.xls`, `.ods` as visual pages and sortable tables; `.pptx`, `.ppt`, `.odp` as rendered slides |
-| PDF | `official-pdf` | `.pdf`: its pages, and tools to merge, extract, split, turn, shrink, protect and make one from images |
+| PDF | `official-pdf` | `.pdf`: its pages, forms and signatures, and tools to merge, extract, split, turn, shrink, protect and make one from images |
 | Text in Images | `official-ocr` | The text of images and scanned PDFs, read on the computer |
 | Electronic Invoices | `official-bills` | `.xml`, `.xsig` and PDFs with one inside: Facturae, Peppol BIS 3.0, UBL, CII / Factur-X, CFDI, FatturaPA, KSeF, with offline digital signature check and Excel tax summary |
 | Calendars & Contacts | `official-pim` | `.ics`, `.ical`, `.vcs` calendars and `.vcf`, `.vcard` contacts, with export to Excel and CSV |
@@ -28,13 +29,13 @@ Official native plugins for [Ferret](https://github.com/jigonzalez930209/ferret)
 | HTML Preview | `official-html` | `.html`, `.htm`, `.xhtml` |
 | Code Syntax Highlighting | `official-code` | Rust, Python, JS/TS, Go, C/C++, Java, Kotlin, C#, Ruby, PHP, Shell, TOML, YAML, JSON, CSS, SQL, Zig, Swift, and more |
 | CSV & Tables | `official-csv` | `.csv`, `.tsv`, `.jsonl` (separator and encoding detected) |
-| EPUB Books | `official-epub` | `.epub` |
+| EPUB Books | `official-epub` | `.epub`, `.fb2` |
 | SQLite Databases | `official-sqlite` | `.sqlite`, `.sqlite3`, `.db` |
 | Jupyter Notebooks | `official-notebook` | `.ipynb` |
 | Package Metadata | `official-package` | `.apk`, `.jar`, `.deb`, `.rpm`, `.whl`, `.vsix` (name, version, files) |
 | Font Preview | `official-font` | `.ttf`, `.otf`, `.woff`, `.woff2` |
 | Torrent Info | `official-torrent` | `.torrent` |
-| Comic Books | `official-comic` | `.cbz`, `.cbr` |
+| Comic Books | `official-comic` | `.cbz`, `.cbr`, `.cb7` |
 | Microscope Images | `official-micro` | `.tif`, `.tiff` of 8 to 64 bits, stacks and channels (OME-TIFF, ImageJ), `.lsm`, and Bruker and Veeco atomic force scans (`.spm`, `.000` to `.999`) |
 | Camera RAW | `official-raw` | `.cr2`, `.cr3`, `.nef`, `.arw`, `.dng`, `.orf`, `.rw2`, `.raf` (embedded JPEG) |
 | Parquet Data | `official-parquet` | `.parquet` (schema and first rows) |
@@ -101,7 +102,7 @@ e2e/local.sh official-pdf       # only one
 ```
 
 On GitHub, [`e2e.yml`](.github/workflows/e2e.yml) does it on clean machines with Ubuntu 22.04,
-24.04 and 26.04 and Windows Server 2022 and 2025, and also inside the window of Ferret. A
+24.04 and 26.04 and Windows Server 2025, and also inside the window of Ferret. A
 release publishes the same packages that were tried, and only if everything passes.
 
 ### Versions

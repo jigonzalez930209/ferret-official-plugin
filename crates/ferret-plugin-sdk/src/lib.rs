@@ -410,6 +410,67 @@ pub struct TextBox {
     pub text: String,
 }
 
+/// A heading or a bookmark of a document.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct OutlineItem {
+    pub title: String,
+    /// 1 for the main ones.
+    pub level: u8,
+    /// From 1.
+    pub page: u32,
+}
+
+/// The fields of a document. What is written in them goes to `action`, in `form`: only those
+/// that have changed, by their id and always as a text.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Fill {
+    pub action: String,
+    pub fields: Vec<FillField>,
+}
+
+/// A field, in one of the places where it is seen.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FillField {
+    pub id: String,
+    /// From 1.
+    pub page: u32,
+    /// Left, top, width and height, as parts of the page: from 0 to 1.
+    pub area: [f32; 4],
+    #[serde(rename = "type")]
+    pub kind: FillKind,
+    pub label: String,
+    pub value: String,
+    /// The value of a `checkbox` or a `radio` when this one is on. Empty is off.
+    pub option: String,
+    /// Of a `select`.
+    pub options: Vec<FillOption>,
+    pub multiline: bool,
+    pub required: bool,
+    /// The most letters, or 0.
+    pub longest: u32,
+    /// How high its letters are, as a part of the page, or 0 for as they fit.
+    pub size: f32,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FillKind {
+    #[default]
+    Text,
+    Checkbox,
+    Radio,
+    Select,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FillOption {
+    pub id: String,
+    pub label: String,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Response {
@@ -427,6 +488,16 @@ pub struct Response {
     pub total_pages: Option<u32>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub page_sizes: Vec<[u32; 2]>,
+    /// The id of the action that saves the pages in another order, for a Ferret that lets the
+    /// user arrange them. An older one ignores it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arrange: Option<String>,
+    /// What can be filled in over the pages (capability `fill`). An older one ignores it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fill: Option<Fill>,
+    /// Its headings, to go to their pages (capability `outline`). An older one ignores them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub outline: Vec<OutlineItem>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub controls: Vec<Control>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

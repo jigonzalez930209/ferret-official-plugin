@@ -36,6 +36,55 @@ pub fn run(b: &mut Bench) {
         }
         damaged(b, &path, &ext);
     }
+    if id == "official-epub" {
+        for ext in ["epub", "fb2"] {
+            let book = b.sample(&format!("sample.{ext}"), &format!("Capítulos.{ext}"));
+            let chosen = options("chapter", "1");
+            match b.preview_with(&book, &chosen) {
+                Ok(r) => {
+                    let (shown, list) = (said(&r), format!("{:?}", r.controls));
+                    let only = shown.contains("green") && !shown.contains("purple");
+                    b.check(only, format!(".{ext}: the second chapter is {shown}"));
+                    b.check(
+                        list.contains("Plums"),
+                        format!(".{ext}: the list is {list}"),
+                    );
+                }
+                Err(e) => b.check(false, format!(".{ext}, a chapter: {e}")),
+            }
+        }
+    }
+    if id == "official-pdf" {
+        let pdf = b.sample("sample.pdf", "Páginas.pdf");
+        let page = b.page(&pdf, &ferret_plugins::Options::new(), 1);
+        let ok = page.is_some_and(|(w, _)| w == 300);
+        b.check(ok, format!("the first page is {page:?}"));
+    }
+    if id == "official-diagram" {
+        let two = b.sample("sample.drawio", "Hojas.drawio");
+        let page = b.page(&two, &ferret_plugins::Options::new(), 2);
+        let ok = page.is_some_and(|(w, _)| w == 300);
+        b.check(ok, format!("the second sheet is {page:?}"));
+        let wrong = b.write("mal.mmd", "flowchart TD\n  A[kiwi");
+        match b.preview(&wrong) {
+            Ok(answer) => b.says("a diagram with a mistake", &answer, "A[kiwi"),
+            Err(e) => b.check(false, format!("a diagram with a mistake: {e}")),
+        }
+    }
+    if id == "official-docs" {
+        let word = b.sample("sample.docx", "Páginas.docx");
+        let page = b.page(&word, &ferret_plugins::Options::new(), 1);
+        let ok = page.is_some_and(|(w, _)| w == 300);
+        b.check(ok, format!("the first page is {page:?}"));
+    }
+    if id == "official-comic" {
+        for (ext, layout) in [("cbz", "single"), ("cb7", "spread")] {
+            let comic = b.sample(&format!("sample.{ext}"), &format!("Páginas.{ext}"));
+            let pages = b.page(&comic, &options("layout", layout), 2);
+            let ok = pages.is_some_and(|(w, _)| w == 300);
+            b.check(ok, format!(".{ext}: the second page is {pages:?}"));
+        }
+    }
     if id == "official-micro" {
         // The first part of a split archive has the name of a scan.
         let other = b.write("backup.7z.001", "7z and more");
@@ -52,6 +101,12 @@ pub fn run(b: &mut Bench) {
             .is_ok_and(|r| r.blocks.is_empty() && r.text.is_none() && r.frames.is_empty());
         b.check(empty, "it shows an .xml that is not an invoice");
     }
+}
+
+/// What the user has chosen in a list over the preview.
+fn options(control: &str, value: &str) -> ferret_plugins::Options {
+    let value = ferret_plugins::OptionValue::Text(value.into());
+    [(control.to_owned(), value)].into_iter().collect()
 }
 
 fn good(b: &mut Bench, id: &str, ext: &str, answer: &Response) {
@@ -77,7 +132,7 @@ fn good(b: &mut Bench, id: &str, ext: &str, answer: &Response) {
     }
     let drawn = match id {
         "official-svg" | "official-font" | "official-raw" | "official-psd" | "official-pdf"
-        | "official-docs" | "official-cad" => 1,
+        | "official-docs" | "official-cad" | "official-diagram" => 1,
         "official-comic" => 2,
         "official-micro" if ext.starts_with("tif") => 3,
         "official-micro" => 2,
@@ -99,8 +154,12 @@ fn good(b: &mut Bench, id: &str, ext: &str, answer: &Response) {
             format!(".{ext} has no colors"),
         );
     }
-    // The pages of the only `.cbr` there is are of one color.
-    if let Some(first) = answer.frames.first().filter(|_| ext != "cbr") {
+    // The pages of the `.cbr` and the `.cb7` are of one color.
+    if let Some(first) = answer
+        .frames
+        .first()
+        .filter(|_| !matches!(ext, "cbr" | "cb7"))
+    {
         b.check(
             painted(&first.path),
             format!(".{ext}: the picture is empty"),

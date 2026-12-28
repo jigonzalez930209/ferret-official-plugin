@@ -1,0 +1,24 @@
+# For Ferret 0.32 or newer. Older ones read plugin.toml.
+api = 4
+id = "official-docs"
+name = "Document Preview"
+version = "0.10.0"
+description = "Previews Word (.docx, .doc), OpenDocument (.odt, .fodt), and Rich Text (.rtf) documents, and makes PDFs of them and of Markdown."
+command = ["ferret-plugin-docs"]
+requires = ["previewers", "frames", "pages", "actions", "session", "lazy-pages"]
+session = true
+permissions = ["write"]
+
+[[previewers]]
+extensions = ["docx", "doc", "odt", "fodt", "rtf"]
+lazy_pages = true
+
+[[actions]]
+id = "pdf"
+title = "Create PDF"
+titles = { es = "Crear PDF" }
+when = "file"
+extensions = ["docx", "doc", "odt", "fodt", "rtf", "md", "markdown"]
+icon = "file-output"
+batch = true
+timeout_secs = 180

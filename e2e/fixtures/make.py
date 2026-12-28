@@ -2,7 +2,7 @@
 """Makes the samples of this folder again: python3 make.py
 
 They are kept in the repository so that the machines that test need none of these
-programs: LibreOffice Writer, FFmpeg, Pillow, odfpy, openpyxl, rpmbuild and dpkg-deb.
+programs: LibreOffice Writer, OpenSSL, FFmpeg, Pillow, odfpy, openpyxl, rpmbuild and dpkg-deb.
 
 Not made here: `sample.xls`, `.ppt` and `.pptx` come from Apache POI (Apache-2.0),
 `sample.heif` and `.avif` from c2pa-rs (MIT or Apache-2.0), and `sample.dwg` is
@@ -161,6 +161,64 @@ def xcf():
 put("sample.xcf", xcf())
 
 # Data, books and text -------------------------------------------------------
+# A form of one field, and a document that is signed; the same one, changed after it.
+def pdf(objects):
+    body, places = b"%PDF-1.7\n", []
+    for i, o in enumerate(objects, 1):
+        places.append(len(body)); body += b"%d 0 obj" % i + o.encode() + b"\nendobj\n"
+    table = b"".join(b"%010d 00000 n \n" % p for p in places)
+    return body + b"xref\n0 %d\n0000000000 65535 f \n" % (len(places) + 1) + table + \
+        b"trailer<</Size %d/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF\n" % (len(places) + 1, len(body))
+FONT = "<</Font<</F<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>>>>>"
+put("form.pdf", pdf([
+    f"<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[5 0 R]/DA(/F 12 Tf 0 g)/DR{FONT}>>>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+    f"<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Annots[5 0 R]/Contents 4 0 R/Resources{FONT}>>",
+    "<</Length 38>>stream\nBT /F 14 Tf 20 150 Td (Your name) Tj ET\nendstream",
+    "<</Type/Annot/Subtype/Widget/FT/Tx/T(name)/TU(Your name)/F 4/Rect[20 110 260 135]/P 3 0 R>>"]))
+def signed():
+    room, here = b"0" * 16000, pathlib.Path(tempfile.mkdtemp())
+    def ssl(*args): run("openssl", *args, cwd=here, stderr=subprocess.DEVNULL)
+    ssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "ca.key", "-out", "ca.pem", "-days", "9000", "-subj", "/CN=Autoridad de Prueba/O=Kiwi CA")
+    ssl("req", "-newkey", "rsa:2048", "-nodes", "-keyout", "a.key", "-out", "a.csr", "-subj", "/CN=Ana Prueba/O=Kiwi SA")
+    ssl("x509", "-req", "-in", "a.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial", "-out", "a.pem", "-days", "8000")
+    whole = pdf(["<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[5 0 R]/SigFlags 3>>>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>",
+        f"<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Annots[5 0 R]/Contents 4 0 R/Resources{FONT}>>",
+        "<</Length 47>>stream\nBT /F 18 Tf 40 100 Td (Contrato firmado) Tj ET \nendstream",
+        "<</Type/Annot/Subtype/Widget/FT/Sig/T(s1)/F 132/Rect[0 0 0 0]/P 3 0 R/V 6 0 R>>",
+        "<</Type/Sig/Filter/Adobe.PPKLite/SubFilter/adbe.pkcs7.detached/M(D:20260101100000Z)/Reason(Acepto el contrato)"
+        "/ByteRange[0 AAAAAAAAAA BBBBBBBBBB CCCCCCCCCC]/Contents<" + room.decode() + ">>>"])
+    at = whole.index(room); start, end = at - 1, at + len(room) + 1
+    for mark, value in ((b"A" * 10, start), (b"B" * 10, end), (b"C" * 10, len(whole) - end)):
+        whole = whole.replace(mark, b"%010d" % value)
+    (here / "part").write_bytes(whole[:start] + whole[end:])
+    ssl("cms", "-sign", "-binary", "-in", "part", "-signer", "a.pem", "-inkey", "a.key", "-certfile", "ca.pem", "-outform", "DER", "-out", "p7", "-md", "sha256")
+    made = (here / "p7").read_bytes().hex().encode()
+    shutil.rmtree(here)
+    whole = whole[:at] + made + whole[at + len(made):]
+    put("signed.pdf", whole); put("changed.pdf", whole.replace(b"Contrato", b"contrato"))
+signed()
+
+# Diagrams. The second sheet of the one of draw.io is compressed, as it saves them.
+sheet = """<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+<mxCell id="a" value="kiwi" style="rounded=1;fillColor=#d5e8d4;html=1;" vertex="1" parent="1"><mxGeometry x="10" y="10" width="120" height="60" as="geometry"/></mxCell>
+<mxCell id="b" value="fruit?" style="rhombus;fillColor=#fff2cc;html=1;" vertex="1" parent="1"><mxGeometry x="230" y="100" width="120" height="80" as="geometry"/></mxCell>
+<mxCell id="c" value="yes" style="edgeStyle=orthogonalEdgeStyle;" edge="1" source="a" target="b" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+</root></mxGraphModel>"""
+squeeze = zlib.compressobj(9, zlib.DEFLATED, -15)
+packed = base64.b64encode(squeeze.compress("".join(f"%{b:02X}" for b in sheet.encode()).encode()) + squeeze.flush()).decode()
+for ext in ("drawio", "dio"):
+    put(f"sample.{ext}", f'<mxfile><diagram name="One">{sheet}</diagram><diagram name="Two">{packed}</diagram></mxfile>\n')
+shape = {"x": 0, "y": 0, "width": 200, "height": 90, "strokeColor": "#1e1e1e", "strokeWidth": 2, "roughness": 1, "seed": 3}
+put("sample.excalidraw", json.dumps({"type": "excalidraw", "version": 2, "elements": [
+    {**shape, "id": "a", "type": "rectangle", "backgroundColor": "#b2f2bb", "fillStyle": "hachure", "roundness": {"type": 3}},
+    {**shape, "id": "b", "type": "text", "x": 70, "y": 32, "width": 60, "height": 25, "text": "kiwi", "fontSize": 20, "fontFamily": 5, "textAlign": "center"},
+    {**shape, "id": "c", "type": "arrow", "x": 210, "y": 45, "width": 120, "height": 40, "points": [[0, 0], [120, 40]], "endArrowhead": "arrow"},
+], "appState": {"viewBackgroundColor": "#ffffff"}, "files": {}}, indent=1) + "\n")
+for ext in ("mmd", "mermaid"):
+    put(f"sample.{ext}", "flowchart TD\n  A[kiwi] -->|yes| B{fruit?}\n  B --> C[(shop)]\n")
+for ext in ("dot", "gv"):
+    put(f"sample.{ext}", 'digraph fruit {\n  kiwi [shape=box];\n  kiwi -> shop [label="yes"];\n}\n')
+
 put("sample.csv", "fruit;price\nkiwi;3\napple;2\n"); put("sample.tsv", "fruit\tprice\nkiwi\t3\n")
 put("sample.jsonl", '{"fruit":"kiwi","price":3}\n{"fruit":"apple","price":2}\n')
 db = HERE / "sample.sqlite"; db.unlink(missing_ok=True)
@@ -174,7 +232,11 @@ for ext in "html", "htm", "xhtml": put(f"sample.{ext}", "<html><body><h1>Kiwi</h
 put("sample.torrent", "d8:announce20:http://example.com/a4:infod6:lengthi42e4:name8:kiwi.txt12:piece lengthi16384e6:pieces0:ee")
 package("sample.epub", {"mimetype": "application/epub+zip",
     "META-INF/container.xml": '<container><rootfiles><rootfile full-path="b.opf"/></rootfiles></container>',
-    "b.opf": '<package xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata><dc:title>Kiwi</dc:title><dc:creator>Ana</dc:creator></metadata></package>'})
+    "b.opf": '<package xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata><dc:title>Kiwi</dc:title><dc:creator>Ana</dc:creator></metadata><manifest><item id="t" href="t.xhtml"/><item id="n" href="n.xhtml" properties="nav"/></manifest><spine><itemref idref="t"/></spine></package>',
+    "n.xhtml": '<html xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="toc"><ol><li><a href="t.xhtml#a">Plums</a></li><li><a href="t.xhtml#b">Pears</a></li></ol></nav></body></html>',
+    "t.xhtml": '<html><body><h1 id="a">Plums</h1><p>The plum is purple.</p><h1 id="b">Pears</h1><p>The pear is green.</p></body></html>'})
+put("sample.fb2", '<?xml version="1.0" encoding="utf-8"?><FictionBook><description><title-info><author><first-name>Ana</first-name></author><book-title>Kiwi</book-title></title-info></description>'
+    '<body><section><title><p>Plums</p></title><p>The plum is purple.</p></section><section><title><p>Pears</p></title><p>The pear is green.</p></section></body></FictionBook>')
 package("sample.cbz", {"1.png": png, "2.png": png})
 package("sample.jar", {"META-INF/MANIFEST.MF": "Manifest-Version: 1.0\r\nImplementation-Title: Kiwi\r\nImplementation-Version: 2\r\n"})
 package("sample.whl", {"kiwi-1.dist-info/METADATA": "Name: kiwi\nVersion: 1\nSummary: A fruit\n"})
@@ -214,7 +276,7 @@ put("sample.dxf", "0\nSECTION\n2\nENTITIES\n0\nLINE\n8\n0\n10\n0\n20\n0\n11\n200
 # Those of the tests of each plugin ------------------------------------------
 for name, source in {"sample.ttf": "font/tests/tiny.ttf", "sample.otf": "font/tests/tiny.ttf", "sample.woff": "font/tests/tiny.woff",
         "sample.woff2": "font/tests/tiny.woff2", "sample.parquet": "parquet/tests/alltypes_plain.snappy.parquet",
-        "sample.cbr": "comic/tests/two-pages.cbr", "ticket.png": "ocr/tests/ticket.png", "signed.jpg": "origin/tests/signed.jpg",
+        "sample.cbr": "comic/tests/two-pages.cbr", "sample.cb7": "comic/tests/two-pages.cb7", "ticket.png": "ocr/tests/ticket.png", "signed.jpg": "origin/tests/signed.jpg",
         "invoice.xml": "bills/tests/facturae.xml", "signed.xsig": "bills/tests/signed-facturae.xsig"}.items():
     shutil.copy(CRATES / f"ferret-plugin-{source}", HERE / name)
 

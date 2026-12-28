@@ -1,10 +1,10 @@
 api = 2
 id = "official-comic"
 name = "Comic Books"
-version = "0.8.1"
-description = "Shows the pages of CBZ and CBR comics."
+version = "0.10.0"
+description = "Shows the pages of CBZ, CBR and CB7 comics."
 command = ["ferret-plugin-comic"]
 requires = ["previewers", "frames", "pages"]
 
 [[previewers]]
-extensions = ["cbz", "cbr"]
+extensions = ["cbz", "cbr", "cb7"]

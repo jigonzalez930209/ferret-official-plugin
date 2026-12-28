@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use ferret_plugins::{Plugin, PluginError, Response, When};
+use ferret_plugins::{Options, Part, Plugin, PluginError, Response, When};
 
 /// What Ferret waits for a preview.
 const PREVIEW: Duration = Duration::from_secs(15);
@@ -100,6 +100,28 @@ impl Bench {
         self.plugin.render_preview(path, true, PREVIEW)
     }
 
+    /// The same with what the user has chosen over the preview.
+    pub fn preview_with(&mut self, path: &Path, chosen: &Options) -> Result<Response, PluginError> {
+        self.plugin
+            .render_preview_with(path, true, chosen, PREVIEW, &mut |_| true)
+    }
+
+    /// The size of a page, asked for 300 pixels wide.
+    pub fn page(&mut self, path: &Path, chosen: &Options, page: u32) -> Option<(u32, u32)> {
+        let part = Part {
+            page,
+            width: 300,
+            area: None,
+        };
+        let answer = self
+            .plugin
+            .render_parts(path, true, chosen, &[part], PREVIEW, &mut |_| true);
+        let frame = answer.ok()?.into_iter().next()??;
+        let size = image::image_dimensions(&frame.path).ok();
+        let _ = std::fs::remove_file(&frame.path);
+        size
+    }
+
     /// Runs an action as Ferret does, if it is one that Ferret would offer there. The
     /// files it is asked about must be the same after it.
     pub fn act(&mut self, action: &str, paths: &[&Path], input: &str) -> Response {
@@ -152,7 +174,8 @@ impl Bench {
                 self.fail(format!("{action} is not offered for {name}"));
             }
         }
-        if def.input.is_some() == input.is_empty() {
+        // The order of the pages is not written: it comes from the window.
+        if def.input.is_some() == input.is_empty() && action != "arrange" {
             self.fail(format!(
                 "{action}: the case and the manifest do not agree about its text"
             ));

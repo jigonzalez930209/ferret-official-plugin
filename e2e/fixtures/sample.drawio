@@ -1,0 +1,5 @@
+<mxfile><diagram name="One"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+<mxCell id="a" value="kiwi" style="rounded=1;fillColor=#d5e8d4;html=1;" vertex="1" parent="1"><mxGeometry x="10" y="10" width="120" height="60" as="geometry"/></mxCell>
+<mxCell id="b" value="fruit?" style="rhombus;fillColor=#fff2cc;html=1;" vertex="1" parent="1"><mxGeometry x="230" y="100" width="120" height="80" as="geometry"/></mxCell>
+<mxCell id="c" value="yes" style="edgeStyle=orthogonalEdgeStyle;" edge="1" source="a" target="b" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+</root></mxGraphModel></diagram><diagram name="Two">zVXRboMwDPwav0NMbHjcWvL/nzSf4wwGlDIJaZOiKA1n39nnAvGD5Ek60qCkiaQn7Ujs55OkkAwkmeRBPJMhAShYOsRNxHLAbCULnxDIT0qJuMOeymV87/jOZfTOaMjZGXcJu49LOeU7p+BsAM0Ax9NPgFWxB4xBp5Nna7Bau7qYaIvnN8FsGcQZnR1Kip8LohDODq6ko58HjxpBZPrR4ZZqkZoRrs5lBV7tjwN+dFsdU5woe2kJ1SHJKm00tsOjg0uNlkLPOiotGLsHkcE0SguYrDA92hudfyVsNTCpHPj7C+vTqfXijK4Zasu7ARibWo9CIVesl1jWK2Gs/2W9LX7p/j0DMP7dAPDZAMBi9/HE9/pPr1LzDlCNrj1BIer7HFzDSWyze51/azTHO0fr5OTdC21ok6DRwO3Y3zIqqbW3d8YpRnSj9l5nUzn43Cwhb75WXw==</diagram></mxfile>
