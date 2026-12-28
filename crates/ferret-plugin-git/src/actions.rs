@@ -76,7 +76,16 @@ pub fn act(p: &Params, l: Lang, trusted: &Path) -> Result<Response, String> {
     let target = p.target.as_deref().unwrap_or("");
     // Only looks: nothing of the repository is run.
     match p.action.as_str() {
-        "graph" => return view::page(&Repo::open(root)?, COMMITS, true, l),
+        "graph" => {
+            return view::page(
+                &Repo::open(root)?,
+                COMMITS,
+                true,
+                p.ferret.can("choices"),
+                l,
+            );
+        }
+        "stashes" => return view::pick_stash(&Repo::open(root)?, l),
         "show" => return shown(view::show(&Repo::open(root)?, target, l)?),
         "changes" => return shown(view::changes(&Repo::open(root)?, &paths, l)?),
         "history" => return shown(view::file_history(&Repo::open(root)?, paths[0], l)?),
@@ -160,6 +169,18 @@ fn change(
                 git(&["add", "-A"])?;
             }
             git(&["commit", "-m", input])?;
+            let id = git(&["rev-parse", "--short", "HEAD"])?;
+            done(format!("Commit {}", id.trim()))
+        }
+        "commit-these" => {
+            let mut changed = vec!["status", "--porcelain", "--"];
+            changed.extend(paths);
+            if git(&changed)?.trim().is_empty() {
+                return Err(l.t("They have no changes", "No tienen cambios").into());
+            }
+            // The new ones have to be known first. What else is staged waits for its commit.
+            with(&["add", "-A", "--"])?;
+            with(&["commit", "-m", input, "--only", "--"])?;
             let id = git(&["rev-parse", "--short", "HEAD"])?;
             done(format!("Commit {}", id.trim()))
         }
@@ -257,6 +278,16 @@ fn change(
         }
         "stash-pop" => {
             git(&["stash", "pop"])?;
+            done(l.t("Changes are back", "Cambios recuperados"))
+        }
+        "stash-take" => {
+            let id = commit_id(target)?;
+            let all = git(&["stash", "list", "--format=%H"])?;
+            let at = all
+                .lines()
+                .position(|l| l == id)
+                .ok_or_else(|| l.t("It is not there any more", "Ya no está").to_owned())?;
+            git(&["stash", "pop", &format!("stash@{{{at}}}")])?;
             done(l.t("Changes are back", "Cambios recuperados"))
         }
         "abort" => {

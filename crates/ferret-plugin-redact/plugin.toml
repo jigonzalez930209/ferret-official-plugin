@@ -1,0 +1,26 @@
+api = 2
+id = "official-redact"
+name = "Private Data"
+version = "0.12.0"
+description = "Finds emails, phones, cards, passwords and hidden details in files, and saves a copy without them, on the computer."
+command = ["ferret-plugin-redact"]
+requires = ["actions", "blocks"]
+permissions = ["write"]
+
+[[actions]]
+id = "check"
+title = "Look for Private Data"
+titles = { es = "Buscar datos privados" }
+when = "file"
+extensions = ["pdf", "docx", "docm", "xlsx", "xlsm", "pptx", "odt", "ods", "odp", "jpg", "jpeg", "png", "webp", "txt", "log", "md", "csv", "tsv", "json", "jsonl", "xml", "yaml", "yml", "ini", "conf", "env", "sql"]
+icon = "scan-eye"
+timeout_secs = 300
+
+[[actions]]
+id = "clean-copy"
+title = "Save a Copy without Private Data"
+titles = { es = "Guardar una copia sin datos privados" }
+when = "file"
+extensions = ["pdf", "docx", "docm", "xlsx", "xlsm", "pptx", "odt", "ods", "odp", "jpg", "jpeg", "png", "webp", "txt", "log", "md", "csv", "tsv", "json", "jsonl", "xml", "yaml", "yml", "ini", "conf", "env", "sql"]
+icon = "eraser"
+timeout_secs = 600

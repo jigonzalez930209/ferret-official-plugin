@@ -1,67 +1,159 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+//! What a package is and what it brings, without installing it.
 mod apk;
+mod more;
 mod rpm;
+mod squash;
 
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
-use ferret_plugin_sdk::{PreviewBlock, Response, human_size, read_limited, run_preview_plugin};
+use ferret_plugin_sdk::{
+    Host, PreviewBlock, Response, human_size, image_frame, read_limited, run_plugin, tr, trn,
+};
 use zip::ZipArchive;
 
 const MAX_LIST: usize = 100;
 const MAX_META: u64 = 8 * 1024 * 1024;
 
 fn main() {
-    run_preview_plugin(render);
+    run_plugin(&["preview/render"], |_, params| {
+        let path = params.path.as_deref().ok_or("Missing params.path")?;
+        render(path, &params.ferret)
+    });
 }
 
-fn render(path: &Path, _dark: bool) -> Result<Response, String> {
+fn render(path: &Path, host: &Host) -> Result<Response, String> {
+    let lang = host.language.as_str();
     let ext = path
         .extension()
         .and_then(|e| e.to_str())
         .unwrap_or("")
         .to_ascii_lowercase();
     let file = File::open(path).map_err(|e| format!("Cannot read {}: {e}", path.display()))?;
-    let blocks = match ext.as_str() {
-        "deb" => deb(file)?,
-        "rpm" => rpm::blocks(file)?,
-        _ => zipped(file, &ext)?,
+    let (mut blocks, icon) = match ext.as_str() {
+        "deb" => (deb(file, lang)?, None),
+        "rpm" => (rpm::blocks(file, lang)?, None),
+        "appimage" => more::appimage(file, lang)?,
+        "snap" => more::snap(file, lang)?,
+        "flatpak" => more::flatpak(file, lang)?,
+        "msi" => more::msi(file, lang)?,
+        "crate" => more::rust(file, lang)?,
+        _ => zipped(file, &ext, lang)?,
     };
+    let mut frames = Vec::new();
+    // Without an icon it is as good.
+    if let Some(icon) = icon.and_then(|i| image::load_from_memory(&i).ok()) {
+        frames.push(image_frame("package", 0, icon.thumbnail(128, 128), None)?);
+        // An older one shows it above.
+        if host.can("picture") {
+            let text = tr(lang, "Its icon", "Su icono").into();
+            blocks.insert(1, PreviewBlock::Picture { frame: 0, text });
+        }
+    }
     Ok(Response {
         blocks,
+        frames,
         ..Default::default()
     })
 }
 
+/// The labels in Spanish.
+fn word<'a>(lang: &str, english: &'a str) -> &'a str {
+    if lang != "es" {
+        return english;
+    }
+    match english {
+        "Android app" => "Aplicación de Android",
+        "Python wheel" => "Paquete de Python",
+        "VS Code extension" => "Extensión de VS Code",
+        "Java archive" => "Archivo de Java",
+        "Debian package" => "Paquete de Debian",
+        "RPM package" => "Paquete RPM",
+        "Windows installer" => "Instalador de Windows",
+        ".NET package" => "Paquete de .NET",
+        "Rust crate" => "Paquete de Rust",
+        "Type" => "Tipo",
+        "Version code" => "Código de versión",
+        "Minimum Android API" => "API mínima de Android",
+        "Target Android API" => "API de Android para la que se hizo",
+        "Permissions" => "Permisos",
+        "Summary" => "Resumen",
+        "Description" => "Descripción",
+        "Author" => "Autor",
+        "License" => "Licencia",
+        "Requires Python" => "Necesita Python",
+        "Needs VS Code" => "Necesita VS Code",
+        "Needs Rust" => "Necesita Rust",
+        "Home page" => "Página web",
+        "Publisher" => "Editor",
+        "Vendor" => "Fabricante",
+        "Main class" => "Clase principal",
+        "Built with" => "Compilado con",
+        "Created by" => "Creado con",
+        "Architecture" => "Arquitectura",
+        "Installed size" => "Tamaño instalado",
+        "Installed for" => "Se instala para",
+        "Section" => "Sección",
+        "Maintainer" => "Responsable",
+        "Depends on" => "Depende de",
+        "Categories" => "Categorías",
+        "Opens" => "Abre",
+        "Reaches the network" => "Usa la red",
+        "Files it sees" => "Archivos que ve",
+        "Devices" => "Dispositivos",
+        "Services" => "Servicios",
+        "Own steps" => "Pasos propios al instalar",
+        "Signed" => "Firmado",
+        other => other,
+    }
+}
+
 /// Title (`name version`) and one line per known field that has a value.
-fn summary(kind: &str, name: &str, version: &str, fields: &[(&str, String)]) -> Vec<PreviewBlock> {
+fn summary(
+    lang: &str,
+    kind: &str,
+    name: &str,
+    version: &str,
+    fields: &[(&str, String)],
+) -> Vec<PreviewBlock> {
+    let kind = word(lang, kind);
     let title = format!("{name} {version}").trim().to_owned();
     let mut blocks = vec![PreviewBlock::heading(
         1,
         if title.is_empty() { kind } else { &title },
     )];
     if !title.is_empty() {
-        blocks.push(PreviewBlock::field("Type", kind));
+        blocks.push(PreviewBlock::field(word(lang, "Type"), kind));
     }
     blocks.extend(
         fields
             .iter()
             .filter(|(_, v)| !v.trim().is_empty())
-            .map(|(k, v)| PreviewBlock::field(k, v.trim())),
+            .map(|(k, v)| PreviewBlock::field(word(lang, k), v.trim())),
     );
     blocks
 }
 
-fn file_table(rows: Vec<Vec<String>>, total: usize) -> PreviewBlock {
+fn file_table(lang: &str, rows: Vec<Vec<String>>, total: usize) -> PreviewBlock {
+    let files = tr(lang, "files", "archivos");
     PreviewBlock::Table {
         title: Some(if total > rows.len() {
-            format!("First {} of {total} files", rows.len())
+            format!(
+                "{} {} {} {total} {files}",
+                tr(lang, "First", "Primeros"),
+                rows.len(),
+                tr(lang, "of", "de")
+            )
         } else {
-            format!("{total} files")
+            trn(lang, total, ("file", "files"), ("archivo", "archivos"))
         }),
-        headers: vec!["Path".into(), "Size".into()],
+        headers: vec![
+            tr(lang, "Path", "Ruta").into(),
+            tr(lang, "Size", "Tamaño").into(),
+        ],
         rows,
     }
 }
@@ -107,13 +199,20 @@ impl Fields {
     }
 }
 
-fn zipped(file: File, ext: &str) -> Result<Vec<PreviewBlock>, String> {
+fn zipped(file: File, ext: &str, lang: &str) -> Result<more::Shown, String> {
     let mut zip = ZipArchive::new(file).map_err(|e| format!("Package is not a valid ZIP: {e}"))?;
+    let mut icon = None;
     let mut blocks = match ext {
+        "nupkg" => {
+            let (blocks, own) = more::nuspec(&mut zip, lang)?;
+            icon = own;
+            blocks
+        }
         "apk" => {
             let manifest = read_zip(&mut zip, "AndroidManifest.xml")?;
             let app = apk::parse(&manifest).unwrap_or_default();
             summary(
+                lang,
                 "Android app",
                 &app.package,
                 &app.version_name,
@@ -137,6 +236,7 @@ fn zipped(file: File, ext: &str) -> Result<Vec<PreviewBlock>, String> {
             };
             let meta = Fields::parse(&String::from_utf8_lossy(&text), true);
             summary(
+                lang,
                 "Python wheel",
                 &meta.get("Name"),
                 &meta.get("Version"),
@@ -164,6 +264,7 @@ fn zipped(file: File, ext: &str) -> Result<Vec<PreviewBlock>, String> {
             };
             let title = plain(get("displayName"));
             summary(
+                lang,
                 "VS Code extension",
                 if title.is_empty() {
                     get("name")
@@ -183,6 +284,7 @@ fn zipped(file: File, ext: &str) -> Result<Vec<PreviewBlock>, String> {
             let text = read_zip(&mut zip, "META-INF/MANIFEST.MF").unwrap_or_default();
             let meta = Fields::parse(&String::from_utf8_lossy(&text), false);
             summary(
+                lang,
                 "Java archive",
                 &meta.first(&["Implementation-Title", "Bundle-Name", "Specification-Title"]),
                 &meta.first(&["Implementation-Version", "Bundle-Version"]),
@@ -216,8 +318,8 @@ fn zipped(file: File, ext: &str) -> Result<Vec<PreviewBlock>, String> {
             rows.push(vec![name, human_size(entry.size())]);
         }
     }
-    blocks.push(file_table(rows, total));
-    Ok(blocks)
+    blocks.push(file_table(lang, rows, total));
+    Ok((blocks, icon))
 }
 
 fn read_zip(zip: &mut ZipArchive<File>, name: &str) -> Result<Vec<u8>, String> {
@@ -227,7 +329,7 @@ fn read_zip(zip: &mut ZipArchive<File>, name: &str) -> Result<Vec<u8>, String> {
     read_limited(entry, MAX_META, name)
 }
 
-fn deb(mut file: File) -> Result<Vec<PreviewBlock>, String> {
+fn deb(mut file: File, lang: &str) -> Result<Vec<PreviewBlock>, String> {
     let bad = |_| "Damaged Debian package".to_owned();
     let mut magic = [0u8; 8];
     file.read_exact(&mut magic).map_err(bad)?;
@@ -276,6 +378,7 @@ fn deb(mut file: File) -> Result<Vec<PreviewBlock>, String> {
         .unwrap_or((description.as_str(), ""));
     let installed = meta.get("Installed-Size").parse::<u64>();
     let mut blocks = summary(
+        lang,
         "Debian package",
         &meta.get("Package"),
         &meta.get("Version"),
@@ -327,7 +430,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join(name);
         std::fs::write(&path, content).unwrap();
-        format!("{:?}", render(&path, false).unwrap().blocks)
+        format!("{:?}", render(&path, &Host::default()).unwrap().blocks)
     }
 
     fn zip_of(files: &[(&str, &str)]) -> Vec<u8> {
@@ -409,5 +512,61 @@ mod tests {
                 "{out}"
             );
         }
+    }
+
+    fn sample(ext: &str, lang: &str) -> (String, usize) {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../e2e/fixtures");
+        let host = Host {
+            language: lang.into(),
+            ..Host::default()
+        };
+        let answer = render(&path.join(format!("sample.{ext}")), &host).unwrap();
+        (format!("{:?}", answer.blocks), answer.frames.len())
+    }
+
+    #[test]
+    fn programs_in_one_file() {
+        let (out, icons) = sample("appimage", "es");
+        assert!(
+            out.contains("Kiwi verde 1.2.3") && out.contains("de 304 archivos"),
+            "{out}"
+        );
+        assert_eq!(icons, 1);
+        let (out, _) = sample("snap", "en");
+        for word in [
+            "kiwi 1.2",
+            "A green fruit",
+            "It is green.\\nAnd good.",
+            "Only sees",
+            "core24",
+        ] {
+            assert!(out.contains(word), "{word}: {out}");
+        }
+        let (out, _) = sample("flatpak", "en");
+        for word in ["org.example.Kiwi stable", "x86_64", "Platform", "home"] {
+            assert!(out.contains(word), "{word}: {out}");
+        }
+        let (out, _) = sample("msi", "en");
+        for word in ["Kiwi 1.2.3", "Ana", "kiwi.txt", "Everyone"] {
+            assert!(out.contains(word), "{word}: {out}");
+        }
+    }
+
+    #[test]
+    fn packages_of_net_and_rust() {
+        let (out, _) = sample("crate", "en");
+        assert!(
+            out.contains("kiwi 1.2.3") && out.contains("serde") && out.contains("src/lib.rs"),
+            "{out}"
+        );
+        let nupkg = zip_of(&[(
+            "Kiwi.nuspec",
+            r#"<package xmlns="x"><metadata><id>Kiwi</id><version>2</version><authors>Ana</authors><dependencies><group targetFramework="a"><dependency id="Lime" version="1"/></group><group><dependency id="Lime" version="1"/></group></dependencies></metadata></package>"#,
+        )]);
+        let out = shown("a.nupkg", &nupkg);
+        assert!(
+            out.contains("Kiwi 2") && out.contains("\"Lime 1\""),
+            "{out}"
+        );
     }
 }

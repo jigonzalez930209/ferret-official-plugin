@@ -1,8 +1,8 @@
 api = 3
 id = "official-transcribe"
 name = "Subtitles and Transcription"
-version = "0.8.1"
-description = "Writes down what is said in a video or a recording, on this computer: subtitles, text, and translation to English."
+version = "0.12.0"
+description = "Writes down what is said in a video or a recording, on this computer: subtitles, text, who says each thing, and translation to English."
 command = ["ferret-plugin-transcribe"]
 requires = ["actions", "result-actions", "progress", "choices", "data"]
 # The network is only for downloading the voice model, once. FFmpeg reads the files.
@@ -24,6 +24,15 @@ titles = { es = "Escribir lo que se dice" }
 when = "file"
 extensions = ["mp4", "mov", "m4v", "mkv", "webm", "avi", "wmv", "flv", "mpg", "mpeg", "3gp", "mp3", "m4a", "aac", "wav", "flac", "ogg", "opus", "wma"]
 icon = "file-text"
+timeout_secs = 300
+
+[[actions]]
+id = "people"
+title = "Write Down Who Says What"
+titles = { es = "Escribir quién dice cada cosa" }
+when = "file"
+extensions = ["mp4", "mov", "m4v", "mkv", "webm", "avi", "wmv", "flv", "mpg", "mpeg", "3gp", "mp3", "m4a", "aac", "wav", "flac", "ogg", "opus", "wma"]
+icon = "users"
 timeout_secs = 300
 
 [[actions]]
@@ -55,6 +64,14 @@ timeout_secs = 300
 
 [[actions]]
 id = "text-with"
+title = "Use It"
+titles = { es = "Usarlo" }
+when = "result"
+icon = "check"
+timeout_secs = 300
+
+[[actions]]
+id = "people-with"
 title = "Use It"
 titles = { es = "Usarlo" }
 when = "result"

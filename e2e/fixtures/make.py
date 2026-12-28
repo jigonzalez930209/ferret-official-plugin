@@ -2,16 +2,20 @@
 """Makes the samples of this folder again: python3 make.py
 
 They are kept in the repository so that the machines that test need none of these
-programs: LibreOffice Writer, OpenSSL, FFmpeg, Pillow, odfpy, openpyxl, rpmbuild and dpkg-deb.
+programs: LibreOffice Writer, OpenSSL, FFmpeg, Pillow, odfpy, openpyxl, rpmbuild, dpkg-deb,
+GCC, wat2wasm, and Rust with the target x86_64-pc-windows-msvc.
 
 `sample.arrow`, `.feather` and `.avro` are made by
 `cargo test -p ferret-plugin-parquet samples -- --ignored`.
+
+The images of disks are made by `disks.sh`, `private.*` by `private.py`,
+the keys and requests of certificates by `keys.sh`, and the installers by `packages.sh`.
 
 Not made here: `sample.xls`, `.ppt` and `.pptx` come from Apache POI (Apache-2.0),
 `sample.heif` and `.avif` from c2pa-rs (MIT or Apache-2.0), and `sample.dwg` is
 `sample.dxf` saved with CADCraft.
 """
-import base64, gzip, io, json, math, os, pathlib, shutil, sqlite3, struct, subprocess, tempfile, zipfile, zlib
+import base64, gzip, hashlib, io, json, math, os, pathlib, shutil, sqlite3, struct, subprocess, tempfile, zipfile, zlib
 from PIL import Image, ImageDraw
 
 HERE = pathlib.Path(__file__).parent
@@ -319,7 +323,9 @@ put("sample.ipynb", json.dumps({"nbformat": 4, "nbformat_minor": 5, "metadata": 
     {"cell_type": "code", "metadata": {}, "source": ["print(1)"], "outputs": [], "execution_count": 1}]}))
 for ext in "md", "markdown", "mdx": put(f"sample.{ext}", "# Kiwi\n\n- One\n  - Two\n\n| a | b |\n|---|---|\n| 1 | 2 |\n")
 for ext in "html", "htm", "xhtml": put(f"sample.{ext}", "<html><body><h1>Kiwi</h1><p>text</p></body></html>")
-put("sample.torrent", "d8:announce20:http://example.com/a4:infod6:lengthi42e4:name8:kiwi.txt12:piece lengthi16384e6:pieces0:ee")
+GREEN = b"The kiwi is green, and the lime is as well"
+put("sample.torrent", b"d8:announce20:http://example.com/a4:infod6:lengthi42e4:name8:kiwi.txt12:piece lengthi16384e6:pieces20:"
+    + hashlib.sha1(GREEN).digest() + b"ee")
 package("sample.epub", {"mimetype": "application/epub+zip",
     "META-INF/container.xml": '<container><rootfiles><rootfile full-path="b.opf"/></rootfiles></container>',
     "b.opf": '<package xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata><dc:title>Kiwi</dc:title><dc:creator>Ana</dc:creator></metadata><manifest><item id="t" href="t.xhtml"/><item id="n" href="n.xhtml" properties="nav"/></manifest><spine><itemref idref="t"/></spine></package>',
@@ -330,6 +336,7 @@ put("sample.fb2", '<?xml version="1.0" encoding="utf-8"?><FictionBook><descripti
 package("sample.cbz", {"1.png": png, "2.png": png})
 package("sample.jar", {"META-INF/MANIFEST.MF": "Manifest-Version: 1.0\r\nImplementation-Title: Kiwi\r\nImplementation-Version: 2\r\n"})
 package("sample.whl", {"kiwi-1.dist-info/METADATA": "Name: kiwi\nVersion: 1\nSummary: A fruit\n"})
+package("sample.nupkg", {"Kiwi.nuspec": '<?xml version="1.0"?><package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd"><metadata><id>Kiwi</id><version>2.0.1</version><authors>Ana</authors><description>A green fruit</description></metadata></package>', "lib/net8.0/Kiwi.dll": "kiwi"})
 package("sample.vsix", {"extension/package.json": '{"name":"kiwi","displayName":"Kiwi","version":"3","publisher":"me"}'})
 package("sample.apk", {"AndroidManifest.xml": b"\x03\0\x08\0", "classes.dex": "kiwi", "res/kiwi.txt": "kiwi"})
 pem = (CRATES / "ferret-plugin-cert/tests/cert.pem").read_text()
@@ -439,3 +446,35 @@ def lsm(at):
         images.append((4, 4, [[0] * 16, [0] * 16], {254: (4, [1])}))
     return tiff(images)
 put("sample.lsm", lsm(len(lsm(0))) + colors)
+
+# Programs and libraries ------------------------------------------------------
+WINDOWS = """#![no_std]
+#![no_main]
+#[panic_handler] fn p(_: &core::panic::PanicInfo) -> ! { loop {} }
+#[link(name = "kernel32", kind = "raw-dylib")] unsafe extern "system" { fn ExitProcess(c: u32) -> !; }
+#[unsafe(no_mangle)] pub extern "system" fn start() -> ! { unsafe { ExitProcess(0) } }
+#[unsafe(no_mangle)] pub extern "system" fn kiwi() -> u32 { 7 }
+#[unsafe(no_mangle)] pub extern "system" fn _DllMainCRTStartup(_: usize, _: u32, _: usize) -> i32 { 1 }
+"""
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = pathlib.Path(tmp)
+    (tmp / "w.rs").write_text(WINDOWS)
+    (tmp / "r.rs").write_text("pub fn kiwi()->u32{7}")
+    (tmp / "k.c").write_text("int kiwi(void){return 7;} int main(void){return kiwi();}")
+    (tmp / "l.c").write_text("int kiwi(void){return 7;} static int seed=3; int melon(void){return seed;}")
+    (tmp / "w.wat").write_text('(module (import "env" "log" (func (param i32))) (memory (export "memory") 1)'
+                               ' (func (export "kiwi") (result i32) i32.const 7))')
+    windows = ["rustc", "--edition", "2024", "w.rs", "--target", "x86_64-pc-windows-msvc", "-Clinker=rust-lld",
+               "-Clinker-flavor=lld-link", "-Cpanic=abort", "-Copt-level=s", "-Clink-arg=/nodefaultlib"]
+    run(*windows, "--crate-type=bin", "-osample.exe", "-Clink-arg=/entry:start", "-Clink-arg=/subsystem:console", cwd=tmp)
+    run(*windows, "--crate-type=cdylib", "-osample.dll", cwd=tmp)
+    run("rustc", "--crate-type=rlib", "--crate-name=kiwi", "-O", "r.rs", "-osample.rlib", cwd=tmp)
+    run("gcc", "-Os", "-s", "-rdynamic", "k.c", "-osample.elf", cwd=tmp)
+    run("gcc", "-Os", "-s", "-shared", "-fPIC", "l.c", "-osample.so", cwd=tmp)
+    run("gcc", "-Os", "-c", "l.c", "-osample.o", cwd=tmp)
+    run("ar", "rcsD", "sample.a", "sample.o", cwd=tmp)
+    run("wat2wasm", "w.wat", "-o", "sample.wasm", cwd=tmp)
+    shutil.copy(tmp / "sample.dll", tmp / "sample.sys")
+    shutil.copy(tmp / "sample.dll.lib", tmp / "sample.lib")
+    for ext in ("exe", "dll", "sys", "lib", "elf", "so", "o", "a", "rlib", "wasm"):
+        put(f"sample.{ext}", (tmp / f"sample.{ext}").read_bytes())

@@ -1,0 +1,24 @@
+[package]
+name = "ferret-plugin-redact"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+ferret-plugin-sdk.workspace = true
+craft-pdf.workspace = true
+image = { workspace = true, features = ["jpeg"] }
+kamadak-exif.workspace = true
+# The one that craft-pdf draws with.
+kurbo = "0.13"
+lopdf.workspace = true
+regex.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

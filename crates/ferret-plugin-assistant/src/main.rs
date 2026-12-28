@@ -6,6 +6,8 @@
 mod documents;
 mod markdown;
 mod model;
+mod pictures;
+mod table;
 #[cfg(test)]
 mod tests;
 mod tidy;
@@ -55,11 +57,58 @@ fn run(params: &Params, ports: &[u16]) -> Result<Response, String> {
         _ => {}
     }
     let model = model::preferred(&all).ok_or("There is no model")?;
+    let seen = |p: &PathBuf| pictures::is_one(p);
+    let model = if params.action != "order" && params.paths.iter().any(seen) {
+        let Some(model) = model::that_sees(&all, model) else {
+            return Err(tr(
+                lang,
+                "None of your models can look at pictures. This one can, and needs about 6 GB of memory: ollama pull qwen3-vl:4b-instruct",
+                "Ninguno de tus modelos sabe mirar imágenes. Este sí, y necesita unos 6 GB de memoria: ollama pull qwen3-vl:4b-instruct",
+            )
+            .into());
+        };
+        model
+    } else {
+        model
+    };
     let mut answer = match (params.action.as_str(), params.paths.as_slice()) {
         ("summary", paths) => summaries(paths, model, host)?,
         ("ask", paths) => {
             let question = params.input.as_deref().unwrap_or_default().trim();
+            if question.is_empty() {
+                return Err(tr(lang, "Write a question", "Escribe una pregunta").into());
+            }
             ask(paths, question, model, host)?
+        }
+        ("ask-folder", [folder]) => {
+            let question = params.input.as_deref().unwrap_or_default().trim();
+            if question.is_empty() {
+                return Err(tr(lang, "Write a question", "Escribe una pregunta").into());
+            }
+            let (files, more) = documents::inside(folder);
+            let mut answer = ask_all(&files, question, model, host)?;
+            if more {
+                answer.blocks.push(PreviewBlock::note(tr(
+                    lang,
+                    "The folder has many documents: only the first 200 were read.",
+                    "La carpeta tiene muchos documentos: solo se han leído los 200 primeros.",
+                )));
+            }
+            answer
+        }
+        ("describe", paths) => each(paths, |path| {
+            let picture = pictures::read(path, lang)?;
+            let what = "Describe this picture for a person who cannot see it: first one sentence that says what it is, and then what matters in it. Copy exactly the text that can be read, if there is any. Do not guess who the people are.";
+            let asked = model::Asked {
+                text: what,
+                picture: Some(&picture),
+            };
+            let said = model.write(&rules(lang), asked, None, host, &telling(path, None))?;
+            Ok(markdown::blocks(&said))
+        })?,
+        ("table", paths) => {
+            let wanted = params.input.as_deref().unwrap_or_default();
+            table::take(paths, wanted, model, host)?
         }
         ("names", paths) => names(paths, model, host)?,
         ("order", [folder]) => order(folder, model, host)?,
@@ -205,7 +254,13 @@ fn summaries(paths: &[PathBuf], model: &Model, host: &Host) -> Result<Response, 
         let short = "Summarize this document. First one sentence that says what it is. Then the main points as a short Markdown list, with names, dates and amounts exactly as written.";
         let text = if let [one] = pieces.as_slice() {
             let what = format!("{short}\n\n{}", wrap(one));
-            model.write(&rules(lang), &what, None, host, &telling(path, None))?
+            model.write(
+                &rules(lang),
+                (&what).into(),
+                None,
+                host,
+                &telling(path, None),
+            )?
         } else {
             let mut notes = String::new();
             for (n, piece) in pieces.iter().enumerate() {
@@ -216,8 +271,13 @@ fn summaries(paths: &[PathBuf], model: &Model, host: &Host) -> Result<Response, 
                     wrap(piece)
                 );
                 let step = (n, pieces.len() + 1);
-                notes +=
-                    &model.write(&rules(lang), &what, None, host, &telling(path, Some(step)))?;
+                notes += &model.write(
+                    &rules(lang),
+                    (&what).into(),
+                    None,
+                    host,
+                    &telling(path, Some(step)),
+                )?;
                 notes += "\n";
             }
             // The notes of a very long one do not fit either.
@@ -227,25 +287,124 @@ fn summaries(paths: &[PathBuf], model: &Model, host: &Host) -> Result<Response, 
                 wrap(&notes)
             );
             let step = (pieces.len(), pieces.len() + 1);
-            model.write(&rules(lang), &what, None, host, &telling(path, Some(step)))?
+            model.write(
+                &rules(lang),
+                (&what).into(),
+                None,
+                host,
+                &telling(path, Some(step)),
+            )?
         };
         Ok(noted(markdown::blocks(&text), &doc, false, lang))
     })
 }
 
+/// About several documents there is a single answer, which says where each thing is.
 fn ask(paths: &[PathBuf], question: &str, model: &Model, host: &Host) -> Result<Response, String> {
     let lang = host.language.as_str();
-    if question.is_empty() {
-        return Err(tr(lang, "Write a question", "Escribe una pregunta").into());
+    let (pictures, documents): (Vec<PathBuf>, Vec<PathBuf>) =
+        paths.iter().cloned().partition(|p| pictures::is_one(p));
+    let mut answer = Response::default();
+    if !pictures.is_empty() {
+        let seen = each(&pictures, |path| {
+            let picture = pictures::read(path, lang)?;
+            let what = format!("Question about the picture: {question}");
+            let asked = model::Asked {
+                text: &what,
+                picture: Some(&picture),
+            };
+            let said = model.write(&rules(lang), asked, None, host, &telling(path, None))?;
+            Ok(markdown::blocks(&said))
+        })?;
+        answer.blocks.push(PreviewBlock::note(question));
+        answer.blocks.extend(seen.blocks);
     }
-    each(paths, |path| {
-        let doc = Document::read(path, lang)?;
-        let (text, whole) = doc.about(question, model.room());
-        let what = format!("{}\n\nQuestion about the document: {question}", wrap(&text));
-        let answer = model.write(&rules(lang), &what, None, host, &telling(path, None))?;
-        let mut blocks = vec![PreviewBlock::note(question)];
-        blocks.extend(markdown::blocks(&answer));
-        Ok(noted(blocks, &doc, !whole, lang))
+    if !documents.is_empty() {
+        answer
+            .blocks
+            .extend(ask_all(&documents, question, model, host)?.blocks);
+    }
+    Ok(answer)
+}
+
+fn ask_all(
+    paths: &[PathBuf],
+    question: &str,
+    model: &Model,
+    host: &Host,
+) -> Result<Response, String> {
+    let lang = host.language.as_str();
+    let (mut docs, mut names, mut failed) = (Vec::new(), Vec::new(), Vec::new());
+    for (n, path) in paths.iter().enumerate() {
+        if paths.len() > 1 {
+            let done = n as f32 / paths.len() as f32;
+            let word = tr(lang, "Reading", "Leyendo");
+            host.progress(Some(done), &format!("{word} · {}", name(path)));
+        }
+        match Document::read(path, lang) {
+            Ok(doc) => {
+                docs.push(doc);
+                names.push(name(path));
+            }
+            Err(why) => failed.push(format!("{}: {why}", name(path))),
+        }
+    }
+    if docs.is_empty() {
+        if failed.is_empty() {
+            let none = tr(
+                lang,
+                "There is no document in it that can be read",
+                "No tiene ningún documento que se pueda leer",
+            );
+            return Err(none.into());
+        }
+        return Err(failed.join("\n"));
+    }
+    let (found, whole) = documents::about(&docs, question, model.room());
+    let what = if docs.len() == 1 {
+        let text = found.first().map_or("", |f| f.1.as_str());
+        format!("{}\n\nQuestion about the document: {question}", wrap(text))
+    } else {
+        let all: String = found
+            .iter()
+            .map(|(n, text)| format!("File \"{}\":\n{}\n\n", names[*n], wrap(text)))
+            .collect();
+        format!(
+            "{all}Question about these files: {question}\nAnswer it once, with what all of them say together, and write in parentheses the name of the file where each thing is."
+        )
+    };
+    let step = telling(&paths[0], None);
+    let said = model.write(&rules(lang), (&what).into(), None, host, &step)?;
+    let mut blocks = Vec::new();
+    if let [one] = names.as_slice() {
+        blocks.push(PreviewBlock::heading(2, one.as_str()));
+    }
+    blocks.push(PreviewBlock::note(question));
+    blocks.extend(markdown::blocks(&said));
+    if names.len() > 1 {
+        let read: Vec<&str> = found.iter().map(|(n, _)| names[*n].as_str()).collect();
+        let from = tr(
+            lang,
+            "What it was given is of",
+            "Lo que se le ha dado es de",
+        );
+        blocks.push(PreviewBlock::note(format!(
+            "{from}: {} ({} / {}).",
+            read.join(", "),
+            read.len(),
+            names.len()
+        )));
+    }
+    let cut = Document {
+        text: String::new(),
+        cut: docs.iter().any(|d| d.cut),
+    };
+    let mut blocks = noted(blocks, &cut, !whole, lang);
+    // In a folder there is always something that is not a document.
+    blocks.extend(failed.into_iter().take(10).map(PreviewBlock::note));
+    Ok(Response {
+        blocks,
+        ..Default::default()
     })
 }
 
@@ -311,8 +470,11 @@ fn names(paths: &[PathBuf], model: &Model, host: &Host) -> Result<Response, Stri
     let (mut changes, mut failed) = (Vec::new(), Vec::new());
     for (n, path) in paths.iter().take(MANY).enumerate() {
         let step = Some((n, paths.len().min(MANY)));
-        let one = Document::read(path, lang).and_then(|doc| {
-            let what = format!(
+        let one = if pictures::is_one(path) {
+            name_of_picture(path, step, model, host)
+        } else {
+            Document::read(path, lang).and_then(|doc| {
+                let what = format!(
                 "Suggest a clear file name for this document, in the language of the document: 3 to 7 words that say what it is and whose, and first its date as YYYY-MM-DD if the document has one. With spaces between the words, not underscores, and without extension. For example: \"2025-11-08 Invoice Acme office chairs\". Its name now is \"{}\".\n\n{}",
                 name(path),
                 wrap(&documents::shorten(&doc.text, model.room().min(6000)))
@@ -322,11 +484,12 @@ fn names(paths: &[PathBuf], model: &Model, host: &Host) -> Result<Response, Stri
                 "properties": { "name": { "type": "string" } },
                 "required": ["name"],
             });
-            let said = model.write(&rules(lang), &what, Some(&shape), host, &telling(path, step))?;
+            let said = model.write(&rules(lang), (&what).into(), Some(&shape), host, &telling(path, step))?;
             let said = model::json(&said).ok_or_else(|| confused(lang))?;
             tidy::file_name(said["name"].as_str().unwrap_or_default(), path)
                 .ok_or_else(|| confused(lang))
-        });
+        })
+        };
         match one {
             Ok(new) if new == name(path) => failed.push(format!(
                 "{}: {}",
@@ -363,6 +526,40 @@ fn names(paths: &[PathBuf], model: &Model, host: &Host) -> Result<Response, Stri
         changes,
         ..Default::default()
     })
+}
+
+/// A name for `IMG_2034.jpg`, from what is seen in it.
+fn name_of_picture(
+    path: &Path,
+    step: Option<(usize, usize)>,
+    model: &Model,
+    host: &Host,
+) -> Result<String, String> {
+    let lang = host.language.as_str();
+    let picture = pictures::read(path, lang)?;
+    let what = format!(
+        "Suggest a clear file name for this picture, in {}: 3 to 7 words that say what is seen in it, or what document it is. With spaces between the words, not underscores, and without extension or dates that are not written in the picture. Do not guess who the people are. Its name now is \"{}\".",
+        if lang == "es" { "Spanish" } else { "English" },
+        name(path)
+    );
+    let shape = serde_json::json!({
+        "type": "object",
+        "properties": { "name": { "type": "string" } },
+        "required": ["name"],
+    });
+    let asked = model::Asked {
+        text: &what,
+        picture: Some(&picture),
+    };
+    let said = model.write(
+        &rules(lang),
+        asked,
+        Some(&shape),
+        host,
+        &telling(path, step),
+    )?;
+    let said = model::json(&said).ok_or_else(|| confused(lang))?;
+    tidy::file_name(said["name"].as_str().unwrap_or_default(), path).ok_or_else(|| confused(lang))
 }
 
 fn order(folder: &Path, model: &Model, host: &Host) -> Result<Response, String> {
@@ -410,7 +607,7 @@ fn order(folder: &Path, model: &Model, host: &Host) -> Result<Response, String> 
     });
     let said = model.write(
         &rules(lang),
-        &what,
+        (&what).into(),
         Some(&shape),
         host,
         &telling(folder, None),

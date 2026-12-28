@@ -1,0 +1,38 @@
+# For Ferret 0.32 or newer. Older versions read plugin.toml.
+api = 4
+id = "official-code"
+name = "Code Syntax Highlighting"
+version = "0.12.0"
+description = "Code with the colors of its language, in parts of any size. Says where JSON, TOML, YAML and XML are wrong, and puts JSON and XML in order."
+command = ["ferret-plugin-code"]
+requires = ["previewers", "blocks", "actions", "controls"]
+permissions = ["write"]
+
+[[previewers]]
+extensions = [
+    "rs", "py", "js", "mjs", "cjs", "ts", "tsx", "jsx", "go",
+    "c", "h", "cpp", "cxx", "cc", "hpp", "hh",
+    "java", "kt", "kts", "cs", "rb", "php",
+    "sh", "bash", "zsh", "fish",
+    "toml", "yaml", "yml", "json", "jsonc", "xml",
+    "css", "scss", "sass", "less",
+    "sql", "lua", "zig", "swift", "dart", "ex", "exs", "hs", "ml", "mli",
+    "r", "scala", "vue", "svelte", "dockerfile", "makefile", "cmake",
+    "ini", "cfg", "conf", "diff", "patch", "proto", "graphql", "tf", "nix"
+]
+
+[[actions]]
+id = "format"
+title = "Save It in Order"
+titles = { es = "Guardar ordenado" }
+when = "file"
+extensions = ["json", "xml"]
+icon = "align-left"
+
+[[actions]]
+id = "minify"
+title = "Save It Without Spaces"
+titles = { es = "Guardar sin espacios" }
+when = "file"
+extensions = ["json", "xml"]
+icon = "minimize-2"

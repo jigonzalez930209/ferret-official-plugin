@@ -1,7 +1,7 @@
 api = 3
 id = "official-origin"
 name = "Origin of a Picture"
-version = "0.8.1"
+version = "0.12.0"
 description = "Who made a picture, a video or a sound, with what, and whether it is by artificial intelligence: its Content Credentials (C2PA), checked on the computer."
 command = ["ferret-plugin-origin"]
 requires = ["blocks", "actions"]
@@ -14,4 +14,13 @@ when = "file"
 extensions = ["jpg", "jpeg", "png", "webp", "avif", "heic", "heif", "jxl", "tif", "tiff", "dng", "gif", "svg", "mp4", "mov", "m4v", "m4a", "mp3", "wav", "avi", "pdf"]
 icon = "badge-check"
 reads = true
-timeout_secs = 60
+timeout_secs = 300
+
+[[actions]]
+id = "folder"
+title = "Origin of Its Pictures"
+titles = { es = "Origen de sus imágenes" }
+when = "dir"
+icon = "badge-check"
+reads = true
+timeout_secs = 600

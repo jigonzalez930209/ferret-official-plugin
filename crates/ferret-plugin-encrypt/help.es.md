@@ -10,6 +10,17 @@ Guarda archivos y carpetas bajo una contraseña, para enviarlos o tenerlos en cu
 
 Al lado aparece un archivo nuevo que termina en `.age`. Para abrirlo, haz clic derecho en él y elige **Abrir con su contraseña…**
 
+## Verlo sin abrirlo
+
+**Ver qué hay dentro…** pide la contraseña y muestra la lista de archivos, sin guardar nada.
+
+## Para alguien, sin decirle una contraseña
+
+1. Pídele su **clave pública**: empieza por `age1` o `ssh-ed25519`. Mucha gente tiene una en `.ssh/id_ed25519.pub`.
+2. Haz clic derecho en el archivo, elige **Cifrar para alguien…** y pégala. Añade también la tuya, con una coma, si quieres poder abrirlo.
+
+Solo lo abre quien tiene la clave privada, con **Abrir con mi clave…**
+
 ## Conviene saber
 
 - **Si olvidas la contraseña, nadie puede abrir el archivo.** Ni Ferret ni nadie la guarda.

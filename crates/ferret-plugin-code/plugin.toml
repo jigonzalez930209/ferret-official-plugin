@@ -1,10 +1,11 @@
 api = 2
 id = "official-code"
 name = "Code Syntax Highlighting"
-version = "0.8.1"
-description = "Syntax-highlighted plain-text code preview for major programming languages."
+version = "0.12.0"
+description = "Code with the colors of its language, in parts of any size. Says where JSON, TOML, YAML and XML are wrong, and puts JSON and XML in order."
 command = ["ferret-plugin-code"]
-requires = ["previewers", "blocks"]
+requires = ["previewers", "blocks", "actions"]
+permissions = ["write"]
 
 [[previewers]]
 extensions = [
@@ -18,3 +19,19 @@ extensions = [
     "r", "scala", "vue", "svelte", "dockerfile", "makefile", "cmake",
     "ini", "cfg", "conf", "diff", "patch", "proto", "graphql", "tf", "nix"
 ]
+
+[[actions]]
+id = "format"
+title = "Save It in Order"
+titles = { es = "Guardar ordenado" }
+when = "file"
+extensions = ["json", "xml"]
+icon = "align-left"
+
+[[actions]]
+id = "minify"
+title = "Save It Without Spaces"
+titles = { es = "Guardar sin espacios" }
+when = "file"
+extensions = ["json", "xml"]
+icon = "minimize-2"

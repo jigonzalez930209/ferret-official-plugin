@@ -7,8 +7,10 @@ license.workspace = true
 
 [dependencies]
 ferret-plugin-sdk.workspace = true
+ferret-plugin-table.workspace = true
 image = { workspace = true, features = ["jpeg", "webp", "bmp", "tiff", "gif"] }
 craft-pdf.workspace = true
+lopdf.workspace = true
 rten.workspace = true
 rten-tensor.workspace = true
 

@@ -20,6 +20,10 @@ Some cameras, editors and generators sign what they make with **Content Credenti
 
 Below are who signs, when, what was done to it and with what it was made. Also the **labels** that some programs leave without a signature, such as those of the image generators.
 
+## Many at once
+
+Select several files, or right-click a folder and choose **Origin of Its Pictures**. A table shows which ones are signed, by whom, and which ones say that they were made by artificial intelligence. What is wrong goes first.
+
 ## Good to know
 
 - **Having no credentials proves nothing.** Most files have none, and messaging apps and social networks remove them.

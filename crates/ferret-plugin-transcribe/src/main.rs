@@ -7,6 +7,7 @@ mod lines;
 mod model;
 mod sound;
 mod voice;
+mod who;
 
 use std::path::{Path, PathBuf};
 
@@ -14,8 +15,8 @@ use ferret_plugin_sdk::{
     Choice, Host, Params, PreviewBlock, Response, data_dir, free_name, human_size, run_plugin,
     save_new, tr,
 };
-use lines::{Line, clock, split, srt, text};
-use model::{MODELS, Model};
+use lines::{Line, clock, split, srt, talk, text};
+use model::{EARS, MODELS, Model};
 
 /// What is shown in the window; the file has it all.
 const SHOWN: usize = 400;
@@ -29,6 +30,8 @@ enum Task {
     Subtitles,
     Text,
     English,
+    /// The text, with who says it.
+    People,
 }
 
 impl Task {
@@ -37,6 +40,7 @@ impl Task {
             Self::Subtitles => "subtitles",
             Self::Text => "text",
             Self::English => "english",
+            Self::People => "people",
         }
     }
 }
@@ -58,6 +62,7 @@ fn run(params: &Params) -> Result<Response, String> {
         "subtitles" => Task::Subtitles,
         "text" => Task::Text,
         "english" => Task::English,
+        "people" => Task::People,
         "models" => return Ok(choose(None, &folder, lang)),
         other => return Err(format!("Unknown action: {other}")),
     };
@@ -73,8 +78,13 @@ fn run(params: &Params) -> Result<Response, String> {
         }
     };
     let file = model.ready(&folder, host)?;
+    let ears = if task == Task::People {
+        Some(who::Ears::open(&EARS.ready(&folder, host)?)?)
+    } else {
+        None
+    };
     model::remember(&folder, model);
-    each(&params.paths, task, model, &file, host)
+    each(&params.paths, task, model, (&file, ears), host)
 }
 
 /// The models, to pick one: for this task, or for any of them.
@@ -86,7 +96,7 @@ fn choose(task: Option<Task>, folder: &Path, lang: &str) -> Response {
     ))];
     let tasks = match task {
         Some(task) => vec![task],
-        None => vec![Task::Subtitles, Task::Text, Task::English],
+        None => vec![Task::Subtitles, Task::Text, Task::People, Task::English],
     };
     for one in &tasks {
         if task.is_none() {
@@ -98,6 +108,11 @@ fn choose(task: Option<Task>, folder: &Path, lang: &str) -> Response {
                         lang,
                         "Write down what is said with",
                         "Escribir lo que se dice con",
+                    ),
+                    Task::People => tr(
+                        lang,
+                        "Write down who says what with",
+                        "Escribir quién dice cada cosa con",
                     ),
                     Task::English => tr(
                         lang,
@@ -149,7 +164,7 @@ fn each(
     paths: &[PathBuf],
     task: Task,
     model: &Model,
-    file: &Path,
+    (file, mut ears): (&Path, Option<who::Ears>),
     host: &Host,
 ) -> Result<Response, String> {
     let lang = host.language.as_str();
@@ -166,14 +181,19 @@ fn each(
             let all = (n as f32 + done) / paths.len() as f32;
             host.progress(Some(all), &format!("{of}{}", name(path)));
         };
-        match one(path, task, &mut voice, &tell, lang) {
-            Ok((new, spoken, said)) => {
+        match one(path, task, (&mut voice, ears.as_mut()), &tell, lang) {
+            Ok(Written {
+                new,
+                spoken,
+                said,
+                talk,
+            }) => {
                 blocks.push(PreviewBlock::heading(3, name(&new)));
                 blocks.push(PreviewBlock::field(
                     tr(lang, "Language", "Idioma"),
                     language(&spoken, lang),
                 ));
-                show(&said, task, lang, &mut blocks);
+                show(&said, talk.as_deref(), task, lang, &mut blocks);
                 saved.push(name(&new));
             }
             Err(why) => failed.push(format!("{}: {why}", name(path))),
@@ -206,16 +226,27 @@ fn each(
     })
 }
 
-/// The new file, the language that is spoken, and what is said.
+struct Written {
+    new: PathBuf,
+    /// The code of the language.
+    spoken: String,
+    said: Vec<Line>,
+    /// The text with who says each thing, when that is what is wanted.
+    talk: Option<String>,
+}
+
 fn one(
     path: &Path,
     task: Task,
-    voice: &mut voice::Voice,
+    (voice, mut ears): (&mut voice::Voice, Option<&mut who::Ears>),
     tell: &dyn Fn(f32),
     lang: &str,
-) -> Result<(PathBuf, String, Vec<Line>), String> {
+) -> Result<Written, String> {
     tell(0.0);
     let mut sound = sound::Sound::open(path, lang)?;
+    if let Some(ears) = &mut ears {
+        ears.forget();
+    }
     let mut said = Vec::new();
     let mut spoken = String::new();
     while let Some((start, samples)) = sound.next_part()? {
@@ -229,15 +260,22 @@ fn one(
         if spoken.is_empty() && !part.lines.is_empty() {
             spoken = part.language;
         }
+        if let Some(ears) = &mut ears {
+            let now = at + share;
+            ears.listen(&samples, start, &part.lines, &|| tell(now))?;
+        }
         said.extend(part.lines);
     }
     if said.is_empty() {
         return Err(tr(lang, "nobody speaks in it", "no habla nadie").into());
     }
-    if task != Task::Text {
+    if matches!(task, Task::Subtitles | Task::English) {
         said = said.into_iter().flat_map(split).collect();
     }
+    let person = tr(lang, "Person", "Persona");
+    let talk = ears.map(|e| talk(&said, &e.people(&said), person));
     let (body, end) = match task {
+        Task::People => (talk.clone().unwrap_or_default(), "txt"),
         Task::Subtitles => (srt(&said), "srt"),
         Task::Text => (text(&said), "txt"),
         // So that players know which language it is.
@@ -247,12 +285,17 @@ fn one(
     let new = path.with_file_name(format!("{stem}.{end}"));
     let new = free_name(&new);
     save_new(&new, body.as_bytes())?;
-    Ok((new, spoken, said))
+    Ok(Written {
+        new,
+        spoken,
+        said,
+        talk,
+    })
 }
 
-fn show(said: &[Line], task: Task, lang: &str, blocks: &mut Vec<PreviewBlock>) {
-    if task == Task::Text {
-        let all = text(said);
+fn show(said: &[Line], talk: Option<&str>, task: Task, lang: &str, blocks: &mut Vec<PreviewBlock>) {
+    if talk.is_some() || task == Task::Text {
+        let all = talk.map_or_else(|| text(said), ToOwned::to_owned);
         let most = all.lines().take(SHOWN);
         blocks.extend(most.filter(|l| !l.is_empty()).map(PreviewBlock::text));
     } else {

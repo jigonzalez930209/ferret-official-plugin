@@ -1,12 +1,13 @@
 api = 3
 id = "official-assistant"
 name = "Local AI Assistant"
-version = "0.11.0"
-description = "Summarizes documents, answers questions about them, and proposes names and order, with a model on this computer. Nothing is sent out."
+version = "0.12.0"
+description = "Summarizes documents, answers questions about one or a whole folder, describes pictures, takes data out into Excel, and proposes names and order, with a model on this computer. Nothing is sent out."
 command = ["ferret-plugin-assistant"]
 requires = ["actions", "input", "result-actions", "progress", "choices", "changes", "data"]
 # Only to talk with the model, at 127.0.0.1: this computer.
-permissions = ["network"]
+# And to save the table that is asked for, in a new file.
+permissions = ["network", "write"]
 
 [[actions]]
 id = "summary"
@@ -22,7 +23,7 @@ id = "ask"
 title = "Ask about It…"
 titles = { es = "Preguntar sobre él…" }
 when = "file"
-extensions = ["txt", "md", "markdown", "log", "csv", "json", "xml", "html", "pdf", "docx", "odt", "pptx", "odp", "xlsx", "xls", "ods", "srt"]
+extensions = ["txt", "md", "markdown", "log", "csv", "json", "xml", "html", "pdf", "docx", "odt", "pptx", "odp", "xlsx", "xls", "ods", "srt", "png", "jpg", "jpeg", "webp", "gif", "bmp"]
 icon = "message-circle-question"
 input = "What do you want to know?"
 inputs = { es = "¿Qué quieres saber?" }
@@ -33,7 +34,7 @@ id = "names"
 title = "Suggest Names"
 titles = { es = "Proponer nombres" }
 when = "file"
-extensions = ["txt", "md", "markdown", "log", "csv", "json", "xml", "html", "pdf", "docx", "odt", "pptx", "odp", "xlsx", "xls", "ods", "srt"]
+extensions = ["txt", "md", "markdown", "log", "csv", "json", "xml", "html", "pdf", "docx", "odt", "pptx", "odp", "xlsx", "xls", "ods", "srt", "png", "jpg", "jpeg", "webp", "gif", "bmp"]
 icon = "pencil"
 timeout_secs = 300
 
@@ -45,6 +46,37 @@ when = "dir"
 selected = 1
 icon = "folder-tree"
 timeout_secs = 300
+
+[[actions]]
+id = "describe"
+title = "Describe the Picture"
+titles = { es = "Describir la imagen" }
+when = "file"
+extensions = ["png", "jpg", "jpeg", "webp", "gif", "bmp"]
+icon = "image"
+timeout_secs = 300
+
+[[actions]]
+id = "ask-folder"
+title = "Ask about Its Documents…"
+titles = { es = "Preguntar sobre sus documentos…" }
+when = "dir"
+selected = 1
+icon = "message-circle-question"
+input = "What do you want to know?"
+inputs = { es = "¿Qué quieres saber?" }
+timeout_secs = 300
+
+[[actions]]
+id = "table"
+title = "Take Data out to Excel…"
+titles = { es = "Sacar datos a Excel…" }
+when = "file"
+extensions = ["txt", "md", "markdown", "log", "csv", "json", "xml", "html", "pdf", "docx", "odt", "pptx", "odp", "xlsx", "xls", "ods", "srt", "png", "jpg", "jpeg", "webp", "gif", "bmp"]
+icon = "file-spreadsheet"
+input = "Which data, with commas: date, company, total"
+inputs = { es = "Qué datos, con comas: fecha, empresa, total" }
+timeout_secs = 600
 
 # Buttons ---------------------------------------------------------------------
 

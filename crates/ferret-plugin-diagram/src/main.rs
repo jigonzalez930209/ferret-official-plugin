@@ -5,6 +5,7 @@
 mod canvas;
 mod drawio;
 mod excalidraw;
+mod pdf;
 mod text;
 
 use std::path::{Path, PathBuf};
@@ -155,6 +156,16 @@ fn export(action: &str, paths: &[PathBuf], lang: &str) -> Result<Response, Strin
         return Err("Choose one diagram".into());
     };
     let pages = read(path, lang)?;
+    if action == "pdf" {
+        let file = free_name(&path.with_extension("pdf"));
+        save_new(&file, &pdf::of(&pages)?)?;
+        let name = file.file_name().unwrap_or_default().to_string_lossy();
+        return Ok(Response {
+            message: Some(format!("{} {name}", tr(lang, "Saved as", "Guardado como"))),
+            refresh: true,
+            ..Default::default()
+        });
+    }
     let fonts = fonts();
     let many = pages.len() > 1;
     let mut last = String::new();
@@ -488,6 +499,9 @@ mod tests {
             assert!(has(p, [255, 0, 0]) && has(p, [0, 0, 255]));
         }
 
+        export("pdf", std::slice::from_ref(&path), "en").unwrap();
+        let pdf = std::fs::read(path.with_extension("pdf")).unwrap();
+        assert!(String::from_utf8_lossy(&pdf).contains("/Count 2"));
         let done = export("png", std::slice::from_ref(&path), "en").unwrap();
         assert_eq!(done.message.unwrap(), "2 files saved next to it");
         assert!(dir.path().join("two - First.png").is_file());

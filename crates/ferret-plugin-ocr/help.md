@@ -9,7 +9,13 @@ Copies the text of a photo, a screenshot or a scanned document, instead of typin
 3. With one image, it opens with its texts marked: drag over those you want and copy them.
 4. With several, or a PDF, the text opens in a window with **Copy**.
 
-In both, **Save as a Text File** leaves a `.txt` next to the image.
+In both, there are buttons over the text:
+
+| Button | What it does |
+|---|---|
+| **Save as a Text File** | Leaves a `.txt` next to the image |
+| **Save as a PDF That Can Be Searched** | The same document, looking the same, with its text under it to search it, select it and copy it. Several images go together, as the pages of one PDF |
+| **Save Its Table as Excel** | When the image has rows and columns, such as a receipt or a price list |
 
 The marks need Ferret 0.34; with an older one, the text of an image opens in the window too.
 
@@ -25,5 +31,6 @@ The marks need Ferret 0.34; with an older one, the text of an image opens in the
 ## Good to know
 
 - **It is private.** Everything is read on this computer, also without the internet.
+- A page of a PDF that already has its text is left as it is.
 - Check numbers and names that matter: a blurry photo can fool it.
 - The opening mark `¡` is not read: the text model does not know it.

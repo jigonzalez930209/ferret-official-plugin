@@ -50,7 +50,13 @@ fn answer(method: &str, p: &Params, trusted: &Path) -> Result<Response, String> 
         _ => {
             let root = repo_root(path).ok_or("Not a Git repository")?;
             let graph = p.ferret.capabilities.iter().any(|c| c == "graph");
-            view::page(&Repo::open(root)?, COMMITS, graph, l)
+            view::page(
+                &Repo::open(root)?,
+                COMMITS,
+                graph,
+                p.ferret.can("choices"),
+                l,
+            )
         }
     }
 }
@@ -386,6 +392,67 @@ mod tests {
         assert!(seen.actions.iter().any(|a| a == "stash-pop"));
         act(&[root], "stash-pop", "", "").unwrap();
         assert!(root.join("new").exists());
+    }
+
+    #[test]
+    fn any_of_the_stashes_comes_back() {
+        let dir = repo();
+        let root = dir.path();
+        commit(root, "a", "1", "one");
+        for name in ["one.txt", "two.txt", "three.txt"] {
+            fs::write(root.join(name), "x").unwrap();
+            act(&[root], "stash", "", "").unwrap();
+        }
+        let shown = act(&[root], "stashes", "", "").unwrap();
+        let PreviewBlock::Choices { items } = &shown.blocks[0] else {
+            panic!("{shown:?}");
+        };
+        assert_eq!(items.len(), 3);
+        let two = items.iter().find(|i| i.detail.contains("two.txt")).unwrap();
+        act(&[root], "stash-take", &two.id, "").unwrap();
+        assert!(root.join("two.txt").exists() && !root.join("three.txt").exists());
+        // It is not there any more, and the others are.
+        assert!(act(&[root], "stash-take", &two.id, "").is_err());
+        assert!(act(&[root], "stash-take", "--index", "").is_err());
+        let left = act(&[root], "stashes", "", "").unwrap();
+        assert!(!format!("{left:?}").contains("two.txt"));
+    }
+
+    #[test]
+    fn only_what_is_selected_is_committed() {
+        let dir = repo();
+        let root = dir.path();
+        commit(root, "a", "1", "one");
+        for name in ["a", "new", "staged", "other"] {
+            fs::write(root.join(name), "2").unwrap();
+        }
+        act(&[&root.join("staged")], "stage", "", "").unwrap();
+        let chosen = [root.join("a"), root.join("new")];
+        let chosen: Vec<&Path> = chosen.iter().map(PathBuf::as_path).collect();
+        act(&chosen, "commit-these", "", "two of them").unwrap();
+        let git = |args: &[&str]| {
+            let out = std::process::Command::new("git")
+                .arg("-C")
+                .arg(root)
+                .args(args)
+                .output()
+                .unwrap();
+            String::from_utf8(out.stdout).unwrap()
+        };
+        let names = git(&["show", "--name-only", "--format=%s", "HEAD"]);
+        assert_eq!(
+            names.split_whitespace().collect::<Vec<_>>(),
+            ["two", "of", "them", "a", "new"]
+        );
+        // What was staged goes on so, and the rest as it was.
+        assert_eq!(
+            git(&["status", "--porcelain"]).trim(),
+            "A  staged\n?? other"
+        );
+        // One that is gone can be committed too.
+        fs::remove_file(root.join("new")).unwrap();
+        act(&[&root.join("new")], "commit-these", "", "gone").unwrap();
+        assert!(act(&chosen, "commit-these", "", "again").is_err());
     }
 
     #[test]

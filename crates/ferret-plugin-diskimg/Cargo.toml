@@ -1,0 +1,20 @@
+[package]
+name = "ferret-plugin-diskimg"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+ferret-plugin-sdk.workspace = true
+ext4-view = { workspace = true, features = ["std"] }
+fatfs.workspace = true
+flate2.workspace = true
+ntfs.workspace = true
+roxmltree.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

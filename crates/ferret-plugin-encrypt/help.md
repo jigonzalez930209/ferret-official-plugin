@@ -10,6 +10,17 @@ Keeps files and folders under a password, to send them or to store them anywhere
 
 A new file ending in `.age` appears next to them. To open it, right-click on it and choose **Open with its Password…**
 
+## See it without opening it
+
+**See What Is Inside…** asks for the password and shows the list of files, without saving anything.
+
+## For somebody, without telling them a password
+
+1. Ask for their **public key**: it begins with `age1` or `ssh-ed25519`. Many people have one in `.ssh/id_ed25519.pub`.
+2. Right-click the file, choose **Encrypt for Somebody…** and paste it. Add yours too, with a comma, if you want to open it again.
+
+Only who has the private key opens it, with **Open with My Key…**
+
 ## Good to know
 
 - **If you forget the password, nobody can open the file.** Neither Ferret nor anybody else keeps it.

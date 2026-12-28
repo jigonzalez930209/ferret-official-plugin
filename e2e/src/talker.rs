@@ -23,7 +23,13 @@ pub fn run(b: &mut Bench) {
         }
     });
 
-    let extensions = b.plugin.manifest.actions[0].extensions.clone();
+    let of = |b: &Bench, id: &str| {
+        let all = &b.plugin.manifest.actions;
+        let action = all.iter().find(|a| a.id == id).expect("an action");
+        action.extensions.clone()
+    };
+    let extensions = of(b, "summary");
+    let pictures = of(b, "describe");
     let files: Vec<PathBuf> = extensions
         .iter()
         .map(|ext| {
@@ -58,6 +64,27 @@ pub fn run(b: &mut Bench) {
             format!("the name for a .{ext}: {:?}", shown.changes),
         );
     }
+    for ext in &pictures {
+        let photo = b.sample(&format!("sample.{ext}"), &format!("foto.{ext}"));
+        for (action, input) in [("describe", ""), ("ask", "Is it green?")] {
+            let shown = b.act(action, &[&photo], input);
+            let what = format!("{action} with a .{ext}");
+            b.says(&what, &shown, "I was given a picture");
+        }
+        let shown = b.act("names", &[&photo], "");
+        b.check(
+            shown.changes.len() == 1,
+            format!("the name for a .{ext}: {:?}", shown.changes),
+        );
+        b.makes("table", &[&photo], "fruit, units", b"PK");
+    }
+    for path in &files {
+        b.makes("table", &[path], "fruit, units", b"PK");
+    }
+    b.write("casa/uno.txt", "The kiwi is in the kitchen of the house");
+    b.write("casa/otra/dos.md", "The lime is in the garden of the house");
+    let shown = b.act("ask-folder", &[&b.work.join("casa")], "Where is the lime?");
+    b.says("a question about a folder", &shown, "in the garden");
     let folder = b.work.join("suelto");
     for name in ["uno.txt", "dos.txt", "tres.jpg", "cuatro.pdf"] {
         b.write(&format!("suelto/{name}"), "x");
@@ -82,13 +109,28 @@ fn serve(mut line: TcpStream, ollama: bool) -> Option<()> {
     let body: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
     let reply = match head.split(' ').nth(1)? {
         "/api/tags" if ollama => r#"{"models":[{"name":"echo:1b"}]}"#.to_owned(),
+        "/api/show" if ollama => r#"{"capabilities":["completion","vision"]}"#.to_owned(),
         "/v1/models" if !ollama => r#"{"data":[{"id":"echo:1b"}]}"#.to_owned(),
         "/api/chat" | "/v1/chat/completions" => {
-            let asked = body["messages"][1]["content"].as_str().unwrap_or_default();
+            let user = &body["messages"][1];
+            let asked = user["content"].as_str();
+            let asked = asked.or(user["content"][0]["text"].as_str());
+            let asked = asked.unwrap_or_default();
+            // Each program has them in its place, always as a JPEG.
+            let photo = user["images"][0].as_str().map(ToOwned::to_owned);
+            let photo = photo.or_else(|| {
+                let url = user["content"][1]["image_url"]["url"].as_str()?;
+                Some(url.strip_prefix("data:image/jpeg;base64,")?.to_owned())
+            });
+            let photo = photo.is_some_and(|p| p.starts_with("/9j/"));
             let shape = body.get("format").or(body.get("response_format"));
             let shape = shape.map(ToString::to_string).unwrap_or_default();
             let said = if shape.contains("folders") {
                 r#"{"folders":[{"name":"Things","files":[1,2,3]}]}"#.to_owned()
+            } else if shape.contains("field_1") {
+                r#"{"field_1":"kiwi","field_2":"3"}"#.to_owned()
+            } else if photo && shape.is_empty() {
+                "I was given a picture".to_owned()
             } else if shape.contains("name") {
                 r#"{"name":"Good name"}"#.to_owned()
             } else {

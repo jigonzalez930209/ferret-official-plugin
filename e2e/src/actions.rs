@@ -48,6 +48,7 @@ pub fn run(b: &mut Bench) {
         "official-model" => model(b),
         "official-audio" => audio(b),
         "official-encrypt" => encrypt(b),
+        "official-diskimg" => disks(b),
         "official-git" => git(b),
         "official-media" => media(b),
         "official-nearby" => crate::nearby::run(b),
@@ -56,6 +57,27 @@ pub fn run(b: &mut Bench) {
         "official-pdf" => pdf(b),
         "official-pim" => pim(b),
         "official-qr" => qr(b),
+        "official-redact" => private(b),
+        "official-torrent" => torrent(b),
+        "official-html" => pages(b),
+        "official-code" => ordered(b),
+        "official-raw" => {
+            for ext in ["cr2", "cr3", "nef", "arw", "dng", "orf", "rw2", "raf"] {
+                let file = b.sample(&format!("sample.{ext}"), &format!("Foto ñ {ext}.{ext}"));
+                b.makes("jpeg", &[&file], "", b"\xFF\xD8\xFF");
+            }
+        }
+        "official-cert" => {
+            for (ext, password) in [("p12", "kiwi"), ("pfx", "")] {
+                let file = b.sample(&format!("sample.{ext}"), &format!("Clave ñ.{ext}"));
+                let bad = b.try_act("open", &[&file], "", "kiwo");
+                b.check(bad.is_err(), "it opens with another password");
+                if ext == "p12" {
+                    let shown = b.act("open", &[&file], password);
+                    b.says("the store", &shown, "ferret-test");
+                }
+            }
+        }
         "official-transcribe" => transcribe(b),
         // The others only have previews. A new action without its case is told at the end.
         _ => {}
@@ -204,6 +226,8 @@ fn diagram(b: &mut Bench) {
             let ok = new.len() == sheets && new.iter().all(good);
             b.check(ok, format!("{action} of .{ext} made {new:?}"));
         }
+        // All its sheets are in one.
+        b.makes("pdf", &[&file], "", b"%PDF");
     }
 }
 
@@ -341,6 +365,155 @@ fn encrypt(b: &mut Bench) {
         .to_owned();
     let locked = b.makes("encrypt", &[&folder], password, b"age-encryption.org/v1");
     b.makes("decrypt", &[&locked], password, b"PK");
+    let shown = b.act("look", &[&locked], password);
+    b.says("what is inside", &shown, "dentro/a.txt");
+    let public = std::fs::read_to_string(b.sample("ssh.key.pub", "clave.pub")).unwrap_or_default();
+    let file = b.write("para ti.txt", "a secret");
+    let locked = b.makes(
+        "encrypt-for",
+        &[&file],
+        public.trim(),
+        b"age-encryption.org/v1",
+    );
+    #[cfg(feature = "forms")]
+    {
+        let key = b.sample("ssh.key", "clave").display().to_string();
+        b.act_form(
+            "decrypt-key",
+            &locked,
+            &[("key", &key), ("password", "kiwi")],
+        );
+        let open = std::fs::read(b.work.join("para ti (2).txt")).ok();
+        b.check(
+            open == std::fs::read(&file).ok(),
+            "the key does not open it",
+        );
+    }
+    #[cfg(not(feature = "forms"))]
+    let _ = locked;
+}
+
+fn disks(b: &mut Bench) {
+    for (ext, inside) in [
+        ("iso", ""),
+        ("img", ""),
+        ("vhd", "1 START"),
+        ("vhdx", "2 ROOT"),
+        ("qcow2", "3 DATA"),
+        ("vmdk", "2 ROOT"),
+    ] {
+        let image = b.sample(&format!("sample.{ext}"), &format!("Disco {ext}.{ext}"));
+        b.act("extract", &[&image], "");
+        let file = image.with_extension("").join(inside).join("kiwi.txt");
+        let good = std::fs::read(&file).is_ok_and(|t| t.starts_with(b"The kiwi is green"));
+        b.check(good, format!(".{ext}: the file is not taken out"));
+    }
+}
+
+fn pages(b: &mut Bench) {
+    for ext in ["html", "htm", "xhtml"] {
+        let table = "<table><tr><th>Fruit<th>Units<tr><td>Kiwi ñ<td>3</table>";
+        let page = b.write(&format!("Página ñ {ext}.{ext}"), table);
+        let saved = b.makes("csv", &[&page], "", b"Fruit,Units");
+        let text = std::fs::read_to_string(saved).unwrap_or_default();
+        b.check(text.contains("Kiwi ñ,3"), format!("the table is {text}"));
+        b.makes("xlsx", &[&page], "", b"PK");
+    }
+    let none = b.write("nada.html", "<p>kiwi</p>");
+    let answer = b.try_act("csv", &[&none], "", "");
+    b.check(
+        answer.is_err(),
+        "it saves the tables of a page without them",
+    );
+    // What is beside the page is seen, also in the sandbox.
+    b.sample("sample.png", "kiwi.png");
+    let page = b.write("foto.html", "<p>kiwi</p><img src='kiwi.png'>");
+    let pictures = b.preview(&page).map(|r| r.frames.len());
+    b.check(
+        matches!(pictures, Ok(1)),
+        format!("the picture beside the page: {pictures:?}"),
+    );
+}
+
+fn ordered(b: &mut Bench) {
+    for (ext, body, start) in [
+        (
+            "json",
+            "{\"kiwi\":[1.10,{}]}",
+            "{\n  \"kiwi\": [\n    1.10,",
+        ),
+        ("xml", "<a><kiwi/><b>c</b></a>", "<a>\n  <kiwi/>\n"),
+    ] {
+        let file = b.write(&format!("Datos ñ.{ext}"), body);
+        let copy = b.makes("format", &[&file], "", start.as_bytes());
+        let small = b.makes("minify", &[&copy], "", b"");
+        let same = std::fs::read(small).is_ok_and(|t| t == body.as_bytes());
+        b.check(same, format!(".{ext} is not the same again"));
+    }
+    let bad = b.write("mal.json", "{\n  \"kiwi\" 1\n}");
+    let answer = b.try_act("format", &[&bad], "", "");
+    b.check(answer.is_err(), "it puts a wrong file in order");
+    match b.preview(&bad) {
+        Ok(answer) => b.says("a wrong file", &answer, "Line 2, column 10"),
+        Err(e) => b.check(false, format!("a wrong file: {e}")),
+    }
+}
+
+fn torrent(b: &mut Bench) {
+    let file = b.sample("sample.torrent", "Kiwi ñ.torrent");
+    let shown = b.act("magnet", &[&file], "");
+    let link = shown.text.unwrap_or_default();
+    b.check(
+        link.starts_with("magnet:?xt=urn:btih:"),
+        format!("the link is {link}"),
+    );
+    let none = b.try_act("check", &[&file], "", "");
+    b.check(none.is_err(), "it checks what is not there");
+    b.write("kiwi.txt", "The kiwi is green, and the lime is as well");
+    let shown = b.act("check", &[&file], "");
+    b.says("the whole file", &shown, "Everything is right");
+    b.write("kiwi.txt", "The kiwi is green, and the lime is as hell");
+    let shown = b.act("check", &[&file], "");
+    b.says("the damaged file", &shown, "Damaged");
+}
+
+fn private(b: &mut Bench) {
+    for ext in ["docx", "odt", "xlsx", "pdf", "jpg", "png", "webp"] {
+        let file = b.sample(&format!("private.{ext}"), &format!("Privado ñ {ext}.{ext}"));
+        let photo = matches!(ext, "jpg" | "png" | "webp");
+        let shown = b.act("check", &[&file], "");
+        b.says(ext, &shown, if photo { "K-1" } else { "an•••m" });
+        let copy = b.makes("clean-copy", &[&file], "", b"");
+        let shown = b.act("check", &[&copy], "");
+        b.says(&format!("the copy of .{ext}"), &shown, "Nothing private");
+    }
+    // The same inside, with another name.
+    for (ext, own) in [("docm", "docx"), ("xlsm", "xlsx"), ("jpeg", "jpg")] {
+        let file = b.sample(&format!("private.{own}"), &format!("Otro ñ.{ext}"));
+        b.act("check", &[&file], "");
+        b.makes("clean-copy", &[&file], "", b"");
+    }
+    for ext in ["pptx", "ods", "odp"] {
+        let file = b.sample(&format!("sample.{ext}"), &format!("Privado ñ {ext}.{ext}"));
+        b.act("check", &[&file], "");
+        let copy = b.makes("clean-copy", &[&file], "", b"PK");
+        let shown = b.act("check", &[&copy], "");
+        b.says(&format!("the copy of .{ext}"), &shown, "Nothing private");
+    }
+    for ext in [
+        "txt", "log", "md", "csv", "tsv", "json", "jsonl", "xml", "yaml", "yml", "ini", "conf",
+        "env", "sql",
+    ] {
+        let file = b.write(&format!("notas ñ {ext}.{ext}"), "Kiwi: ana.p@example.com");
+        let shown = b.act("check", &[&file], "");
+        b.says(ext, &shown, "an•••m");
+        let copy = b.makes("clean-copy", &[&file], "", b"Kiwi: REMOVED-EMAIL");
+        let same = std::fs::read_to_string(&file).is_ok_and(|t| t.contains("ana.p@"));
+        b.check(
+            copy != file && same,
+            format!(".{ext}: the text itself was changed"),
+        );
+    }
 }
 
 fn ocr(b: &mut Bench) {
@@ -364,6 +537,12 @@ fn ocr(b: &mut Bench) {
     b.says("a PDF", &shown, "kiwi");
     let path = b.work.join("ticket.png");
     b.makes("save", &[&path], "", b"");
+    b.makes("table", &[&path], "", b"PK");
+    let photo = b.work.join("ticket.jpg");
+    let pdf = b.makes("pdf", &[&path, &photo], "", b"%PDF");
+    // Its letters are there, and it is not done twice.
+    let again = b.try_act("pdf", &[&pdf], "", "");
+    b.check(again.is_err(), "the new PDF has no text");
 }
 
 fn origin(b: &mut Bench) {
@@ -380,6 +559,9 @@ fn origin(b: &mut Bench) {
         let shown = b.act("origin", &[&path], "");
         b.check(!shown.blocks.is_empty(), format!("nothing about a .{ext}"));
     }
+    let folder = signed.parent().expect("a folder").to_owned();
+    let shown = b.act("folder", &[&folder], "");
+    b.says("the folder", &shown, "By someone unknown");
 }
 
 fn pdf(b: &mut Bench) {
@@ -533,6 +715,14 @@ fn media(b: &mut Bench) {
     b.makes("mute", &[&video], "", mp4);
     b.makes("gif", &[&video], "0:00-0:02", b"GIF89a");
     b.makes("picture", &[&video], "0:01", b"\x89PNG");
+    b.makes("loud", &[&video], "", mp4);
+    b.makes("join", &[&video, &film], "", mp4);
+    let none = b.try_act("subtitles", &[&video], "", "");
+    b.check(none.is_err(), "it puts subtitles that are not there");
+    let line = "1\n00:00:00,000 --> 00:00:01,000\nkiwi ñ\n";
+    b.write("Vídeo de prueba.es.srt", line);
+    b.makes("subtitles", &[&video], "", mp4);
+    b.makes("burn", &[&video], "", mp4);
 }
 
 /// With the smallest model, which is downloaded for real and checked.
@@ -588,7 +778,7 @@ fn transcribe(b: &mut Bench) {
         .collect();
     let all: Vec<&Path> = files.iter().map(PathBuf::as_path).collect();
     // The first time it asks for a model.
-    for action in ["subtitles", "text", "english"] {
+    for action in ["subtitles", "text", "people", "english"] {
         let shown = b.act(action, &all, "");
         b.says(action, &shown, "181.3 MB");
     }
@@ -619,6 +809,14 @@ fn transcribe(b: &mut Bench) {
     b.check(body.contains("country"), format!("the text: {body}"));
     b.makes("english", &[&speech], "", b"1\n");
     b.act_on("text-with", &[&speech], "tiny", "");
+    // Only one person speaks in it.
+    let shown = b.act_on("people-with", &[&speech], "tiny", "");
+    b.says("people-with", &shown, "Person 1");
+    b.check(
+        !format!("{shown:?}").contains("Person 2"),
+        "it hears two people where there is one",
+    );
+    b.makes("people", &[&speech], "", b"Person 1 [");
     b.act_on("english-with", &[&speech], "tiny", "");
 }
 
@@ -631,7 +829,7 @@ fn docker(b: &mut Bench) {
     let image = var("E2E_DOCKER_IMAGE", "busybox:latest");
     let command = var("E2E_DOCKER_COMMAND", "sh -c 'echo kiwi; sleep 600'");
     let body = format!(
-        "name: ferret-e2e-{}\nservices:\n  fruit:\n    image: {image}\n    command: {command}\n    stop_grace_period: 1s\n",
+        "name: ferret-e2e-{}\nservices:\n  fruit:\n    image: {image}\n    command: {command}\n    stop_grace_period: 1s\n  other:\n    image: {image}\n    command: {command}\n    stop_grace_period: 1s\n",
         std::process::id()
     );
     let names = b.plugin.manifest.actions[0].beside.clone();
@@ -661,6 +859,25 @@ fn docker(b: &mut Bench) {
     b.says("logs", &logs, if cfg!(windows) { "fruit" } else { "kiwi" });
     let state = b.act("restart", &[&folder], "");
     b.says("restart", &state, "Running");
+    let used = b.act("usage", &[&folder], "");
+    b.says("what they use", &used, "fruit");
+    // Only one of them.
+    let one = b.act_on("service", &[&folder], "fruit", "");
+    b.says("a service", &one, "service-stop");
+    let one = b.act_on("service-stop", &[&folder], "fruit", "");
+    b.says("a service that stops", &one, "Stopped");
+    let state = b.act("state", &[&folder], "");
+    b.says("the other goes on", &state, "Running");
+    b.act_on("service-start", &[&folder], "fruit", "");
+    let one = b.act_on("service-restart", &[&folder], "fruit", "");
+    b.says("a service that starts again", &one, "Running");
+    let logs = b.act_on("service-logs", &[&folder], "fruit", "");
+    b.check(
+        !said(&logs).contains("other"),
+        "the logs of one have those of another",
+    );
+    let none = b.try_act("service-stop", &[&folder], "--all", "");
+    b.check(none.is_err(), "it stops a service that is not there");
     let state = b.act("stop", &[&folder], "");
     b.says("stop", &state, "Stopped");
     // Only the project made here.
@@ -844,6 +1061,30 @@ fn git(b: &mut Bench) {
         "stash-pop brings nothing",
     );
     b.act("commit", &[&ours], "con uva");
+    // Two things put aside, and the first of them back.
+    let (one, two) = (ours.join("uno.txt"), ours.join("dos.txt"));
+    for new in [&one, &two] {
+        std::fs::write(new, "x").expect("a new file");
+        b.act("stash", &[&ours], "");
+    }
+    let shown = b.act("stashes", &[&ours], "");
+    let first = shown.blocks.iter().find_map(|block| match block {
+        PreviewBlock::Choices { items } => items.iter().find(|i| i.detail.contains("uno.txt")),
+        _ => None,
+    });
+    let first = first.map(|i| i.id.clone()).unwrap_or_default();
+    b.act_on("stash-take", &[&ours], &first, "");
+    b.check(
+        one.is_file() && !two.exists(),
+        "another stash came back, not the chosen one",
+    );
+    b.act("stash-pop", &[&ours], "");
+    b.act("commit-these", &[&one], "solo uno");
+    b.check(
+        run(&ours, &["status", "--porcelain"]).trim() == "?? dos.txt",
+        "it commits more than what is selected",
+    );
+    std::fs::remove_file(&two).expect("the other file");
 
     run(&ours, &["remote", "add", "origin", &address]);
     b.act("push", &[&ours], "");

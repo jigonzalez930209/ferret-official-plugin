@@ -18,10 +18,13 @@ Each service with its state, the address to open it from this computer and its i
 | × | It failed, or it runs but says that it is not well |
 | ○ | Stopped, or never started |
 
-The buttons **start**, **stop** and **restart** the whole project, and **Logs** shows the last lines of all its services.
+The buttons **start**, **stop** and **restart** the whole project, and **Logs** shows the last lines of all its services. **What They Use** tells the processor, the memory, the network and the disk of each one at that moment.
+
+With several services, each one is below with its button **Only This One**, to start it, stop it, restart it or read what it writes without touching the others.
 
 ## Good to know
 
 - It needs Docker with Compose, and your user must be allowed to use it. If not, the plugin tells you what to do.
+- **If you have Podman and not Docker**, it uses Podman, with `podman-compose` or Docker Compose. On Linux, start its service once: `systemctl --user enable --now podman.socket`.
 - **Start** downloads the images that are missing, which can take minutes. It runs what the project says: start only those you trust.
 - **Stop** deletes nothing: the containers and their data stay there.

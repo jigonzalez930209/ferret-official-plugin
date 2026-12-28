@@ -1,10 +1,20 @@
 api = 2
 id = "official-raw"
 name = "Camera RAW"
-version = "0.8.1"
-description = "Shows the embedded JPEG preview of CR2, CR3, NEF, ARW, DNG, ORF, RW2 and RAF files."
+version = "0.12.0"
+description = "Shows the photo that the camera keeps in its RAW files, how it was taken and its histogram, and saves it as JPEG."
 command = ["ferret-plugin-raw"]
-requires = ["previewers", "blocks", "frames"]
+requires = ["previewers", "blocks", "frames", "actions"]
+permissions = ["write"]
 
 [[previewers]]
 extensions = ["cr2", "cr3", "nef", "arw", "dng", "orf", "rw2", "raf"]
+
+[[actions]]
+id = "jpeg"
+title = "Save as JPEG"
+titles = { es = "Guardar como JPEG" }
+when = "file"
+extensions = ["cr2", "cr3", "nef", "arw", "dng", "orf", "rw2", "raf"]
+icon = "image-down"
+timeout_secs = 600

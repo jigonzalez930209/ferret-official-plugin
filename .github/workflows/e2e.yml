@@ -186,6 +186,18 @@ jobs:
             net start docker >/dev/null 2>&1 || true
             sleep 3
           done
+          # Windows sets ports aside at random for its containers, sometimes the one that
+          # LocalSend listens at. When that service starts again it takes others.
+          taken() {
+            netsh int ipv4 show excludedportrange protocol=udp | tr -d '\r' |
+              awk '$1 ~ /^[0-9]+$/ && $1 <= 53317 && $2 >= 53317 { found = 1 } END { exit !found }'
+          }
+          for _ in 1 2 3 4 5; do
+            taken || break
+            echo "the port 53317 is set aside"
+            net stop winnat
+            net start winnat
+          done
           again docker pull --quiet ${{ matrix.image }}
       - name: Try them
         env:

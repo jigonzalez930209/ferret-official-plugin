@@ -118,6 +118,28 @@ pub fn text(lines: &[Line]) -> String {
     out
 }
 
+/// With who says each thing, and when they begin.
+pub fn talk(lines: &[Line], people: &[usize], person: &str) -> String {
+    let mut out = String::new();
+    let mut from = 0;
+    while from < lines.len() {
+        let who = people[from];
+        let same = people[from..].iter().take_while(|p| **p == who).count();
+        let own = &lines[from..from + same];
+        if !out.is_empty() {
+            out.push('\n');
+        }
+        out += &format!(
+            "{person} {} [{}]\n{}",
+            who + 1,
+            clock(own[0].from),
+            text(own)
+        );
+        from += same;
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -154,6 +176,10 @@ mod tests {
         assert_eq!(
             (clock(65.0), clock(3725.0)),
             ("1:05".into(), "1:02:05".into())
+        );
+        assert_eq!(
+            talk(&lines, &[0, 0, 1], "Persona"),
+            "Persona 1 [0:00]\nHola. ¿Qué tal?\n\nPersona 2 [1:02:05]\nEsta frase es bastante más larga que lo que cabe en una línea\n"
         );
         let long = "Niña Laurita, con reservada tristeza, sale a buscarlos y acude, brincante, la muchachada, sin atender a la madre, que asombra el gesto con un dedo en los labios.";
         let parts = split(line(10.0, 26.0, long));

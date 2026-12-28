@@ -2,7 +2,7 @@
 api = 3
 id = "official-git"
 name = "Git"
-version = "0.8.1"
+version = "0.12.0"
 description = "The branches of a repository as a graph, the state of each file, and commit, pull, push, branches, merges, history and changes."
 command = ["ferret-plugin-git"]
 requires = ["previewers", "blocks", "directories", "actions", "graph", "marks", "repository", "input", "result-actions"]
@@ -83,6 +83,17 @@ repository = "inside"
 icon = "plus"
 
 [[actions]]
+id = "commit-these"
+title = "Git: Commit Only This…"
+titles = { es = "Git: confirmar solo esto…" }
+when = "any"
+repository = "inside"
+icon = "git-commit-horizontal"
+input = "Message (commits only what is selected)"
+inputs = { es = "Mensaje (confirma solo lo seleccionado)" }
+timeout_secs = 300
+
+[[actions]]
 id = "unstage"
 title = "Git: Unstage"
 titles = { es = "Git: quitar de lo preparado" }
@@ -150,6 +161,23 @@ icon = "archive"
 id = "stash-pop"
 title = "Bring Changes Back"
 titles = { es = "Recuperar lo guardado" }
+when = "result"
+repository = "inside"
+icon = "archive"
+
+[[actions]]
+id = "stashes"
+title = "Choose What to Bring Back"
+titles = { es = "Elegir qué recuperar" }
+when = "result"
+repository = "inside"
+icon = "archive"
+reads = true
+
+[[actions]]
+id = "stash-take"
+title = "Bring Back"
+titles = { es = "Recuperar" }
 when = "result"
 repository = "inside"
 icon = "archive"

@@ -1,8 +1,8 @@
 api = 3
 id = "official-encrypt"
 name = "Encrypt with a Password"
-version = "0.8.1"
-description = "Keeps files and folders under a password, in the open age format, and opens them again."
+version = "0.12.0"
+description = "Keeps files and folders under a password or for the key of somebody, in the open age format, and opens them again."
 command = ["ferret-plugin-encrypt"]
 requires = ["actions", "input", "next-to-folders"]
 permissions = ["write"]
@@ -18,6 +18,16 @@ inputs = { es = "Contraseña. Si la olvidas, nadie podrá abrir el archivo nuevo
 timeout_secs = 600
 
 [[actions]]
+id = "encrypt-for"
+title = "Encrypt for Somebody…"
+titles = { es = "Cifrar para alguien…" }
+when = "any"
+icon = "user-lock"
+input = "Their public key: age1… or ssh-ed25519… Several, with commas"
+inputs = { es = "Su clave pública: age1… o ssh-ed25519… Varias, con comas" }
+timeout_secs = 600
+
+[[actions]]
 id = "decrypt"
 title = "Open with its Password…"
 titles = { es = "Abrir con su contraseña…" }
@@ -27,3 +37,14 @@ icon = "lock-open"
 input = "The password it was encrypted with"
 inputs = { es = "La contraseña con la que se cifró" }
 timeout_secs = 600
+
+[[actions]]
+id = "look"
+title = "See What Is Inside…"
+titles = { es = "Ver qué hay dentro…" }
+when = "file"
+extensions = ["age"]
+icon = "eye"
+input = "The password it was encrypted with"
+inputs = { es = "La contraseña con la que se cifró" }
+timeout_secs = 120
