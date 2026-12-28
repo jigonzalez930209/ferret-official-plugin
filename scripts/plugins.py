@@ -33,7 +33,7 @@ SDK = "ferret-plugin-sdk"
 
 
 def git(*args):
-    return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True, text=True).stdout
+    return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True, encoding="utf-8").stdout
 
 
 def number(version):
@@ -53,7 +53,7 @@ def published():
     if not (PUBLISHED.is_file() and (FETCHED or "GITHUB_ACTIONS" in os.environ)):
         base = f"https://github.com/{REPO}/releases/latest/download/plugins.json"
         catalog, signature = fetch(base), bytes.fromhex(fetch(base + ".sig").decode().strip())
-        key = bytes.fromhex((ROOT / "packaging/plugin-key.pub").read_text().strip())
+        key = bytes.fromhex((ROOT / "packaging/plugin-key.pub").read_text(encoding="utf-8").strip())
         with tempfile.TemporaryDirectory() as folder:
             folder = pathlib.Path(folder)
             (folder / "key").write_bytes(bytes.fromhex("302a300506032b6570032100") + key)
@@ -66,7 +66,7 @@ def published():
         PUBLISHED.parent.mkdir(exist_ok=True)
         PUBLISHED.write_bytes(catalog)
         FETCHED.append(True)
-    plugins = {p["id"]: p for p in json.loads(PUBLISHED.read_text())["plugins"]}
+    plugins = {p["id"]: p for p in json.loads(PUBLISHED.read_text(encoding="utf-8"))["plugins"]}
     tags = {a["url"].split("/")[-2] for p in plugins.values() for a in p["assets"].values()}
     if len(tags) != 1:
         sys.exit(f"The published catalog has packages of several releases: {sorted(tags)}")
@@ -78,15 +78,15 @@ def ours():
     found = {}
     for path in sorted(ROOT.glob("crates/*/plugin.toml")):
         crate = path.parent.name
-        found[crate] = tomllib.loads(path.read_text())
+        found[crate] = tomllib.loads(path.read_text(encoding="utf-8"))
         for other in path.parent.glob("plugin.*.toml"):
-            if tomllib.loads(other.read_text())["version"] != found[crate]["version"]:
+            if tomllib.loads(other.read_text(encoding="utf-8"))["version"] != found[crate]["version"]:
                 sys.exit(f"{crate}: plugin.toml and {other.name} have different versions")
     return found
 
 
 def workspace():
-    return tomllib.loads((ROOT / "Cargo.toml").read_text())
+    return tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))
 
 
 def packages(lock):
@@ -131,7 +131,7 @@ def affected(tag):
     if now != before or git("diff", "--name-only", tag, "--", ".github/workflows/ci.yml"):
         return every
     files = changed_crates(tag, tests=True)
-    old, new = packages(git("show", f"{tag}:Cargo.lock")), packages((ROOT / "Cargo.lock").read_text())
+    old, new = packages(git("show", f"{tag}:Cargo.lock")), packages((ROOT / "Cargo.lock").read_text(encoding="utf-8"))
     result = []
     for crate in every:
         uses = reach(new, crate)
@@ -143,7 +143,7 @@ def affected(tag):
 def split(plugins, tag):
     """The plugins to build and those that stay, with what is wrong in their versions."""
     release = workspace()["workspace"]["package"]["version"]
-    needs = packages((ROOT / "Cargo.lock").read_text())
+    needs = packages((ROOT / "Cargo.lock").read_text(encoding="utf-8"))
     build, stay, wrong = [], [], []
     for crate, manifest in ours().items():
         name, version = manifest["id"], manifest["version"]
@@ -167,7 +167,7 @@ def split(plugins, tag):
 
 
 def api(path):
-    answer = subprocess.run(["gh", "api", path], check=True, capture_output=True, text=True)
+    answer = subprocess.run(["gh", "api", path], check=True, capture_output=True, encoding="utf-8")
     return json.loads(answer.stdout)
 
 
@@ -188,14 +188,14 @@ def tell(**outputs):
     for name, value in outputs.items():
         print(f"{name}={value}")
     if target := os.environ.get("GITHUB_OUTPUT"):
-        with open(target, "a") as out:
+        with open(target, "a", encoding="utf-8") as out:
             out.writelines(f"{name}={value}\n" for name, value in outputs.items())
 
 
 def summary(text):
     print(text)
     if target := os.environ.get("GITHUB_STEP_SUMMARY"):
-        with open(target, "a") as out:
+        with open(target, "a", encoding="utf-8") as out:
             out.write(text + "\n")
 
 
@@ -287,12 +287,13 @@ def catalog(folder):
         })
     if extra := set(hashes) - used:
         sys.exit(f"::error::Nobody knows what these are: {sorted(extra)}")
-    (folder / "plugins.json").write_text(json.dumps({"plugins": listed}, indent=2) + "\n")
-    (folder / "SHA256SUMS").write_text("".join(f"{h}  {f}\n" for f, h in hashes.items()))
+    (folder / "plugins.json").write_text(json.dumps({"plugins": listed}, indent=2) + "\n", encoding="utf-8")
+    (folder / "SHA256SUMS").write_text("".join(f"{h}  {f}\n" for f, h in hashes.items()), encoding="utf-8")
     news = [f"- **{p['name']}** {p['version']}" for p in listed if p["version"] == release[1:]]
     pathlib.Path("notes.md").write_text(
         "New versions in this release:\n\n" + "\n".join(news)
-        + "\n\nThe other plugins are the same files as in the release before, with the version they had.\n")
+        + "\n\nThe other plugins are the same files as in the release before, with the version they had.\n",
+        encoding="utf-8")
 
 
 match sys.argv[1:]:
