@@ -62,8 +62,8 @@ fn run(params: &Params, ports: &[u16]) -> Result<Response, String> {
         let Some(model) = model::that_sees(&all, model) else {
             return Err(tr(
                 lang,
-                "None of your models can look at pictures. This one can, and needs about 6 GB of memory: ollama pull qwen3-vl:4b",
-                "Ninguno de tus modelos sabe mirar imágenes. Este sí, y necesita unos 6 GB de memoria: ollama pull qwen3-vl:4b",
+                "None of your models can look at pictures. This one can, and needs about 6 GB of memory: ollama pull qwen3-vl:4b-instruct",
+                "Ninguno de tus modelos sabe mirar imágenes. Este sí, y necesita unos 6 GB de memoria: ollama pull qwen3-vl:4b-instruct",
             )
             .into());
         };

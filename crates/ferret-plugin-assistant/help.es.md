@@ -29,7 +29,7 @@ Los nombres y las carpetas son una propuesta. Ferret muestra la lista, quitas la
 
 - **Se puede equivocar**, y decirlo muy seguro. Comprueba en el documento lo que importe. Los modelos más grandes se equivocan menos.
 - Lee texto, Word, LibreOffice, PowerPoint, Excel, PDF y páginas web. No ve los escaneos en PDF: léelos antes con **Texto en imágenes**.
-- **Para las imágenes hace falta un modelo que vea**, como `ollama pull qwen3-vl:4b`, con unos 6 GB de memoria. Si tienes uno, lo usa para ellas sin que lo elijas.
+- **Para las imágenes hace falta un modelo que vea**, como `ollama pull qwen3-vl:4b-instruct`, con unos 6 GB de memoria. Si tienes uno, lo usa para ellas sin que lo elijas.
 - Con muchos documentos solo lee las partes que hablan de tu pregunta, hasta 200 archivos. La tabla de datos admite hasta 60 de una vez.
 - Pide permiso para escribir solo para guardar esa hoja, siempre en un archivo nuevo.
 - Un documento largo se lee por partes y tarda más. De uno larguísimo, solo se lee el principio.

@@ -29,7 +29,7 @@ The names and the folders are a proposal. Ferret shows the list, you take away t
 
 - **It can be wrong**, and say it with great confidence. Check what matters in the document. Larger models make fewer mistakes.
 - It reads text, Word, LibreOffice, PowerPoint, Excel, PDF and web pages. It does not see scans in PDF: read those first with **Text in Images**.
-- **For pictures you need a model that sees**, such as `ollama pull qwen3-vl:4b`, with about 6 GB of memory. If you have one, it is used for them by itself.
+- **For pictures you need a model that sees**, such as `ollama pull qwen3-vl:4b-instruct`, with about 6 GB of memory. If you have one, it is used for them by itself.
 - With many documents it only reads the parts that speak of your question, up to 200 files. The data table takes up to 60 at a time.
 - It asks for permission to write only to save that sheet, always in a new file.
 - A long document is read in parts and takes longer. Of a very long one, only the beginning is read.

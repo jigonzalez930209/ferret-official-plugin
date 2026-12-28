@@ -110,7 +110,7 @@ fn one(
     let lang = host.language.as_str();
     // Names that are the same for every model, whatever the user has written.
     let key = |n: usize| format!("field_{}", n + 1);
-    let text = json!({ "type": ["string", "null"] });
+    let text = json!({ "type": "string" });
     let fields: Map<String, Value> = (0..columns.len()).map(|n| (key(n), text.clone())).collect();
     let shape = json!({
         "type": "object",
@@ -123,7 +123,7 @@ fn one(
         .enumerate()
         .map(|(n, c)| format!("- {}: {c}\n", key(n)))
         .collect();
-    let order = "Take these data out of it, exactly as they are written, without words of your own. Dates as YYYY-MM-DD, and amounts only with their number. Write null for what it does not say: never invent it. Answer in JSON.";
+    let order = "Take these data out of it, without words of your own. Write dates as YYYY-MM-DD, and amounts with their number and nothing else, such as 1234.50. Only for what it does not say at all, write an empty text: never invent it. Answer in JSON.";
     let picture = if pictures::is_one(path) {
         Some(pictures::read(path, lang)?)
     } else {

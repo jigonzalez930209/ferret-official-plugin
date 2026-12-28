@@ -1,7 +1,7 @@
 //! Podman, for those who have it and not Docker. Its Compose is another program, and what
 //! is running is known from Podman itself.
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Stdio};
 
 use ferret_plugin_sdk::tr;
@@ -43,7 +43,7 @@ pub fn program() -> Command {
     if std::env::var_os("CONTAINER_HOST").is_none()
         && let Some(run) = std::env::var_os("XDG_RUNTIME_DIR")
     {
-        let socket = PathBuf::from(run).join("podman/podman.sock");
+        let socket = Path::new(&run).join("podman/podman.sock");
         let address = format!("unix://{}", socket.display());
         podman.env("CONTAINER_HOST", &address);
         // For when its Compose is the one of Docker.
