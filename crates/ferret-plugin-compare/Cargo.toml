@@ -6,8 +6,10 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+craft-pdf.workspace = true
 ferret-plugin-sdk.workspace = true
 ferret-plugin-text.workspace = true
+image = { workspace = true, features = ["jpeg", "webp", "bmp", "tiff", "gif"] }
 similar = { version = "3", features = ["inline"] }
 
 [dev-dependencies]

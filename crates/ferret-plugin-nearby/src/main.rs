@@ -2,13 +2,16 @@
 
 //! Sends files to a phone or another computer on the same network, in the way of
 //! LocalSend (protocol 2): the other device needs that app, or any other that speaks it.
-//! It only sends. Nothing goes to the internet.
+//! It receives them too, as a listener, and from any browser. Nothing goes to the internet.
 mod devices;
+mod drop;
 mod files;
 mod http;
 mod identity;
+mod receive;
 #[cfg(test)]
 mod tests;
+mod web;
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -16,7 +19,7 @@ use std::time::Duration;
 
 use devices::Device;
 use ferret_plugin_sdk::{
-    Choice, Host, Params, PreviewBlock, Response, human_size, run_plugin, tr, trn,
+    Choice, Host, Params, PreviewBlock, Response, human_size, run_plugin_that_listens, tr, trn,
 };
 use files::Item;
 use http::{Answer, Body, Fault, escape};
@@ -27,7 +30,7 @@ const ACCEPT: Duration = Duration::from_secs(300);
 const CONNECT: Duration = Duration::from_secs(5);
 
 fn main() {
-    run_plugin(&["action/run"], |_, params| run(params));
+    run_plugin_that_listens(&["action/run"], |_, params| run(params), receive::run);
 }
 
 fn run(params: &Params) -> Result<Response, String> {
@@ -61,6 +64,7 @@ fn run(params: &Params) -> Result<Response, String> {
             })?;
             Ok(list(&[device], &items, lang))
         }
+        "qr" => drop::show(params),
         "to" | "to-pin" => {
             let target = params.target.as_deref().unwrap_or_default();
             let device: Device = serde_json::from_str(target).map_err(|e| e.to_string())?;

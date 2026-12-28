@@ -6,8 +6,14 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+base64.workspace = true
 ferret-plugin-sdk.workspace = true
+image = { workspace = true, features = ["jpeg", "gif", "webp"] }
+pulldown-cmark = { workspace = true, features = ["html"] }
+resvg.workspace = true
 serde_json.workspace = true
+tiny-skia.workspace = true
+usvg.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

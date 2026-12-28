@@ -1,7 +1,7 @@
 //! Animation fixtures.
 
-use crate::rasterize_svg;
 use crate::svg_anim::{frame_svg, parse};
+use crate::{MAX_DIM, Size, open, rasterize_svg};
 
 fn frame(svg: &str, time: f32) -> String {
     let animation = parse(svg).expect("parse").expect("animation");
@@ -134,9 +134,18 @@ fn raster_frames_differ_over_time() {
     let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#ff0000"><animate attributeName="opacity" values="0;1" dur="1s"/></rect></svg>"##;
     let animation = parse(svg).expect("parse").expect("animation");
     let fonts = usvg::FontdbResolver::default();
-    let (_, _, first_rgba) =
-        rasterize_svg(&frame_svg(svg, &animation, 0.0), &fonts).expect("first");
-    let (_, _, last_rgba) = rasterize_svg(&frame_svg(svg, &animation, 1.0), &fonts).expect("last");
+    let (_, _, first_rgba) = rasterize_svg(
+        &open(&frame_svg(svg, &animation, 0.0), &fonts).unwrap(),
+        Size::Side(MAX_DIM),
+        None,
+    )
+    .expect("first");
+    let (_, _, last_rgba) = rasterize_svg(
+        &open(&frame_svg(svg, &animation, 1.0), &fonts).unwrap(),
+        Size::Side(MAX_DIM),
+        None,
+    )
+    .expect("last");
     assert_eq!(first_rgba[3], 0);
     assert!(last_rgba[3] > 200);
 }

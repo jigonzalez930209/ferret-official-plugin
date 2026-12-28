@@ -37,6 +37,7 @@ pub fn load(path: &Path) -> Result<Mesh, String> {
         "obj" => obj(&String::from_utf8_lossy(&bytes), folder)?,
         "ply" => ply(&bytes)?,
         "glb" | "gltf" => scene(&bytes, folder)?,
+        "step" | "stp" => crate::step::load(&bytes)?,
         "3mf" => crate::threemf::load(&bytes)?,
         other => return Err(format!("Unknown format: {other}")),
     };

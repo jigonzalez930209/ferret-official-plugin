@@ -1,37 +1,47 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
 //! CAD plans (DXF and DWG): the drawing and each of its sheets, as CADCraft draws them.
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+use std::sync::OnceLock;
 
 use cadcraft_color::Rgb;
-use cadcraft_doc::{Drawing, EntityKind, EntityStore, Space};
+use cadcraft_doc::{Drawing, EntityKind, EntityStore, Layer, Space};
 use cadcraft_geom::Bounds2;
 use cadcraft_io::dwg_worker;
+use cadcraft_io::pdf::{PdfOptions, pdf_sheets};
 use cadcraft_render::raster::{RasterOptions, View, render};
 use cadcraft_render::{Kind, Options, build, paper};
-use ferret_plugin_sdk::{Response, draw_pages, paged_text, run_plugin, tr};
+use ferret_plugin_sdk::{
+    Control, ControlKind, ControlOption, OptionValue, Overlay, Params, Response, Scale, draw_pages,
+    free_name, paged_text, run_plugin, save_new, tr,
+};
 use image::{DynamicImage, RgbaImage};
 
 const MAX_BYTES: u64 = 200 << 20;
 const MAX_SHEETS: usize = 11;
+/// Layers to choose from.
+const MAX_LAYERS: usize = 60;
 /// The longest side of a page, and the shortest, in pixels.
 const LONG: f64 = 1600.0;
 const SHORT: f64 = 240.0;
 const PAPER: Rgb = Rgb(255, 255, 255);
 
 fn main() {
-    // A DWG is read in another process, so that a damaged one cannot take this one down.
-    if let Some(code) = dwg_worker::serve_if_asked() {
-        std::process::exit(code);
-    }
-    dwg_worker::use_own_worker();
-    run_plugin(&["preview/render"], |_, params| {
-        let path = params.path.as_deref().ok_or("Missing params.path")?;
-        preview(path, params.dark, &params.ferret.language)
-    });
+    // The reader of DWG would rather be in another process, as a damaged one can take it down.
+    // This one is already only for a file, and the sandbox does not let it start others.
+    dwg_worker::allow_in_process();
+    run_plugin(
+        &["preview/render", "action/run"],
+        |method, params| match method {
+            "action/run" => save(params),
+            _ => preview(params),
+        },
+    );
 }
 
-fn preview(path: &Path, dark: bool, lang: &str) -> Result<Response, String> {
+/// The plan, and how to say what is wrong with it.
+fn open(path: &Path, lang: &str) -> Result<Drawing, String> {
     let fail = |e: String| format!("{}: {e}", path.display());
     let size = std::fs::metadata(path).map_err(|e| fail(e.to_string()))?;
     if size.len() > MAX_BYTES {
@@ -43,7 +53,89 @@ fn preview(path: &Path, dark: bool, lang: &str) -> Result<Response, String> {
         return Err(fail(why.into()));
     }
     let bytes = std::fs::read(path).map_err(|e| fail(e.to_string()))?;
-    let drawing = cadcraft_io::read(&bytes, path).map_err(|e| fail(e.to_string()))?;
+    cadcraft_io::read(&bytes, path).map_err(|e| fail(e.to_string()))
+}
+
+/// The layers something is drawn on, by name.
+fn layers(drawing: &Drawing) -> Vec<Layer> {
+    let sheets = drawing.layouts.iter().map(|l| &l.entities);
+    let blocks = drawing.blocks.values().map(|b| &b.entities);
+    let all = std::iter::once(&drawing.model).chain(sheets).chain(blocks);
+    let used: BTreeSet<String> = all
+        .flat_map(|e| e.iter())
+        .map(|e| e.common.layer.to_lowercase())
+        .collect();
+    let mut out: Vec<Layer> = drawing
+        .layers
+        .iter()
+        .filter(|l| used.contains(&l.name.to_lowercase()))
+        .cloned()
+        .collect();
+    out.sort_by_key(|l| l.name.to_lowercase());
+    out.truncate(MAX_LAYERS);
+    out
+}
+
+fn seen(layer: &Layer) -> bool {
+    layer.on && !layer.frozen
+}
+
+/// What the units of a plan are called. Many plans do not say theirs.
+fn unit(drawing: &Drawing) -> &'static str {
+    match drawing.header.i64("INSUNITS", 0) {
+        1 => "in",
+        2 => "ft",
+        3 => "mi",
+        4 => "mm",
+        5 => "cm",
+        6 => "m",
+        7 => "km",
+        10 => "yd",
+        13 => "µm",
+        14 => "dm",
+        _ => "u",
+    }
+}
+
+fn preview(params: &Params) -> Result<Response, String> {
+    let path = params.path.as_deref().ok_or("Missing params.path")?;
+    let (dark, lang) = (params.dark, params.ferret.language.as_str());
+    let fail = |e: String| format!("{}: {e}", path.display());
+    let mut drawing = open(path, lang)?;
+    let layers = layers(&drawing);
+    let mut controls = Vec::new();
+    if layers.len() > 1 && params.ferret.can("controls") {
+        if let Some(OptionValue::Many(on)) = params.options.get("layers") {
+            for (i, layer) in layers.iter().enumerate() {
+                if let Some(layer) = drawing.layer_mut(&layer.name) {
+                    layer.on = on.contains(&format!("l{i}"));
+                    layer.frozen &= !layer.on;
+                }
+            }
+        }
+        let on = layers
+            .iter()
+            .enumerate()
+            .filter(|(_, l)| drawing.layer(&l.name).is_some_and(seen));
+        controls.push(Control {
+            id: "layers".into(),
+            kind: ControlKind::Chips,
+            label: tr(lang, "Layers", "Capas").into(),
+            labels: BTreeMap::new(),
+            value: Some(OptionValue::Many(
+                on.map(|(i, _)| format!("l{i}")).collect(),
+            )),
+            options: layers
+                .iter()
+                .enumerate()
+                .map(|(i, l)| ControlOption {
+                    id: format!("l{i}"),
+                    label: l.name.clone(),
+                    labels: BTreeMap::new(),
+                })
+                .collect(),
+        });
+    }
 
     let mut pages = Vec::new();
     if !drawing.model.is_empty() {
@@ -67,10 +159,27 @@ fn preview(path: &Path, dark: bool, lang: &str) -> Result<Response, String> {
         return Err(fail(why.into()));
     }
 
+    let width = OnceLock::new();
     let mut frames = draw_pages("cad", pages.len(), |i| {
         let (space, ..) = pages.get(i).ok_or("Cannot draw a page")?;
-        draw(&drawing, space, dark)
+        let (picture, wide) = draw(&drawing, space, dark)?;
+        if i == 0 {
+            let _ = width.set(wide);
+        }
+        Ok(picture)
     })?;
+    // The ruler is for one picture, and each sheet has its own scale.
+    let alone = matches!(pages.as_slice(), [(Space::Model, ..)]);
+    let overlay = width
+        .into_inner()
+        .filter(|_| alone && params.ferret.can("overlay"))
+        .map(|width| Overlay {
+            scale: Some(Scale {
+                width,
+                unit: unit(&drawing).to_owned(),
+            }),
+            boxes: Vec::new(),
+        });
     for (i, (frame, page)) in frames.iter_mut().zip(&pages).enumerate() {
         frame.label = Some(format!("{} · {}/{total}", page.1, i + 1));
     }
@@ -78,7 +187,54 @@ fn preview(path: &Path, dark: bool, lang: &str) -> Result<Response, String> {
         text: Some(paged_text(pages.iter().map(|p| words(p.2))))
             .filter(|t| t.chars().any(char::is_alphanumeric)),
         frames,
+        controls,
+        overlay,
         total_pages: u32::try_from(total).ok(),
+        ..Default::default()
+    })
+}
+
+/// The plan as another kind of file, next to it. The layers that are off are left out.
+fn save(params: &Params) -> Result<Response, String> {
+    let lang = params.ferret.language.as_str();
+    let [path] = params.paths.as_slice() else {
+        return Err(tr(lang, "Choose one plan", "Elige un plano").into());
+    };
+    let drawing = open(path, lang)?;
+    let mut sheets: Vec<_> = drawing.layouts.iter().collect();
+    sheets.retain(|l| used(&l.entities));
+    sheets.sort_by_key(|l| l.tab_order);
+    let mut spaces: Vec<Space> = sheets
+        .iter()
+        .map(|l| Space::Paper(l.name.clone()))
+        .collect();
+    if !drawing.model.is_empty() {
+        spaces.insert(0, Space::Model);
+    }
+    let first = spaces
+        .first()
+        .ok_or_else(|| tr(lang, "it has nothing drawn", "no tiene nada dibujado"))?;
+    let bytes = match params.action.as_str() {
+        "pdf" => {
+            let title = path.file_stem().unwrap_or_default().to_string_lossy();
+            let options = PdfOptions {
+                title: title.into_owned(),
+                // As it is shown: a wide plan on a wide page.
+                landscape: None,
+                ..PdfOptions::default()
+            };
+            pdf_sheets(&drawing, &spaces, &options).map_err(|e| e.to_string())?
+        }
+        "svg" => cadcraft_io::svg::export(&drawing, first).into_bytes(),
+        "dxf" => cadcraft_io::write_dxf(&drawing).into_bytes(),
+        other => return Err(format!("Unknown action: {other}")),
+    };
+    let to = free_name(&path.with_extension(&params.action));
+    save_new(&to, &bytes)?;
+    let name = to.file_name().unwrap_or_default().to_string_lossy();
+    Ok(Response {
+        message: Some(format!("{} {name}", tr(lang, "Saved as", "Guardado como"))),
+        refresh: true,
         ..Default::default()
     })
 }
@@ -93,7 +249,8 @@ fn used(sheet: &EntityStore) -> bool {
     windows > 1 || sheet.len() > windows
 }
 
-fn draw(drawing: &Drawing, space: &Space, dark: bool) -> Result<DynamicImage, String> {
+/// The picture of a page, and how wide it is in the units of the plan.
+fn draw(drawing: &Drawing, space: &Space, dark: bool) -> Result<(DynamicImage, f64), String> {
     let options = Options {
         transparency: true,
         ..Options::default()
@@ -129,7 +286,12 @@ fn draw(drawing: &Drawing, space: &Space, dark: bool) -> Result<DynamicImage, St
     let map = render(&list, &view, &options).ok_or("Cannot draw a page")?;
     // Over a solid background nothing is left to see through.
     RgbaImage::from_raw(map.width(), map.height(), map.take())
-        .map(DynamicImage::ImageRgba8)
+        .map(|p| {
+            (
+                DynamicImage::ImageRgba8(p),
+                f64::from(view.width) / view.scale,
+            )
+        })
         .ok_or_else(|| "Cannot draw a page".into())
 }
 
@@ -184,6 +346,22 @@ fn words(entities: &EntityStore) -> String {
 mod tests {
     use super::*;
 
+    fn preview(path: &Path, dark: bool, lang: &str) -> Result<Response, String> {
+        super::preview(&asked(path, dark, lang))
+    }
+
+    fn asked(path: &Path, dark: bool, lang: &str) -> Params {
+        let mut params = Params {
+            path: Some(path.to_owned()),
+            paths: vec![path.to_owned()],
+            dark,
+            ..Default::default()
+        };
+        params.ferret.language = lang.into();
+        params.ferret.capabilities = vec!["controls".into(), "overlay".into()];
+        params
+    }
+
     const PLAN: &str = "0\nSECTION\n2\nENTITIES\n\
         0\nLINE\n8\n0\n10\n0\n20\n0\n11\n200\n21\n0\n\
         0\nCIRCLE\n8\n0\n10\n100\n20\n50\n40\n40\n\
@@ -226,6 +404,58 @@ mod tests {
             let file = dir.path().join(name);
             std::fs::write(&file, body).unwrap();
             assert!(preview(&file, false, "en").is_err(), "{name}");
+        }
+    }
+
+    /// Two layers, in metres: the walls, and furniture that goes further.
+    const HOUSE: &str = "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n6\n0\nENDSEC\n\
+        0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n\
+        0\nLAYER\n2\nWalls\n70\n0\n62\n7\n6\nCONTINUOUS\n\
+        0\nLAYER\n2\nTables\n70\n0\n62\n1\n6\nCONTINUOUS\n\
+        0\nLAYER\n2\nEmpty\n70\n0\n62\n1\n6\nCONTINUOUS\n0\nENDTAB\n0\nENDSEC\n\
+        0\nSECTION\n2\nENTITIES\n\
+        0\nLINE\n8\nWalls\n10\n0\n20\n0\n11\n9.6\n21\n4\n\
+        0\nLINE\n8\nTables\n10\n0\n20\n0\n11\n19.2\n21\n8\n\
+        0\nENDSEC\n0\nEOF\n";
+
+    #[test]
+    fn layers_are_turned_off_and_it_is_measured_in_its_units() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("house.dxf");
+        std::fs::write(&file, HOUSE).unwrap();
+        let mut params = asked(&file, false, "es");
+        let wide = |shown: &Response| {
+            let scale = shown.overlay.as_ref().unwrap().scale.clone().unwrap();
+            assert_eq!(scale.unit, "m");
+            scale.width
+        };
+        let shown = super::preview(&params).unwrap();
+        let names: Vec<_> = shown.controls[0].options.iter().map(|o| &o.label).collect();
+        assert_eq!(names, ["Tables", "Walls"]);
+        assert!((wide(&shown) - 20.0).abs() < 0.1, "{}", wide(&shown));
+        let walls = OptionValue::Many(vec!["l1".into()]);
+        params.options.insert("layers".into(), walls.clone());
+        let shown = super::preview(&params).unwrap();
+        assert_eq!(shown.controls[0].value, Some(walls));
+        assert!((wide(&shown) - 10.0).abs() < 0.1, "{}", wide(&shown));
+        // None at all is an empty page, not a failure.
+        params
+            .options
+            .insert("layers".into(), OptionValue::Many(Vec::new()));
+        assert!(super::preview(&params).is_ok());
+    }
+
+    #[test]
+    fn it_is_saved_as_other_kinds() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("house.dxf");
+        std::fs::write(&file, HOUSE).unwrap();
+        for (kind, start) in [("pdf", "%PDF"), ("svg", "<")] {
+            let mut params = asked(&file, false, "en");
+            params.action = kind.into();
+            save(&params).unwrap();
+            let bytes = std::fs::read(file.with_extension(kind)).unwrap();
+            assert!(bytes.starts_with(start.as_bytes()) && bytes.len() > 300);
         }
     }
 }

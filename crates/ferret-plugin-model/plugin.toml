@@ -1,10 +1,29 @@
 api = 2
 id = "official-model"
 name = "3D Models"
-version = "0.9.0"
-description = "Shows STL, 3MF, OBJ, GLB, glTF and PLY models, to turn them with the mouse, with their size and whether they are closed."
+version = "0.11.0"
+description = "Shows STL, STEP, 3MF, OBJ, GLB, glTF and PLY models, to turn them with the mouse and see them inside, with their size and weight, and saves them as STL or GLB."
 command = ["ferret-plugin-model"]
-requires = ["previewers", "blocks", "frames"]
+requires = ["previewers", "blocks", "frames", "actions"]
+permissions = ["write"]
 
 [[previewers]]
-extensions = ["stl", "3mf", "obj", "glb", "gltf", "ply"]
+extensions = ["stl", "step", "stp", "3mf", "obj", "glb", "gltf", "ply"]
+
+[[actions]]
+id = "stl"
+title = "Save as STL"
+titles = { es = "Guardar como STL" }
+when = "file"
+extensions = ["step", "stp", "3mf", "obj", "glb", "gltf", "ply"]
+icon = "box"
+timeout_secs = 120
+
+[[actions]]
+id = "glb"
+title = "Save as GLB"
+titles = { es = "Guardar como GLB" }
+when = "file"
+extensions = ["stl", "step", "stp", "3mf", "obj", "gltf", "ply"]
+icon = "boxes"
+timeout_secs = 120

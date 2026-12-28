@@ -1,9 +1,12 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+mod whole;
+
 use std::fs::File;
 use std::path::Path;
 
-use ferret_plugin_sdk::{PreviewBlock, Response, human_size, run_preview_plugin};
+use ferret_plugin_sdk::{PreviewBlock, Response, human_size, run_plugin, tr};
+use ferret_plugin_table::{Kept, beside};
 use parquet::file::reader::{FileReader, SerializedFileReader};
 use parquet::record::Field;
 use parquet::schema::types::Type;
@@ -16,10 +19,61 @@ const MAX_CELL: usize = 80;
 const MAX_GROUP_BYTES: i64 = 512 * 1024 * 1024;
 
 fn main() {
-    run_preview_plugin(render);
+    let mut kept = Kept::default();
+    let methods = ["preview/render", "data/query", "action/run"];
+    run_plugin(&methods, move |method, params| {
+        let lang = params.ferret.language.as_str();
+        if method == "action/run" {
+            let [path] = params.paths.as_slice() else {
+                return Err(tr(lang, "Choose one table", "Elige una tabla").into());
+            };
+            let data = whole::read(path, whole::MOST_CELLS)?;
+            if data.cut {
+                let why = tr(
+                    lang,
+                    "It is too large to be saved as another kind of file",
+                    "Es demasiado grande para guardarla como otro tipo de archivo",
+                );
+                return Err(why.into());
+            }
+            let bytes = data.table.save(&params.action, path)?;
+            return beside(path, &params.action, &bytes, lang);
+        }
+        let path = params.path.as_deref().ok_or("Missing params.path")?;
+        let read = |p: &Path| whole::read(p, whole::SHOWN_CELLS);
+        if method == "data/query" {
+            let query = params.query.as_ref().ok_or("Missing params.query")?;
+            return Ok(Response {
+                data: Some(kept.of(path, read)?.table.query(query)),
+                ..Default::default()
+            });
+        }
+        let grid = params.ferret.can("datagrid");
+        let parquet = whole::kind(path) == "parquet";
+        // What the file says of itself, and its rows.
+        let mut blocks = if parquet {
+            about(path, !grid, lang)?.blocks
+        } else {
+            Vec::new()
+        };
+        if grid || !parquet {
+            match kept.of(path, read) {
+                Ok(data) => blocks.splice(0..0, whole::show(data, grid, lang)),
+                Err(e) if parquet => {
+                    let why = tr(lang, "Rows are not shown:", "No se muestran las filas:");
+                    blocks.splice(0..0, vec![PreviewBlock::note(format!("{why} {e}"))])
+                }
+                Err(e) => return Err(e),
+            };
+        }
+        Ok(Response {
+            blocks,
+            ..Default::default()
+        })
+    });
 }
 
-fn render(path: &Path, _dark: bool) -> Result<Response, String> {
+fn about(path: &Path, rows: bool, lang: &str) -> Result<Response, String> {
     let file = File::open(path).map_err(|e| format!("Cannot read {}: {e}", path.display()))?;
     let reader =
         SerializedFileReader::new(file).map_err(|e| format!("Cannot read Parquet file: {e}"))?;
@@ -29,22 +83,38 @@ fn render(path: &Path, _dark: bool) -> Result<Response, String> {
     let mut blocks = vec![
         PreviewBlock::heading(
             1,
-            format!("{} rows, {} columns", info.num_rows(), fields.len()),
+            format!(
+                "{} {}, {} {}",
+                info.num_rows(),
+                tr(lang, "rows", "filas"),
+                fields.len(),
+                tr(lang, "columns", "columnas")
+            ),
         ),
-        PreviewBlock::field("Row groups", meta.num_row_groups().to_string()),
+        PreviewBlock::field(
+            tr(lang, "Row groups", "Grupos de filas"),
+            meta.num_row_groups().to_string(),
+        ),
     ];
     if let Some(column) = meta.row_groups().first().and_then(|g| g.columns().first()) {
         blocks.push(PreviewBlock::field(
-            "Compression",
+            tr(lang, "Compression", "Compresión"),
             column.compression().to_string(),
         ));
     }
     if let Some(by) = info.created_by() {
-        blocks.push(PreviewBlock::field("Created by", by));
+        blocks.push(PreviewBlock::field(
+            tr(lang, "Created by", "Creado con"),
+            by,
+        ));
     }
     blocks.push(PreviewBlock::Table {
-        title: Some("Schema".into()),
-        headers: vec!["Column".into(), "Type".into(), "Nullable".into()],
+        title: Some(tr(lang, "Columns", "Columnas").into()),
+        headers: vec![
+            tr(lang, "Column", "Columna").into(),
+            tr(lang, "Type", "Tipo").into(),
+            tr(lang, "Can be empty", "Puede estar vacía").into(),
+        ],
         rows: fields
             .iter()
             .take(MAX_SCHEMA)
@@ -53,13 +123,18 @@ fn render(path: &Path, _dark: bool) -> Result<Response, String> {
                 vec![
                     f.name().to_owned(),
                     type_name(f),
-                    if optional { "yes" } else { "no" }.to_owned(),
+                    if optional {
+                        tr(lang, "yes", "sí")
+                    } else {
+                        "no"
+                    }
+                    .to_owned(),
                 ]
             })
             .collect(),
     });
     let group_size = meta.row_groups().first().map_or(0, |g| g.total_byte_size());
-    if info.num_rows() > 0 {
+    if rows && info.num_rows() > 0 {
         blocks.push(if group_size > MAX_GROUP_BYTES {
             PreviewBlock::note(format!(
                 "Rows are not shown: the first group is {}.",
@@ -119,8 +194,9 @@ fn sample(reader: &SerializedFileReader<File>) -> Result<PreviewBlock, String> {
     })
 }
 
-fn cell(value: &Field) -> String {
-    let text = match value {
+/// All of a cell.
+fn said(value: &Field) -> String {
+    match value {
         Field::Null => String::new(),
         Field::Str(s) => s.clone(),
         Field::Bytes(b) => match std::str::from_utf8(b.data()) {
@@ -128,7 +204,11 @@ fn cell(value: &Field) -> String {
             Err(_) => format!("<{} bytes>", b.len()),
         },
         other => other.to_string(),
-    };
+    }
+}
+
+fn cell(value: &Field) -> String {
+    let text = said(value);
     let mut chars = text.chars();
     let mut out: String = chars.by_ref().take(MAX_CELL).collect();
     if chars.next().is_some() {
@@ -146,7 +226,7 @@ mod tests {
     fn schema_and_rows() {
         let path =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/alltypes_plain.snappy.parquet");
-        let blocks = render(&path, false).unwrap().blocks;
+        let blocks = about(&path, true, "en").unwrap().blocks;
         assert_eq!(blocks[0], PreviewBlock::heading(1, "2 rows, 11 columns"));
         let tables: Vec<_> = blocks
             .iter()
@@ -166,6 +246,6 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("t.parquet");
         std::fs::write(&path, b"PAR1 nothing here PAR1").unwrap();
-        assert!(render(&path, false).is_err());
+        assert!(about(&path, true, "en").is_err());
     }
 }

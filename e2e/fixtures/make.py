@@ -4,6 +4,9 @@
 They are kept in the repository so that the machines that test need none of these
 programs: LibreOffice Writer, OpenSSL, FFmpeg, Pillow, odfpy, openpyxl, rpmbuild and dpkg-deb.
 
+`sample.arrow`, `.feather` and `.avro` are made by
+`cargo test -p ferret-plugin-parquet samples -- --ignored`.
+
 Not made here: `sample.xls`, `.ppt` and `.pptx` come from Apache POI (Apache-2.0),
 `sample.heif` and `.avif` from c2pa-rs (MIT or Apache-2.0), and `sample.dwg` is
 `sample.dxf` saved with CADCraft.
@@ -144,7 +147,8 @@ planes = b"".join(bytes(flat.getchannel(c).tobytes()) for c in "RGB")
 for ext, version, size in ("psd", 1, ">I"), ("psb", 2, ">Q"):
     put(f"sample.{ext}", b"8BPS" + struct.pack(">H6xHIIHH", version, 3, 40, 64, 8, 3) + bytes(8) + bytes(struct.calcsize(size)) + bytes(2) + planes)
 package("sample.kra", {"mimetype": "application/x-krita", "mergedimage.png": png})
-package("sample.ora", {"mimetype": "image/openraster", "mergedimage.png": png})
+package("sample.ora", {"mimetype": "image/openraster", "mergedimage.png": png, "data/0.png": png,
+    "stack.xml": '<image w="64" h="40"><stack><layer name="kiwi" src="data/0.png" x="0" y="0"/></stack></image>'})
 def xcf():
     rgba = flat.convert("RGBA").tobytes()
     s = lambda t: struct.pack(">I", len(t) + 1) + t + b"\0"
@@ -197,6 +201,92 @@ def signed():
     whole = whole[:at] + made + whole[at + len(made):]
     put("signed.pdf", whole); put("changed.pdf", whole.replace(b"Contrato", b"contrato"))
 signed()
+
+# A walk, as each device and program writes it.
+import math, struct
+def walk():
+    walked = [(-34.6 + 0.004 * math.sin(i / 8), -58.38 + i / 5000, 20 + 15 * math.sin(i / 10), i * 20) for i in range(60)]
+    at = lambda s: f"2026-05-01T10:{s // 60:02}:{s % 60:02}Z"
+    put("sample.gpx", '<?xml version="1.0"?><gpx version="1.1" creator="kiwi" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>kiwi</name></metadata>'
+        '<wpt lat="-34.6" lon="-58.376"><name>kiwi stand</name></wpt><trk><name>kiwi walk</name><trkseg>' + "".join(
+        f'<trkpt lat="{a:.6f}" lon="{o:.6f}"><ele>{h:.1f}</ele><time>{at(s)}</time></trkpt>' for a, o, h, s in walked) + "</trkseg></trk></gpx>")
+    kml = '<?xml version="1.0"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>kiwi</name><Placemark><name>kiwi walk</name><LineString><coordinates>' + \
+        " ".join(f"{o:.6f},{a:.6f},{h:.1f}" for a, o, h, _ in walked) + "</coordinates></LineString></Placemark></Document></kml>"
+    put("sample.kml", kml)
+    with zipfile.ZipFile(HERE / "sample.kmz", "w", zipfile.ZIP_DEFLATED) as z: z.writestr("doc.kml", kml)
+    put("sample.geojson", json.dumps({"type": "FeatureCollection", "name": "kiwi", "features": [{"type": "Feature", "properties": {"name": "kiwi walk"},
+        "geometry": {"type": "LineString", "coordinates": [[round(o, 6), round(a, 6), round(h, 1)] for a, o, h, _ in walked]}}]}))
+    put("sample.tcx", '<?xml version="1.0"?><TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2"><Courses><Course><Name>kiwi walk</Name><Track>' + "".join(
+        f"<Trackpoint><Time>{at(s)}</Time><Position><LatitudeDegrees>{a:.6f}</LatitudeDegrees><LongitudeDegrees>{o:.6f}</LongitudeDegrees></Position>"
+        f"<AltitudeMeters>{h:.1f}</AltitudeMeters></Trackpoint>" for a, o, h, s in walked) + "</Track></Course></Courses></TrainingCenterDatabase>")
+    turn = lambda v: int(v / 180 * 2**31)
+    data = bytes([0x40, 0, 0, 20, 0, 4, 253, 4, 134, 0, 4, 133, 1, 4, 133, 2, 2, 132])
+    for a, o, h, s in walked: data += b"\0" + struct.pack("<IiiH", 1_146_564_000 + s, turn(a), turn(o), int((h + 500) * 5))
+    put("sample.fit", bytes([14, 0x10, 0, 0]) + struct.pack("<I", len(data)) + b".FIT\0\0" + data + b"\0\0")
+walk()
+
+# A song with everything, as each program writes it, and one that FFmpeg takes its tags from.
+def songs():
+    with tempfile.TemporaryDirectory() as tmp:
+        cover = pathlib.Path(tmp) / "cover.png"; cover.write_bytes(png)
+        song = HERE / "song.mp3"
+        run("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "aevalsrc='0.6*sin(2*PI*(200+300*t)*t)':d=3:s=44100", "-i", cover, "-map", "0", "-map", "1",
+            "-c:v", "copy", "-disposition:v", "attached_pic", "-id3v2_version", "3", "-fflags", "+bitexact", "-flags:a", "+bitexact",
+            "-metadata", "title=kiwi song", "-metadata", "artist=Ana", "-metadata", "track=3", "-metadata", "date=2026", song)
+        for ext, more in [("flac", []), ("ogg", []), ("opus", []), ("m4a", []), ("wav", []), ("aiff", ["-write_id3v2", "1"]), ("aac", [])]:
+            run("ffmpeg", "-v", "error", "-y", "-i", song, *(["-c:v", "copy", "-disposition:v", "attached_pic"] if ext in ("flac", "m4a") else ["-vn"]), "-fflags", "+bitexact", "-flags:a", "+bitexact", *more, HERE / f"song.{ext}")
+    put("song.lrc", "[ti:kiwi song]\n[00:00.50]Green\n[00:01.50]and round kiwi\n")
+songs()
+
+# Two boxes of 10 x 20 x 30 mm, a red one and the same one moved, as a CAD program gives them.
+def step():
+    lines = []
+    def add(text): lines.append(f"#{len(lines) + 1}={text};"); return f"#{len(lines)}"
+    where = add("APPLICATION_CONTEXT('automotive design')")
+    context = add(f"PRODUCT_CONTEXT('',{where},'mechanical')")
+    stage = add(f"PRODUCT_DEFINITION_CONTEXT('part definition',{where},'design')")
+    mm = add("(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.))")
+    rad = add("(NAMED_UNIT(*)PLANE_ANGLE_UNIT()SI_UNIT($,.RADIAN.))")
+    sr = add("(NAMED_UNIT(*)SI_UNIT($,.STERADIAN.)SOLID_ANGLE_UNIT())")
+    near = add(f"UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(1.E-5),{mm},'distance_accuracy_value','')")
+    space = add(f"(GEOMETRIC_REPRESENTATION_CONTEXT(3)GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT(({near}))GLOBAL_UNIT_ASSIGNED_CONTEXT(({mm},{rad},{sr}))REPRESENTATION_CONTEXT('','3D'))")
+    def axis(x):
+        at = add(f"CARTESIAN_POINT('',({x}.,0.,0.))"); up = add("DIRECTION('',(0.,0.,1.))"); side = add("DIRECTION('',(1.,0.,0.))")
+        return add(f"AXIS2_PLACEMENT_3D('',{at},{up},{side})")
+    def product(name, items):
+        one = add(f"PRODUCT('{name}','{name}','',({context}))")
+        form = add(f"PRODUCT_DEFINITION_FORMATION('','',{one})")
+        what = add(f"PRODUCT_DEFINITION('design','',{form},{stage})")
+        shape = add(f"PRODUCT_DEFINITION_SHAPE('','',{what})")
+        rep = add(f"SHAPE_REPRESENTATION('{name}',({','.join(items)}),{space})")
+        add(f"SHAPE_DEFINITION_REPRESENTATION({shape},{rep})")
+        return what, rep
+    corners = [add(f"CARTESIAN_POINT('',({i & 1}0.,{(i >> 1 & 1) * 20}.,{(i >> 2) * 30}.))") for i in range(8)]
+    faces = []
+    for side in [(0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)]:
+        loop = add(f"POLY_LOOP('',({','.join(corners[i] for i in side)}))")
+        bound = add(f"FACE_OUTER_BOUND('',{loop},.T.)")
+        faces.append(add(f"FACE('',({bound}))"))
+    solid = add(f"FACETED_BREP('kiwi box',{add('CLOSED_SHELL(' + chr(39) * 2 + ',(' + ','.join(faces) + '))')})")
+    red = add("COLOUR_RGB('',0.8,0.1,0.1)")
+    fill = add(f"FILL_AREA_STYLE('',({add(f'FILL_AREA_STYLE_COLOUR({chr(39) * 2},{red})')}))")
+    look = add(f"SURFACE_SIDE_STYLE('',({add(f'SURFACE_STYLE_FILL_AREA({fill})')}))")
+    style = add(f"PRESENTATION_STYLE_ASSIGNMENT(({add(f'SURFACE_STYLE_USAGE(.BOTH.,{look})')}))")
+    styled = add(f"STYLED_ITEM('',({style}),{solid})")
+    add(f"MECHANICAL_DESIGN_GEOMETRIC_PRESENTATION_REPRESENTATION('',({styled}),{space})")
+    origin = axis(0); places = [axis(0), axis(40)]
+    box, box_rep = product("kiwi box", [origin, solid])
+    both, both_rep = product("kiwi boxes", places)
+    for i, place in enumerate(places):
+        use = add(f"NEXT_ASSEMBLY_USAGE_OCCURRENCE('{i}','box {i}','',{both},{box},$)")
+        shape = add(f"PRODUCT_DEFINITION_SHAPE('','',{use})")
+        move = add(f"ITEM_DEFINED_TRANSFORMATION('','',{origin},{place})")
+        way = add(f"(REPRESENTATION_RELATIONSHIP('','',{box_rep},{both_rep})REPRESENTATION_RELATIONSHIP_WITH_TRANSFORMATION({move})SHAPE_REPRESENTATION_RELATIONSHIP())")
+        add(f"CONTEXT_DEPENDENT_SHAPE_REPRESENTATION({way},{shape})")
+    text = "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\nFILE_NAME('kiwi','2026-01-01T00:00:00',(''),(''),'','','');\n" \
+        "FILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));\nENDSEC;\nDATA;\n" + "\n".join(lines) + "\nENDSEC;\nEND-ISO-10303-21;\n"
+    put("sample.step", text); put("sample.stp", text)
+step()
 
 # Diagrams. The second sheet of the one of draw.io is compressed, as it saves them.
 sheet = """<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>

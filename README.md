@@ -8,7 +8,9 @@ Official native plugins for [Ferret](https://github.com/jigonzalez930209/ferret)
 | --- | --- | --- |
 | Document Preview | `official-docs` | `.docx`, `.doc`, `.odt`, `.fodt`, `.rtf`, page by page, and PDFs of them and of Markdown |
 | Diagrams | `official-diagram` | `.drawio`, `.excalidraw`, `.mmd` (Mermaid), `.dot` (Graphviz), and pictures of them |
-| SVG & Animated SVG | `official-svg` | `.svg`, `.svgz` (static & SMIL/CSS animated) |
+| Routes and Maps | `official-geo` | `.gpx`, `.kml`, `.kmz`, `.geojson`, `.tcx`, `.fit`: the route, its heights and its pace, and one kind to another |
+| Music and Sound | `official-audio` | `.mp3`, `.flac`, `.ogg`, `.opus`, `.m4a`, `.aac`, `.wav`, `.aiff`, `.lrc`: cover, tags to edit, lyrics, loudness and tones |
+| SVG & Animated SVG | `official-svg` | `.svg`, `.svgz` (static & SMIL/CSS animated), also as PNG or PDF |
 | Office & Spreadsheets | `official-office` | `.xlsx`, `.xlsm`, `.xls`, `.ods` as visual pages and sortable tables; `.pptx`, `.ppt`, `.odp` as rendered slides |
 | PDF | `official-pdf` | `.pdf`: its pages, forms and signatures, and tools to merge, extract, split, turn, shrink, protect and make one from images |
 | Text in Images | `official-ocr` | The text of images and scanned PDFs, read on the computer |
@@ -20,26 +22,26 @@ Official native plugins for [Ferret](https://github.com/jigonzalez930209/ferret)
 | Docker | `official-docker` | The services of a Compose project: state, start, stop, restart, logs. Needs Docker |
 | Origin of a Picture | `official-origin` | Content Credentials (C2PA) of pictures, videos, sounds and PDFs, and labels of AI generators, checked offline |
 | Encrypt with a Password | `official-encrypt` | Files and folders, in the open [`age`](https://age-encryption.org) format |
-| Compare Files | `official-compare` | Two texts, documents, PDFs or sheets, line by line |
+| Compare Files | `official-compare` | Two texts, documents, PDFs or sheets, line by line, and two pictures or the pages of two PDFs by how they look |
 | Local AI Assistant | `official-assistant` | Summarize, ask, suggest names and folders, with a model on the computer: Ollama, LM Studio, llama.cpp. It only proposes |
-| Send to a Nearby Device | `official-nearby` | Files and folders, to a phone or a computer with [LocalSend](https://localsend.org) |
+| Nearby Devices | `official-nearby` | Files and folders, to and from a phone or a computer with [LocalSend](https://localsend.org), or any browser with a QR code |
 | Subtitles and Transcription | `official-transcribe` | What is said in videos and recordings, as `.srt` or `.txt`, and translated to English. Needs FFmpeg |
-| 3D Models | `official-model` | `.stl`, `.3mf`, `.obj`, `.glb`, `.gltf`, `.ply` |
+| 3D Models | `official-model` | `.stl`, `.step`, `.3mf`, `.obj`, `.glb`, `.gltf`, `.ply` |
 | Markdown Preview | `official-markdown` | `.md`, `.markdown`, `.mdx` |
 | HTML Preview | `official-html` | `.html`, `.htm`, `.xhtml` |
 | Code Syntax Highlighting | `official-code` | Rust, Python, JS/TS, Go, C/C++, Java, Kotlin, C#, Ruby, PHP, Shell, TOML, YAML, JSON, CSS, SQL, Zig, Swift, and more |
-| CSV & Tables | `official-csv` | `.csv`, `.tsv`, `.jsonl` (separator and encoding detected) |
+| CSV & Tables | `official-csv` | `.csv`, `.tsv`, `.jsonl`: every row, to sort, to search and to save as Excel or JSON |
 | EPUB Books | `official-epub` | `.epub`, `.fb2` |
-| SQLite Databases | `official-sqlite` | `.sqlite`, `.sqlite3`, `.db` |
-| Jupyter Notebooks | `official-notebook` | `.ipynb` |
+| SQLite Databases | `official-sqlite` | `.sqlite`, `.sqlite3`, `.db`: every row of each table, also as Excel or CSV |
+| Jupyter Notebooks | `official-notebook` | `.ipynb` with its plots and tables, also as HTML, Markdown or code |
 | Package Metadata | `official-package` | `.apk`, `.jar`, `.deb`, `.rpm`, `.whl`, `.vsix` (name, version, files) |
-| Font Preview | `official-font` | `.ttf`, `.otf`, `.woff`, `.woff2` |
+| Font Preview | `official-font` | `.ttf`, `.otf`, `.woff`, `.woff2`, with your text, their characters and their styles |
 | Torrent Info | `official-torrent` | `.torrent` |
 | Comic Books | `official-comic` | `.cbz`, `.cbr`, `.cb7` |
 | Microscope Images | `official-micro` | `.tif`, `.tiff` of 8 to 64 bits, stacks and channels (OME-TIFF, ImageJ), `.lsm`, and Bruker and Veeco atomic force scans (`.spm`, `.000` to `.999`) |
 | Camera RAW | `official-raw` | `.cr2`, `.cr3`, `.nef`, `.arw`, `.dng`, `.orf`, `.rw2`, `.raf` (embedded JPEG) |
-| Parquet Data | `official-parquet` | `.parquet` (schema and first rows) |
-| Layered Images | `official-psd` | `.psd`, `.psb`, `.xcf`, `.kra`, `.ora` |
+| Parquet, Arrow & Avro | `official-parquet` | `.parquet`, `.arrow`, `.feather`, `.avro`: rows and columns, also as Excel, CSV or JSON |
+| Layered Images | `official-psd` | `.psd`, `.psb`, `.xcf`, `.kra`, `.ora` and their layers, also as PNG |
 | Certificates | `official-cert` | `.pem`, `.crt`, `.cer`, `.der` (private keys are never shown) |
 | Git | `official-git` | Branches as a graph, the state of each file, commit, pull, push, branches, merges, stash, history, changes and blame. See [below](#git) |
 

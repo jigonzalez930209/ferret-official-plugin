@@ -106,6 +106,16 @@ impl Bench {
             .render_preview_with(path, true, chosen, PREVIEW, &mut |_| true)
     }
 
+    #[cfg(feature = "forms")]
+    pub fn rows(
+        &self,
+        path: &Path,
+        query: &ferret_plugins::GridQuery,
+    ) -> Result<ferret_plugins::GridData, PluginError> {
+        self.plugin
+            .query_data(path, &Options::new(), query, PREVIEW, &mut |_| true)
+    }
+
     /// The size of a page, asked for 300 pixels wide.
     pub fn page(&mut self, path: &Path, chosen: &Options, page: u32) -> Option<(u32, u32)> {
         let part = Part {
@@ -216,7 +226,8 @@ impl Bench {
         use ferret_plugins::{Form, FormValue};
         let text = |(k, v): &(&str, &str)| ((*k).to_owned(), FormValue::Text((*v).to_owned()));
         let form = Form(fields.iter().map(text).collect());
-        self.acted.insert((action.into(), String::new()));
+        let ext = path.extension().unwrap_or_default().to_string_lossy();
+        self.acted.insert((action.into(), ext.to_lowercase()));
         let paths = [path.to_path_buf()];
         let time = Duration::from_secs(60);
         let answer = self.plugin.run_action_filled(

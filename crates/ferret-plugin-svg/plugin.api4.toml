@@ -1,0 +1,51 @@
+# For Ferret 0.33 or newer. Older versions read plugin.toml.
+api = 4
+id = "official-svg"
+name = "SVG & Animated SVG"
+version = "0.11.0"
+description = "Shows SVG drawings, also those that move, with their colors, and saves them as PNG or PDF."
+command = ["ferret-plugin-svg"]
+requires = ["previewers", "frames", "blocks", "actions", "controls", "forms"]
+permissions = ["write"]
+
+[[previewers]]
+extensions = ["svg", "svgz"]
+
+[[actions]]
+id = "png"
+title = "Save as PNG"
+titles = { es = "Guardar como PNG" }
+when = "file"
+extensions = ["svg", "svgz"]
+batch = true
+icon = "image-down"
+timeout_secs = 120
+
+[[actions.fields]]
+id = "size"
+type = "select"
+label = "Size"
+labels = { es = "Tamaño" }
+value = "x2"
+options = [
+  { id = "x1", label = "As the drawing says", labels = { es = "El que dice el dibujo" } },
+  { id = "x2", label = "Twice as large", labels = { es = "El doble" } },
+  { id = "x4", label = "4 times as large", labels = { es = "4 veces mayor" } },
+  { id = "x8", label = "8 times as large", labels = { es = "8 veces mayor" } },
+]
+
+[[actions.fields]]
+id = "white"
+type = "checkbox"
+label = "White background"
+labels = { es = "Fondo blanco" }
+
+[[actions]]
+id = "pdf"
+title = "Save as PDF"
+titles = { es = "Guardar como PDF" }
+when = "file"
+extensions = ["svg", "svgz"]
+batch = true
+icon = "file-text"
+timeout_secs = 120

@@ -1,10 +1,35 @@
 api = 2
 id = "official-notebook"
 name = "Jupyter Notebooks"
-version = "0.8.1"
-description = "Shows notebook cells, source and text outputs."
+version = "0.11.0"
+description = "Shows notebooks with their code, their plots and their tables, and saves them as HTML, Markdown or code."
 command = ["ferret-plugin-notebook"]
-requires = ["previewers", "blocks"]
+requires = ["previewers", "blocks", "frames", "actions"]
+permissions = ["write"]
 
 [[previewers]]
 extensions = ["ipynb"]
+
+[[actions]]
+id = "html"
+title = "Save as HTML"
+titles = { es = "Guardar como HTML" }
+when = "file"
+extensions = ["ipynb"]
+icon = "file-code"
+
+[[actions]]
+id = "md"
+title = "Save as Markdown"
+titles = { es = "Guardar como Markdown" }
+when = "file"
+extensions = ["ipynb"]
+icon = "file-text"
+
+[[actions]]
+id = "code"
+title = "Save Only Its Code"
+titles = { es = "Guardar solo su código" }
+when = "file"
+extensions = ["ipynb"]
+icon = "braces"

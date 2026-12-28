@@ -1,0 +1,23 @@
+[package]
+name = "ferret-plugin-geo"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+ferret-plugin-sdk.workspace = true
+fontdb.workspace = true
+image.workspace = true
+resvg.workspace = true
+roxmltree.workspace = true
+serde_json.workspace = true
+tiny-skia.workspace = true
+usvg.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

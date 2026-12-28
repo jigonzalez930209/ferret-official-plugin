@@ -1,0 +1,15 @@
+[package]
+name = "ferret-plugin-table"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+ferret-plugin-sdk.workspace = true
+csv.workspace = true
+rust_xlsxwriter = { workspace = true, features = ["constant_memory"] }
+serde_json = { workspace = true, features = ["preserve_order"] }
+
+[lints]
+workspace = true

@@ -1,10 +1,30 @@
 api = 2
 id = "official-psd"
 name = "Layered Images"
-version = "0.8.1"
-description = "Shows Photoshop, GIMP, Krita and OpenRaster images flattened."
+version = "0.11.0"
+description = "Shows Photoshop, GIMP, Krita and OpenRaster images and their layers, and saves them as PNG."
 command = ["ferret-plugin-psd"]
-requires = ["previewers", "frames", "blocks"]
+requires = ["previewers", "frames", "blocks", "actions"]
+permissions = ["write"]
 
 [[previewers]]
 extensions = ["psd", "psb", "xcf", "kra", "ora"]
+
+[[actions]]
+id = "png"
+title = "Save as PNG"
+titles = { es = "Guardar como PNG" }
+when = "file"
+extensions = ["psd", "psb", "xcf", "kra", "ora"]
+batch = true
+icon = "image-down"
+timeout_secs = 300
+
+[[actions]]
+id = "layers"
+title = "Save Its Layers as PNG"
+titles = { es = "Guardar sus capas como PNG" }
+when = "file"
+extensions = ["psd", "psb", "xcf", "kra", "ora"]
+icon = "boxes"
+timeout_secs = 600

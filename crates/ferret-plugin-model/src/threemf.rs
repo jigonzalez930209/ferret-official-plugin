@@ -48,7 +48,12 @@ fn attribute(e: &BytesStart, name: &str) -> Option<String> {
         .attributes()
         .flatten()
         .find(|a| a.key.local_name().as_ref() == name.as_bytes())?;
-    Some(found.unescape_value().ok()?.into_owned())
+    Some(
+        found
+            .normalized_value(quick_xml::XmlVersion::Implicit1_0)
+            .ok()?
+            .into_owned(),
+    )
 }
 
 fn number<T: std::str::FromStr>(e: &BytesStart, name: &str) -> Option<T> {

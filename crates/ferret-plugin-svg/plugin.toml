@@ -1,10 +1,31 @@
 api = 2
 id = "official-svg"
 name = "SVG & Animated SVG"
-version = "0.8.1"
-description = "Renders static and SMIL/CSS-animated SVG and SVGZ files."
+version = "0.11.0"
+description = "Shows SVG drawings, also those that move, with their colors, and saves them as PNG or PDF."
 command = ["ferret-plugin-svg"]
-requires = ["previewers", "frames"]
+requires = ["previewers", "frames", "blocks", "actions"]
+permissions = ["write"]
 
 [[previewers]]
 extensions = ["svg", "svgz"]
+
+[[actions]]
+id = "png"
+title = "Save as PNG"
+titles = { es = "Guardar como PNG" }
+when = "file"
+extensions = ["svg", "svgz"]
+batch = true
+icon = "image-down"
+timeout_secs = 120
+
+[[actions]]
+id = "pdf"
+title = "Save as PDF"
+titles = { es = "Guardar como PDF" }
+when = "file"
+extensions = ["svg", "svgz"]
+batch = true
+icon = "file-text"
+timeout_secs = 120

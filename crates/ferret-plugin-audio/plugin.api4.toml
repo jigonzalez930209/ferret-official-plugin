@@ -1,0 +1,87 @@
+api = 4
+id = "official-audio"
+name = "Music and Sound"
+version = "0.11.0"
+description = "Shows the cover, the tags, the lyrics and the shape of a sound, and edits its tags. It needs no other program."
+command = ["ferret-plugin-audio"]
+requires = ["previewers", "blocks", "frames", "actions", "forms"]
+permissions = ["write"]
+
+[[previewers]]
+extensions = ["mp3", "flac", "ogg", "oga", "opus", "wav", "m4a", "aac", "aiff", "lrc"]
+
+[[actions]]
+id = "tags"
+title = "Edit the Tags…"
+titles = { es = "Editar las etiquetas…" }
+when = "file"
+extensions = ["mp3", "flac", "ogg", "oga", "opus", "wav", "m4a", "aac", "aiff"]
+icon = "tags"
+timeout_secs = 120
+
+[[actions.fields]]
+id = "title"
+type = "text"
+label = "Title (what is left empty does not change)"
+labels = { es = "Título (lo que dejes vacío no cambia)" }
+required = false
+
+[[actions.fields]]
+id = "artist"
+type = "text"
+label = "Artist"
+labels = { es = "Artista" }
+required = false
+
+[[actions.fields]]
+id = "album"
+type = "text"
+label = "Album"
+labels = { es = "Álbum" }
+required = false
+
+[[actions.fields]]
+id = "track"
+type = "text"
+label = "Track number"
+labels = { es = "Número de pista" }
+required = false
+
+[[actions.fields]]
+id = "year"
+type = "text"
+label = "Year"
+labels = { es = "Año" }
+required = false
+
+[[actions.fields]]
+id = "genre"
+type = "text"
+label = "Genre"
+labels = { es = "Género" }
+required = false
+
+[[actions]]
+id = "names"
+title = "Name the Songs by Their Tags…"
+titles = { es = "Nombrar las canciones por sus etiquetas…" }
+when = "file"
+extensions = ["mp3", "flac", "ogg", "oga", "opus", "wav", "m4a", "aac", "aiff"]
+icon = "file-music"
+
+[[actions]]
+id = "cover"
+title = "Save the Cover"
+titles = { es = "Guardar la carátula" }
+when = "file"
+extensions = ["mp3", "flac", "ogg", "oga", "opus", "wav", "m4a", "aac", "aiff"]
+icon = "image-down"
+
+[[actions]]
+id = "clean"
+title = "Save a Copy without Tags"
+titles = { es = "Guardar una copia sin etiquetas" }
+when = "file"
+extensions = ["mp3", "flac", "ogg", "oga", "opus", "wav", "m4a", "aac", "aiff"]
+icon = "eraser"
+timeout_secs = 120

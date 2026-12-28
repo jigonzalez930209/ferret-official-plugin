@@ -1,10 +1,12 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+mod whole;
+
 use std::fs::File;
 use std::io::Read;
 use std::path::Path;
 
-use ferret_plugin_sdk::{PreviewBlock, Response, run_preview_plugin};
+use ferret_plugin_sdk::{PreviewBlock, Response, run_plugin};
 use rusqlite::{Connection, OpenFlags};
 
 const MAX_TABLES: usize = 20;
@@ -12,10 +14,28 @@ const MAX_ROWS: usize = 40;
 const MAX_COLS: usize = 12;
 
 fn main() {
-    run_preview_plugin(render);
+    let methods = ["preview/render", "data/query", "action/run"];
+    run_plugin(&methods, |method, params| {
+        if method == "action/run" {
+            return whole::save(params);
+        }
+        let path = params.path.as_deref().ok_or("Missing params.path")?;
+        if method == "data/query" {
+            let query = params.query.as_ref().ok_or("Missing params.query")?;
+            return whole::query(path, query);
+        }
+        if params.ferret.can("datagrid") && params.ferret.can("controls") {
+            return whole::show(path, params);
+        }
+        render(path)
+    });
 }
 
-fn render(path: &Path, _dark: bool) -> Result<Response, String> {
+/// A table or a view: its name, how it was made, and whether it is a view.
+type Object = (String, String, bool);
+
+/// The database and what is in it.
+fn read(path: &Path) -> Result<(Connection, Vec<Object>), String> {
     let mut magic = Vec::new();
     File::open(path)
         .and_then(|f| f.take(16).read_to_end(&mut magic))
@@ -31,7 +51,7 @@ fn render(path: &Path, _dark: bool) -> Result<Response, String> {
              ORDER BY type, name",
         )
         .map_err(|e| format!("SQLite schema: {e}"))?;
-    let objects: Vec<(String, String, bool)> = stmt
+    let objects = stmt
         .query_map([], |row| {
             Ok((
                 row.get(0)?,
@@ -42,6 +62,13 @@ fn render(path: &Path, _dark: bool) -> Result<Response, String> {
         .map_err(|e| format!("SQLite schema: {e}"))?
         .filter_map(Result::ok)
         .collect();
+    drop(stmt);
+    Ok((conn, objects))
+}
+
+/// The beginning of each table, for a Ferret that has no large ones.
+fn render(path: &Path) -> Result<Response, String> {
+    let (conn, objects) = read(path)?;
     if objects.is_empty() {
         return Ok(Response {
             blocks: vec![PreviewBlock::text("This database has no user tables.")],
@@ -121,7 +148,6 @@ fn sample_table(conn: &Connection, name: &str) -> Result<PreviewBlock, String> {
         .map_err(|e| format!("SQLite query: {e}"))?;
     let headers: Vec<String> = stmt
         .column_names()
-        .into_iter()
         .take(MAX_COLS)
         .map(ToOwned::to_owned)
         .collect();
@@ -171,7 +197,7 @@ mod tests {
         conn.execute("INSERT INTO fruit VALUES ('kiwi', 12)", [])
             .unwrap();
         drop(conn);
-        let resp = render(&path, false).unwrap();
+        let resp = render(&path).unwrap();
         assert!(
             resp.blocks
                 .iter()
@@ -197,10 +223,10 @@ mod tests {
         )
         .unwrap();
         // While it is open the rows are only in the WAL.
-        let live = render(&path, false).unwrap();
+        let live = render(&path).unwrap();
         assert!(format!("{:?}", live.blocks).contains("\"7\""));
         conn.close().unwrap();
-        let resp = render(&path, false).unwrap();
+        let resp = render(&path).unwrap();
         assert!(
             matches!(&resp.blocks[0], PreviewBlock::Heading { text, .. } if text == "1 table, 1 view")
         );
@@ -212,6 +238,6 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("Thumbs.db");
         std::fs::write(&path, [0xD0; 64]).unwrap();
-        assert!(render(&path, false).unwrap_err().contains("Not a SQLite"));
+        assert!(render(&path).unwrap_err().contains("Not a SQLite"));
     }
 }

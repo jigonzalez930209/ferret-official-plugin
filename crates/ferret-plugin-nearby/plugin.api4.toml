@@ -1,0 +1,59 @@
+# For Ferret 0.33 or newer, which can receive. Older versions read plugin.toml.
+api = 4
+id = "official-nearby"
+name = "Nearby Devices"
+version = "0.11.0"
+description = "Sends files to a phone or another computer on the same network, and receives them, without the internet. With LocalSend, or with only a code to read."
+command = ["ferret-plugin-nearby"]
+requires = ["actions", "input", "result-actions", "progress", "choices", "data", "listeners"]
+permissions = ["network", "write"]
+
+[[actions]]
+id = "send"
+title = "Send to a Nearby Device…"
+titles = { es = "Enviar a un dispositivo cercano…" }
+when = "any"
+icon = "smartphone"
+
+[[actions]]
+id = "qr"
+title = "Phone with a QR Code…"
+titles = { es = "Móvil con un código QR…" }
+when = "any"
+icon = "qr-code"
+
+[[listeners]]
+id = "receive"
+title = "Receive files"
+titles = { es = "Recibir archivos" }
+description = "Phones and computers on your network can send you files. It asks you each time, and saves them in Downloads."
+descriptions = { es = "Los móviles y ordenadores de tu red pueden enviarte archivos. Te pregunta cada vez, y los guarda en Descargas." }
+icon = "download"
+saves = true
+
+# Buttons ---------------------------------------------------------------------
+
+[[actions]]
+id = "to"
+title = "Send"
+titles = { es = "Enviar" }
+when = "result"
+icon = "send"
+
+[[actions]]
+id = "to-pin"
+title = "Send with its PIN"
+titles = { es = "Enviar con su PIN" }
+when = "result"
+icon = "key"
+input = "The PIN that the other device shows in its settings"
+inputs = { es = "El PIN que aparece en los ajustes del otro dispositivo" }
+
+[[actions]]
+id = "address"
+title = "By Its Address…"
+titles = { es = "Por su dirección…" }
+when = "result"
+icon = "link"
+input = "Its address, as LocalSend shows it on the other device: 192.168.1.20"
+inputs = { es = "Su dirección, como la muestra LocalSend en el otro dispositivo: 192.168.1.20" }

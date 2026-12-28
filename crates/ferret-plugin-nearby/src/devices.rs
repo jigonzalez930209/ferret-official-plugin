@@ -137,7 +137,7 @@ fn add(found: &Found, us: &Info, info: Info, ip: IpAddr) {
 }
 
 /// The addresses of this computer on its networks, without those of its containers.
-fn interfaces() -> Vec<Ipv4Addr> {
+pub fn interfaces() -> Vec<Ipv4Addr> {
     let all = if_addrs::get_if_addrs().unwrap_or_default();
     let real = |name: &str| {
         let made = ["docker", "br-", "veth", "virbr", "vEthernet"];
@@ -156,6 +156,63 @@ fn interfaces() -> Vec<Ipv4Addr> {
         out.push(Ipv4Addr::LOCALHOST);
     }
     out
+}
+
+/// Answers to those who greet, and greets, until `over`: so the others see this computer.
+pub fn be_seen(us: &Info, over: &AtomicBool) {
+    let Ok(hello) = serde_json::to_vec(&Info {
+        announce: Some(true),
+        ..us.clone()
+    }) else {
+        return;
+    };
+    let Ok(json) = serde_json::to_string(us) else {
+        return;
+    };
+    let mut known = Vec::new();
+    let mut ears = None;
+    let mut buf = [0; 4096];
+    while !over.load(Ordering::Relaxed) {
+        // The network can change while it listens.
+        let now = interfaces();
+        if now != known || ears.is_none() {
+            ears = shared_socket().ok();
+            if let Some(ears) = &ears {
+                for ip in now.iter().chain([&Ipv4Addr::LOCALHOST]) {
+                    let _ = ears.join_multicast_v4(&GROUP, ip);
+                }
+                let _ = ears.set_read_timeout(Some(Duration::from_millis(500)));
+            }
+            for ip in &now {
+                let _ = say(*ip, &hello);
+            }
+            known = now;
+        }
+        let Some(ears) = &ears else {
+            std::thread::sleep(Duration::from_secs(2));
+            continue;
+        };
+        let since = Instant::now();
+        while since.elapsed() < Duration::from_secs(10) && !over.load(Ordering::Relaxed) {
+            let Ok((n, from)) = ears.recv_from(&mut buf) else {
+                continue;
+            };
+            let info = serde_json::from_slice::<Info>(&buf[..n]).ok();
+            let Some(info) = info.filter(|i| i.announce == Some(true) && near(from.ip())) else {
+                continue;
+            };
+            if info.fingerprint == us.fingerprint {
+                // Our own actions, which only look for others.
+                continue;
+            }
+            if let Some(device) = Device::new(info, from.ip()) {
+                let wait = Duration::from_secs(1);
+                let _ = device
+                    .server()
+                    .post_json(REGISTER, &json, wait, wait, &mut || {});
+            }
+        }
+    }
 }
 
 /// Another program can be listening there: LocalSend itself.

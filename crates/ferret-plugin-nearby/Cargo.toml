@@ -7,7 +7,9 @@ license.workspace = true
 
 [dependencies]
 ferret-plugin-sdk.workspace = true
+image.workspace = true
 if-addrs = "0.16"
+qrcode.workspace = true
 rcgen = { version = "0.14", default-features = false, features = ["ring"] }
 rustls.workspace = true
 serde.workspace = true

@@ -17,6 +17,36 @@ pub fn run(b: &mut Bench) {
         "official-diagram" => diagram(b),
         "official-docker" => docker(b),
         "official-docs" => docs(b),
+        "official-geo" => geo(b),
+        "official-cad" => cad(b),
+        "official-notebook" => {
+            let file = b.sample("sample.ipynb", "Cuaderno ñ.ipynb");
+            b.makes("html", &[&file], "", b"<!doctype html>");
+            b.makes("md", &[&file], "", b"");
+            b.makes("code", &[&file], "", b"");
+        }
+        "official-svg" => {
+            for ext in ["svg", "svgz"] {
+                let file = b.sample(&format!("sample.{ext}"), &format!("Dibujo ñ {ext}.{ext}"));
+                b.makes("png", &[&file], "", b"\x89PNG");
+                b.makes("pdf", &[&file], "", b"%PDF");
+            }
+        }
+        "official-psd" => {
+            for ext in ["psd", "psb", "xcf", "kra", "ora"] {
+                let file = b.sample(&format!("sample.{ext}"), &format!("Capas ñ {ext}.{ext}"));
+                b.makes("png", &[&file], "", b"\x89PNG");
+                let layers = b.try_act("layers", &[&file], "", "");
+                // The other samples are only the whole picture.
+                let good = layers.is_ok() == matches!(ext, "xcf" | "ora");
+                b.check(good, format!("the layers of .{ext}: {layers:?}"));
+            }
+        }
+        "official-csv" => data(b, &["csv", "tsv", "jsonl"]),
+        "official-sqlite" => data(b, &["sqlite", "sqlite3", "db"]),
+        "official-parquet" => data(b, &["parquet", "arrow", "feather", "avro"]),
+        "official-model" => model(b),
+        "official-audio" => audio(b),
         "official-encrypt" => encrypt(b),
         "official-git" => git(b),
         "official-media" => media(b),
@@ -139,6 +169,15 @@ fn compare(b: &mut Bench) {
         !shown.blocks.is_empty(),
         "a PDF with a document shows nothing",
     );
+    let other = b.sample("changed.pdf", "b.pdf");
+    let shown = b.act("compare", &[&pdf, &other], "");
+    b.says("two PDFs", &shown, "How the pages look");
+    let (one, two) = (
+        b.sample("sample.png", "a.png"),
+        b.sample("ticket.png", "b.png"),
+    );
+    let shown = b.act("compare", &[&one, &two], "");
+    b.says("two pictures", &shown, "It changes in");
 }
 
 fn diagram(b: &mut Bench) {
@@ -164,6 +203,116 @@ fn diagram(b: &mut Bench) {
             };
             let ok = new.len() == sheets && new.iter().all(good);
             b.check(ok, format!("{action} of .{ext} made {new:?}"));
+        }
+    }
+}
+
+fn audio(b: &mut Bench) {
+    for ext in [
+        "mp3", "flac", "ogg", "oga", "opus", "m4a", "aac", "wav", "aiff",
+    ] {
+        let kind = if ext == "oga" { "ogg" } else { ext };
+        let name = format!("Canción ñ {ext}.{ext}");
+        let song = b.sample(&format!("song.{kind}"), &name);
+        b.makes("clean", &[&song], "", b"");
+        if matches!(ext, "mp3" | "flac" | "m4a") {
+            b.makes("cover", &[&song], "", b"\x89PNG");
+        } else {
+            let answer = b.try_act("cover", &[&song], "", "");
+            b.check(answer.is_err(), format!("cover: .{ext} has none"));
+        }
+        let named = |b: &mut Bench, name: &str| {
+            let answer = format!("{:?}", b.act("names", &[&song], ""));
+            let right = answer.contains(&format!("{name}.{ext}"));
+            b.check(right, format!("names: .{ext} is not {name}: {answer}"));
+        };
+        // The raw AAC comes without tags.
+        if ext != "aac" {
+            named(b, "03 - Ana - kiwi song");
+        }
+        #[cfg(feature = "forms")]
+        {
+            let new = [("title", "Lima ñ"), ("artist", "Ana"), ("track", "7")];
+            b.act_form("tags", &song, &new);
+            named(b, "07 - Ana - Lima ñ");
+            let shown = b.preview(&song).unwrap_or_default();
+            b.says("the new title", &shown, "Lima ñ");
+        }
+    }
+}
+
+fn model(b: &mut Bench) {
+    for ext in ["stl", "step", "stp", "3mf", "obj", "glb", "gltf", "ply"] {
+        let solid = b.sample(&format!("sample.{ext}"), &format!("Pieza ñ {ext}.{ext}"));
+        for (kind, start) in [("stl", &b"\0"[..]), ("glb", b"glTF")] {
+            if ext == kind {
+                continue;
+            }
+            let same = b.makes(kind, &[&solid], "", start);
+            let shown = b.preview(&same).unwrap_or_default();
+            let seen = shown.scene.is_some() || !shown.frames.is_empty();
+            b.check(seen, format!("the {kind} of the {ext} is not seen"));
+            let _ = shown.scene.map(std::fs::remove_file);
+        }
+    }
+}
+
+/// Each file of data as those it can be saved as.
+fn data(b: &mut Bench, from: &[&str]) {
+    let kinds: Vec<(String, Vec<String>)> = b
+        .plugin
+        .manifest
+        .actions
+        .iter()
+        .map(|a| (a.id.clone(), a.extensions.clone()))
+        .collect();
+    for ext in from {
+        let file = b.sample(&format!("sample.{ext}"), &format!("Datos ñ {ext}.{ext}"));
+        for (kind, extensions) in &kinds {
+            if !extensions.iter().any(|e| e == ext) {
+                continue;
+            }
+            let start: &[u8] = match kind.as_str() {
+                "xlsx" => b"PK",
+                "json" => b"[",
+                _ => b"",
+            };
+            let made = b.makes(kind, &[&file], "", start);
+            if kind != "xlsx" && *ext != "parquet" {
+                let text = std::fs::read_to_string(&made).unwrap_or_default();
+                b.check(text.contains("kiwi"), format!("{kind} of .{ext}: {text}"));
+            }
+        }
+    }
+}
+
+fn cad(b: &mut Bench) {
+    for ext in ["dxf", "dwg"] {
+        let plan = b.sample(&format!("sample.{ext}"), &format!("Plano ñ {ext}.{ext}"));
+        b.makes("pdf", &[&plan], "", b"%PDF");
+        b.makes("svg", &[&plan], "", b"<");
+        if ext == "dwg" {
+            let same = b.makes("dxf", &[&plan], "", b"");
+            let shown = b.preview(&same).unwrap_or_default();
+            b.check(!shown.frames.is_empty(), "the DXF of the DWG is not seen");
+        }
+    }
+}
+
+fn geo(b: &mut Bench) {
+    let kinds = ["gpx", "kml", "kmz", "geojson", "tcx", "fit"];
+    let all: [(&str, &[&str], &[u8]); 4] = [
+        ("gpx", &["kml", "kmz", "geojson", "tcx", "fit"], b"<?xml"),
+        ("kml", &["gpx", "geojson", "tcx", "fit"], b"<?xml"),
+        ("geojson", &["gpx", "kml", "kmz", "tcx", "fit"], b"{"),
+        ("private", &["gpx", "kml", "kmz", "tcx", "fit"], b"<?xml"),
+    ];
+    for ext in kinds {
+        let file = b.sample(&format!("sample.{ext}"), &format!("Paseo ñ {ext}.{ext}"));
+        for (action, from, start) in all {
+            if from.contains(&ext) {
+                b.makes(action, &[&file], "", start);
+            }
         }
     }
 }

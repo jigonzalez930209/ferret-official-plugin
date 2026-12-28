@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 ferret-plugin-sdk.workspace = true
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+roxmltree.workspace = true
 zip.workspace = true
 flate2.workspace = true
 
