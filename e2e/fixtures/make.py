@@ -14,7 +14,7 @@ Not made here: `sample.xls`, `.ppt` and `.pptx` come from Apache POI (Apache-2.0
 `sample.heif` and `.avif` from c2pa-rs (MIT or Apache-2.0), and `sample.dwg` is
 `sample.dxf` saved with CADCraft.
 """
-import base64, gzip, io, json, math, os, pathlib, shutil, sqlite3, struct, subprocess, tempfile, zipfile, zlib
+import base64, gzip, hashlib, io, json, math, os, pathlib, shutil, sqlite3, struct, subprocess, tempfile, zipfile, zlib
 from PIL import Image, ImageDraw
 
 HERE = pathlib.Path(__file__).parent
@@ -322,7 +322,9 @@ put("sample.ipynb", json.dumps({"nbformat": 4, "nbformat_minor": 5, "metadata": 
     {"cell_type": "code", "metadata": {}, "source": ["print(1)"], "outputs": [], "execution_count": 1}]}))
 for ext in "md", "markdown", "mdx": put(f"sample.{ext}", "# Kiwi\n\n- One\n  - Two\n\n| a | b |\n|---|---|\n| 1 | 2 |\n")
 for ext in "html", "htm", "xhtml": put(f"sample.{ext}", "<html><body><h1>Kiwi</h1><p>text</p></body></html>")
-put("sample.torrent", "d8:announce20:http://example.com/a4:infod6:lengthi42e4:name8:kiwi.txt12:piece lengthi16384e6:pieces0:ee")
+GREEN = b"The kiwi is green, and the lime is as well"
+put("sample.torrent", b"d8:announce20:http://example.com/a4:infod6:lengthi42e4:name8:kiwi.txt12:piece lengthi16384e6:pieces20:"
+    + hashlib.sha1(GREEN).digest() + b"ee")
 package("sample.epub", {"mimetype": "application/epub+zip",
     "META-INF/container.xml": '<container><rootfiles><rootfile full-path="b.opf"/></rootfiles></container>',
     "b.opf": '<package xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata><dc:title>Kiwi</dc:title><dc:creator>Ana</dc:creator></metadata><manifest><item id="t" href="t.xhtml"/><item id="n" href="n.xhtml" properties="nav"/></manifest><spine><itemref idref="t"/></spine></package>',

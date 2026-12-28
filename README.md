@@ -39,7 +39,7 @@ Official native plugins for [Ferret](https://github.com/jigonzalez930209/ferret)
 | Programs and Libraries | `official-binary` | `.exe`, `.dll`, `.sys`, `.so`, `.elf`, `.o`, `.a`, `.lib`, `.rlib`, `.wasm`: what they are, what they need and how they are protected |
 | Private Data | `official-redact` | Finds emails, phones, accounts, cards, passwords and hidden details in photos, PDFs, Office and LibreOffice documents and texts, and saves a copy without them |
 | Font Preview | `official-font` | `.ttf`, `.otf`, `.woff`, `.woff2`, with your text, their characters and their styles |
-| Torrent Info | `official-torrent` | `.torrent` |
+| Torrent Info | `official-torrent` | `.torrent`: what it brings, its magnet link, and whether what was downloaded is whole |
 | Comic Books | `official-comic` | `.cbz`, `.cbr`, `.cb7` |
 | Microscope Images | `official-micro` | `.tif`, `.tiff` of 8 to 64 bits, stacks and channels (OME-TIFF, ImageJ), `.lsm`, and Bruker and Veeco atomic force scans (`.spm`, `.000` to `.999`) |
 | Camera RAW | `official-raw` | `.cr2`, `.cr3`, `.nef`, `.arw`, `.dng`, `.orf`, `.rw2`, `.raf` (embedded JPEG) |

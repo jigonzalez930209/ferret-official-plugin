@@ -58,6 +58,7 @@ pub fn run(b: &mut Bench) {
         "official-pim" => pim(b),
         "official-qr" => qr(b),
         "official-redact" => private(b),
+        "official-torrent" => torrent(b),
         "official-transcribe" => transcribe(b),
         // The others only have previews. A new action without its case is told at the end.
         _ => {}
@@ -360,6 +361,24 @@ fn disks(b: &mut Bench) {
         let good = std::fs::read(&file).is_ok_and(|t| t.starts_with(b"The kiwi is green"));
         b.check(good, format!(".{ext}: the file is not taken out"));
     }
+}
+
+fn torrent(b: &mut Bench) {
+    let file = b.sample("sample.torrent", "Kiwi ñ.torrent");
+    let shown = b.act("magnet", &[&file], "");
+    let link = shown.text.unwrap_or_default();
+    b.check(
+        link.starts_with("magnet:?xt=urn:btih:"),
+        format!("the link is {link}"),
+    );
+    let none = b.try_act("check", &[&file], "", "");
+    b.check(none.is_err(), "it checks what is not there");
+    b.write("kiwi.txt", "The kiwi is green, and the lime is as well");
+    let shown = b.act("check", &[&file], "");
+    b.says("the whole file", &shown, "Everything is right");
+    b.write("kiwi.txt", "The kiwi is green, and the lime is as hell");
+    let shown = b.act("check", &[&file], "");
+    b.says("the damaged file", &shown, "Damaged");
 }
 
 fn private(b: &mut Bench) {

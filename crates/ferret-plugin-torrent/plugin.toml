@@ -1,10 +1,27 @@
 api = 2
 id = "official-torrent"
 name = "Torrent Info"
-version = "0.8.1"
-description = "Shows the name, size, trackers and file list of a .torrent file."
+version = "0.12.0"
+description = "Shows what a .torrent brings, gives its magnet link and checks what was downloaded."
 command = ["ferret-plugin-torrent"]
-requires = ["previewers", "blocks"]
+requires = ["previewers", "blocks", "actions"]
 
 [[previewers]]
 extensions = ["torrent"]
+
+[[actions]]
+id = "magnet"
+title = "Magnet Link"
+titles = { es = "Enlace magnet" }
+when = "file"
+extensions = ["torrent"]
+icon = "magnet"
+
+[[actions]]
+id = "check"
+title = "Check What Was Downloaded"
+titles = { es = "Comprobar lo descargado" }
+when = "file"
+extensions = ["torrent"]
+icon = "list-checks"
+timeout_secs = 600

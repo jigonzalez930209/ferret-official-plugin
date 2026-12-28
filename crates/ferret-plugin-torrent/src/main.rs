@@ -1,10 +1,15 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+mod check;
+
 use std::collections::BTreeMap;
 use std::fs::File;
+use std::ops::Range;
 use std::path::Path;
 
-use ferret_plugin_sdk::{PreviewBlock, Response, human_size, read_limited, run_preview_plugin};
+use ferret_plugin_sdk::{PreviewBlock, Response, human_size, read_limited, run_plugin, tr};
+use sha1::{Digest, Sha1};
+use sha2::Sha256;
 
 const MAX_BYTES: u64 = 32 * 1024 * 1024;
 const MAX_FILES: usize = 80;
@@ -13,7 +18,24 @@ const MAX_TRACKERS: usize = 20;
 const MAX_DEPTH: usize = 32;
 
 fn main() {
-    run_preview_plugin(render);
+    run_plugin(&["preview/render", "action/run"], |method, params| {
+        let lang = params.ferret.language.as_str();
+        if method == "preview/render" {
+            return render(params.path.as_deref().ok_or("Missing params.path")?, lang);
+        }
+        let [path] = params.paths.as_slice() else {
+            return Err(tr(lang, "Select only one file", "Selecciona un solo archivo").into());
+        };
+        match params.action.as_str() {
+            "magnet" => Ok(Response {
+                message: Some(tr(lang, "Magnet link", "Enlace magnet").into()),
+                text: Some(Torrent::open(path)?.magnet()),
+                ..Default::default()
+            }),
+            "check" => check::run(path, &params.ferret),
+            other => Err(format!("Unknown action: {other}")),
+        }
+    });
 }
 
 #[derive(Debug)]
@@ -26,61 +48,187 @@ enum Bencode {
 
 type Dict = BTreeMap<Vec<u8>, Bencode>;
 
-fn render(path: &Path, _dark: bool) -> Result<Response, String> {
-    let file = File::open(path).map_err(|e| format!("Cannot read {}: {e}", path.display()))?;
-    let bytes = read_limited(file, MAX_BYTES, "This torrent")?;
-    let (value, _) = parse(&bytes, 0, 0)?;
-    let Bencode::Dict(dict) = value else {
-        return Err("Torrent root is not a dictionary".into());
-    };
-    let info = dict
-        .get(b"info".as_slice())
-        .and_then(as_dict)
-        .ok_or("Torrent has no info section")?;
-    let text = |d: &Dict, key: &[u8]| d.get(key).and_then(as_str).filter(|s| !s.is_empty());
-    let mut blocks = vec![PreviewBlock::heading(
-        1,
-        text(info, b"name").unwrap_or_else(|| "Torrent".into()),
-    )];
+/// A torrent, already read.
+struct Torrent {
+    all: Dict,
+    /// What the hash is made of: its part `info`, as it was written.
+    info: Vec<u8>,
+}
 
-    let mut rows = Vec::new();
-    let mut total = 0u64;
-    let mut count = 0usize;
-    if let Some(Bencode::List(files)) = info.get(b"files".as_slice()) {
-        count = files.len();
-        for file in files.iter().filter_map(as_dict) {
-            let len = size(file);
-            total = total.saturating_add(len);
-            if rows.len() < MAX_FILES {
-                let path = match file.get(b"path".as_slice()) {
-                    Some(Bencode::List(parts)) => {
-                        let parts: Vec<String> = parts.iter().filter_map(as_str).collect();
-                        parts.join("/")
-                    }
-                    _ => String::new(),
-                };
-                rows.push(vec![path, human_size(len)]);
-            }
+struct Piece {
+    path: Vec<String>,
+    len: u64,
+    /// Only there so that the next file starts with a piece.
+    pad: bool,
+}
+
+impl Torrent {
+    fn open(path: &Path) -> Result<Self, String> {
+        let file = File::open(path).map_err(|e| format!("Cannot read {}: {e}", path.display()))?;
+        let bytes = read_limited(file, MAX_BYTES, "This torrent")?;
+        let (value, _) = parse(&bytes, 0, 0)?;
+        let Bencode::Dict(all) = value else {
+            return Err("Torrent root is not a dictionary".into());
+        };
+        let info = part(&bytes, b"info").ok_or("Torrent has no info section")?;
+        let out = Self {
+            info: bytes[info].to_vec(),
+            all,
+        };
+        out.info()?;
+        Ok(out)
+    }
+
+    fn info(&self) -> Result<&Dict, String> {
+        let info = self.all.get(b"info".as_slice()).and_then(as_dict);
+        info.ok_or_else(|| "Torrent has no info section".into())
+    }
+
+    fn name(&self) -> String {
+        let name = self.info().ok().and_then(|i| text(i, b"name"));
+        name.unwrap_or_else(|| "Torrent".into())
+    }
+
+    /// The first version has `pieces`, and the second one a tree of files. Some have both.
+    fn versions(&self) -> (bool, bool) {
+        let has = |key: &[u8]| self.info().is_ok_and(|i| i.contains_key(key));
+        (has(b"pieces"), has(b"file tree"))
+    }
+
+    fn hashes(&self) -> (Option<String>, Option<String>) {
+        let (one, two) = self.versions();
+        (
+            // One that says nothing of its pieces is of the first.
+            (one || !two).then(|| hex(&Sha1::digest(&self.info))),
+            two.then(|| hex(&Sha256::digest(&self.info))),
+        )
+    }
+
+    fn files(&self) -> Vec<Piece> {
+        let Ok(info) = self.info() else {
+            return Vec::new();
+        };
+        if let Some(Bencode::List(files)) = info.get(b"files".as_slice()) {
+            let one = |file: &Dict| Piece {
+                path: match file.get(b"path".as_slice()) {
+                    Some(Bencode::List(parts)) => parts.iter().filter_map(as_str).collect(),
+                    _ => Vec::new(),
+                },
+                len: size(file),
+                pad: text(file, b"attr").is_some_and(|a| a.contains('p')),
+            };
+            return files.iter().filter_map(as_dict).map(one).collect();
         }
-    } else {
-        total = size(info);
-    }
-    blocks.push(PreviewBlock::field("Size", human_size(total)));
-    if count > 0 {
-        blocks.push(PreviewBlock::field("Files", count.to_string()));
+        if info.contains_key(b"length".as_slice()) {
+            return vec![Piece {
+                path: Vec::new(),
+                len: size(info),
+                pad: false,
+            }];
+        }
+        let mut out = Vec::new();
+        if let Some(tree) = info.get(b"file tree".as_slice()).and_then(as_dict) {
+            tree_files(tree, &mut Vec::new(), &mut out);
+        }
+        out
     }
 
-    let mut trackers: Vec<String> = text(&dict, b"announce").into_iter().collect();
-    if let Some(Bencode::List(tiers)) = dict.get(b"announce-list".as_slice()) {
-        for tier in tiers {
-            let Bencode::List(urls) = tier else { continue };
-            for url in urls.iter().filter_map(as_str) {
-                if !trackers.contains(&url) {
-                    trackers.push(url);
+    fn trackers(&self) -> Vec<String> {
+        let mut out: Vec<String> = text(&self.all, b"announce").into_iter().collect();
+        if let Some(Bencode::List(tiers)) = self.all.get(b"announce-list".as_slice()) {
+            for tier in tiers {
+                let Bencode::List(urls) = tier else { continue };
+                for url in urls.iter().filter_map(as_str) {
+                    if !url.is_empty() && !out.contains(&url) {
+                        out.push(url);
+                    }
                 }
             }
         }
+        out
     }
+
+    fn magnet(&self) -> String {
+        let (one, two) = self.hashes();
+        let mut ids = Vec::new();
+        ids.extend(one.map(|h| format!("xt=urn:btih:{h}")));
+        // `1220`: SHA-256, of 32 bytes.
+        ids.extend(two.map(|h| format!("xt=urn:btmh:1220{h}")));
+        ids.push(format!("dn={}", escaped(&self.name())));
+        ids.extend(self.trackers().iter().map(|t| format!("tr={}", escaped(t))));
+        format!("magnet:?{}", ids.join("&"))
+    }
+}
+
+fn tree_files(tree: &Dict, path: &mut Vec<String>, out: &mut Vec<Piece>) {
+    for (name, inside) in tree {
+        let Some(inside) = as_dict(inside) else {
+            continue;
+        };
+        if name.is_empty() {
+            out.push(Piece {
+                path: path.clone(),
+                len: size(inside),
+                pad: false,
+            });
+            continue;
+        }
+        path.push(String::from_utf8_lossy(name).into_owned());
+        tree_files(inside, path, out);
+        path.pop();
+    }
+}
+
+fn text(d: &Dict, key: &[u8]) -> Option<String> {
+    d.get(key).and_then(as_str).filter(|s| !s.is_empty())
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn escaped(text: &str) -> String {
+    let one = |b: u8| match b {
+        b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
+            char::from(b).to_string()
+        }
+        _ => format!("%{b:02X}"),
+    };
+    text.bytes().map(one).collect()
+}
+
+/// Where the value of a key of the root is.
+fn part(data: &[u8], wanted: &[u8]) -> Option<Range<usize>> {
+    let mut at = 1;
+    while data.get(at).is_some_and(|b| *b != b'e') {
+        let (key, start) = parse(data, at, 1).ok()?;
+        let (_, end) = parse(data, start, 1).ok()?;
+        if matches!(key, Bencode::Bytes(k) if k == wanted) {
+            return data.get(start..end).map(|_| start..end);
+        }
+        at = end;
+    }
+    None
+}
+
+fn render(path: &Path, lang: &str) -> Result<Response, String> {
+    let torrent = Torrent::open(path)?;
+    let info = torrent.info()?;
+    let files = torrent.files();
+    let files: Vec<&Piece> = files.iter().filter(|f| !f.pad).collect();
+    let total = files.iter().fold(0u64, |n, f| n.saturating_add(f.len));
+    let mut blocks = vec![
+        PreviewBlock::heading(1, torrent.name()),
+        PreviewBlock::field(tr(lang, "Size", "Tamaño"), human_size(total)),
+    ];
+    let several = files.iter().any(|f| !f.path.is_empty());
+    if several {
+        blocks.push(PreviewBlock::field(
+            tr(lang, "Files", "Archivos"),
+            files.len().to_string(),
+        ));
+    }
+    let trackers = torrent.trackers();
     match trackers.as_slice() {
         [] => {}
         [one] => blocks.push(PreviewBlock::field("Tracker", one)),
@@ -92,23 +240,51 @@ fn render(path: &Path, _dark: bool) -> Result<Response, String> {
             ));
         }
     }
-    if let Some(comment) = text(&dict, b"comment") {
-        blocks.push(PreviewBlock::field("Comment", comment));
-    }
-    if let Some(by) = text(&dict, b"created by") {
-        blocks.push(PreviewBlock::field("Created by", by));
+    for (key, name) in [
+        (&b"comment"[..], tr(lang, "Comment", "Comentario")),
+        (b"created by", tr(lang, "Created by", "Creado con")),
+    ] {
+        if let Some(said) = text(&torrent.all, key) {
+            blocks.push(PreviewBlock::field(name, said));
+        }
     }
     if info.get(b"private".as_slice()).and_then(as_int) == Some(1) {
-        blocks.push(PreviewBlock::text("Private torrent"));
+        blocks.push(PreviewBlock::field(
+            tr(lang, "Private", "Privado"),
+            tr(
+                lang,
+                "Only with the people of its tracker",
+                "Solo con la gente de su tracker",
+            ),
+        ));
     }
-    if !rows.is_empty() {
+    let (one, two) = torrent.hashes();
+    for (name, hash) in [("Hash", one), ("Hash v2", two)] {
+        if let Some(hash) = hash {
+            blocks.push(PreviewBlock::field(name, hash));
+        }
+    }
+    if several {
+        let rows: Vec<_> = files
+            .iter()
+            .take(MAX_FILES)
+            .map(|f| vec![f.path.join("/"), human_size(f.len)])
+            .collect();
         blocks.push(PreviewBlock::Table {
-            title: Some(if count > rows.len() {
-                format!("First {} files", rows.len())
+            title: Some(if files.len() > rows.len() {
+                format!(
+                    "{} {} {}",
+                    tr(lang, "First", "Primeros"),
+                    rows.len(),
+                    tr(lang, "files", "archivos")
+                )
             } else {
-                "Files".into()
+                tr(lang, "Files", "Archivos").into()
             }),
-            headers: vec!["Path".into(), "Size".into()],
+            headers: vec![
+                tr(lang, "Path", "Ruta").into(),
+                tr(lang, "Size", "Tamaño").into(),
+            ],
             rows,
         });
     }
@@ -222,7 +398,7 @@ mod tests {
             b"d8:announce16:http://t.example4:infod6:lengthi42e4:name8:file.txtee",
         )
         .unwrap();
-        let resp = render(&path, false).unwrap();
+        let resp = render(&path, "en").unwrap();
         assert!(
             matches!(&resp.blocks[0], PreviewBlock::Heading { text, .. } if text == "file.txt")
         );
@@ -239,9 +415,26 @@ mod tests {
               d6:lengthi1024e4:pathl1:a1:beed6:lengthi-5e4:pathl1:ceee4:name1:nee",
         )
         .unwrap();
-        let out = format!("{:?}", render(&path, false).unwrap().blocks);
+        let out = format!("{:?}", render(&path, "en").unwrap().blocks);
         assert!(out.contains("a/b") && out.contains("1.0 KB"), "{out}");
         assert!(out.contains("u:1") && out.contains("u:2"), "{out}");
+    }
+
+    #[test]
+    fn the_magnet_has_the_hash_that_others_say() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.torrent");
+        let info = b"d6:lengthi42e4:name11:kiwi \xc3\xb1.txt12:piece lengthi16384e6:pieces0:e";
+        fs::write(
+            &path,
+            [&b"d8:announce9:udp://x:14:info"[..], info, b"e"].concat(),
+        )
+        .unwrap();
+        let hash = hex(&Sha1::digest(info));
+        assert_eq!(
+            Torrent::open(&path).unwrap().magnet(),
+            format!("magnet:?xt=urn:btih:{hash}&dn=kiwi%20%C3%B1.txt&tr=udp%3A%2F%2Fx%3A1")
+        );
     }
 
     #[test]
