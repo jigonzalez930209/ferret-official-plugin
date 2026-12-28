@@ -1,0 +1,2 @@
+# The samples are the same bytes on every system: another end of line breaks a signature.
+fixtures/** -text
