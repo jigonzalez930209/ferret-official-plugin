@@ -33,6 +33,11 @@ fn server(ollama: bool, answers: &[&str]) -> (u16, Arc<Mutex<Vec<String>>>) {
             let path = head.split(' ').nth(1).unwrap().to_owned();
             let (status, reply) = match (path.as_str(), ollama) {
                 ("/api/tags", true) => (200, r#"{"models":[{"name":"nomic-embed-text"},{"name":"big:cloud"},{"name":"far","remote_host":"https://ollama.com"},{"name":"kiwi:4b","details":{"parameter_size":"4B"}},{"name":"pera:8b"}]}"#.into()),
+                ("/api/show", true) => {
+                    let sees = body.contains("kiwi:4b");
+                    let can = if sees { r#"["completion","vision"]"# } else { r#"["completion"]"# };
+                    (200, format!(r#"{{"capabilities":{can}}}"#))
+                }
                 ("/api/ps", true) => (200, r#"{"models":[{"name":"pera:8b"}]}"#.into()),
                 ("/v1/models", false) => (200, r#"{"data":[{"id":"uva"}]}"#.into()),
                 ("/api/chat", true) | ("/v1/chat/completions", false) => {
@@ -65,9 +70,13 @@ fn server(ollama: bool, answers: &[&str]) -> (u16, Arc<Mutex<Vec<String>>>) {
 }
 
 fn act(port: u16, action: &str, path: &Path, input: &str) -> Result<Response, String> {
+    act_on(port, action, &[path.into()], input)
+}
+
+fn act_on(port: u16, action: &str, paths: &[PathBuf], input: &str) -> Result<Response, String> {
     let params = Params {
         action: action.into(),
-        paths: vec![path.into()],
+        paths: paths.to_vec(),
         input: Some(input.into()),
         ferret: Host {
             language: "es".into(),
@@ -175,4 +184,126 @@ fn without_a_model_it_says_how_to_get_one() {
         .port();
     let r = act(free, "summary", Path::new("/x.txt"), "").unwrap();
     assert!(format!("{:?}", r.blocks).contains("ollama pull"));
+}
+
+fn picture(folder: &Path) -> PathBuf {
+    let path = folder.join("IMG_1.png");
+    image::RgbImage::from_pixel(3000, 40, image::Rgb([90, 140, 40]))
+        .save(&path)
+        .unwrap();
+    path
+}
+
+#[test]
+fn pictures_go_to_a_model_that_sees() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = picture(dir.path());
+    let (port, asked) = server(true, &["Un prado", r#"{"name":"Prado verde"}"#, "Verde"]);
+    let r = act(port, "describe", &path, "").unwrap();
+    let shown = format!("{:?}", r.blocks);
+    // The one in the memory does not see.
+    assert!(shown.contains("Un prado") && shown.contains("kiwi:4b (Ollama)"));
+    let r = act(port, "names", &path, "").unwrap();
+    assert_eq!(r.changes[0].to, dir.path().join("Prado verde.png"));
+    let r = act(port, "ask", &path, "¿De qué color es?").unwrap();
+    assert!(format!("{:?}", r.blocks).contains("Verde"));
+    let asked = asked.lock().unwrap();
+    let body: serde_json::Value = serde_json::from_str(&asked[0]).unwrap();
+    use base64::Engine as _;
+    let sent = body["messages"][1]["images"][0].as_str().unwrap();
+    let sent = base64::engine::general_purpose::STANDARD
+        .decode(sent)
+        .unwrap();
+    assert_eq!(image::load_from_memory(&sent).unwrap().width(), 1280);
+
+    let (port, asked) = server(false, &["Un prado"]);
+    act(port, "describe", &path, "").unwrap();
+    let asked = asked.lock().unwrap();
+    assert!(
+        asked[0].contains("data:image/jpeg;base64,/9j/"),
+        "as the others want it"
+    );
+}
+
+#[test]
+fn several_documents_have_one_answer() {
+    let dir = tempfile::tempdir().unwrap();
+    let inside = dir.path().join("más");
+    std::fs::create_dir(&inside).unwrap();
+    let write = |path: PathBuf, text: String| std::fs::write(path, text).unwrap();
+    write(
+        dir.path().join("luz.txt"),
+        "La factura de la luz es de 40 euros".into(),
+    );
+    write(
+        inside.join("agua.txt"),
+        "La factura del agua es de 15 euros".into(),
+    );
+    write(
+        dir.path().join(".oculto.txt"),
+        "La clave es 1234 y más".into(),
+    );
+    write(dir.path().join("programa.bin"), "no".into());
+    let (port, asked) = server(false, &["55 euros (luz.txt, agua.txt)", "Los perros"]);
+    let r = act(port, "ask-folder", dir.path(), "¿Cuánto pago?").unwrap();
+    let shown = format!("{:?}", r.blocks);
+    assert!(
+        shown.contains("55 euros") && shown.contains("(2 / 2)"),
+        "{shown}"
+    );
+    let first = asked.lock().unwrap()[0].clone();
+    assert!(
+        first.contains("agua.txt") && !first.contains("1234"),
+        "{first}"
+    );
+
+    // When all do not fit, what speaks of it does.
+    let mut files = Vec::new();
+    for i in 0..30 {
+        let path = dir.path().join(format!("n{i}.txt"));
+        let what = if i == 20 {
+            "El perro ladra a las ocho.\n"
+        } else {
+            ""
+        };
+        write(
+            path.clone(),
+            format!("{}{what}", "Relleno de otra cosa.\n".repeat(60)),
+        );
+        files.push(path);
+    }
+    let r = act_on(port, "ask", &files, "¿Cuándo ladra el perro?").unwrap();
+    assert!(format!("{:?}", r.blocks).contains("solo se han leído las partes"));
+    let second = asked.lock().unwrap()[1].clone();
+    assert!(second.contains("n20.txt") && second.contains("a las ocho"));
+}
+
+#[test]
+fn data_of_many_documents_go_to_a_table() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut files = Vec::new();
+    for name in ["a", "b", "c"] {
+        let path = dir.path().join(format!("{name}.txt"));
+        std::fs::write(&path, format!("Factura {name} de la empresa Kiwi")).unwrap();
+        files.push(path);
+    }
+    let (port, _) = server(
+        false,
+        &[
+            r#"{"field_1":"Kiwi","field_2":"12.50"}"#,
+            r#"{"field_1":"Lima","field_2":null}"#,
+            r#"{"field_1":null,"field_2":null}"#,
+        ],
+    );
+    let r = act_on(port, "table", &files, "empresa, total").unwrap();
+    let PreviewBlock::Table { headers, rows, .. } = &r.blocks[0] else {
+        panic!("{r:?}");
+    };
+    assert_eq!(headers, &["Archivo", "empresa", "total"]);
+    assert_eq!(rows[0], ["a.txt", "Kiwi", "12.50"]);
+    assert_eq!(rows[1], ["b.txt", "Lima", "—"]);
+    assert!(format!("{:?}", r.blocks[1]).contains("c.txt: no dice nada de eso"));
+    let saved = std::fs::read(dir.path().join("Datos sacados.xlsx")).unwrap();
+    assert!(saved.starts_with(b"PK"));
+    assert!(act_on(port, "table", &files, " ").is_err());
 }

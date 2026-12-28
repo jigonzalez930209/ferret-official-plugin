@@ -3,6 +3,8 @@
 use std::io::{BufRead, BufReader};
 use std::time::Duration;
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use ferret_plugin_sdk::{Host, data_dir, tr};
 use serde_json::{Value, json};
 
@@ -26,6 +28,22 @@ pub struct Model {
     ollama: bool,
     /// Already in the memory.
     loaded: bool,
+}
+
+/// What is asked, with a picture as a JPEG when it is about one.
+#[derive(Clone, Copy)]
+pub struct Asked<'a> {
+    pub text: &'a str,
+    pub picture: Option<&'a [u8]>,
+}
+
+impl<'a> From<&'a String> for Asked<'a> {
+    fn from(text: &'a String) -> Self {
+        Self {
+            text,
+            picture: None,
+        }
+    }
 }
 
 /// What it is busy with: a file, and which part of how many.
@@ -123,6 +141,15 @@ pub fn preferred(all: &[Model]) -> Option<&Model> {
         .or(all.first())
 }
 
+/// The one to look at pictures: the preferred one if it can, or another that does.
+pub fn that_sees<'a>(all: &'a [Model], first: &'a Model) -> Option<&'a Model> {
+    // The others do not tell it: they answer with an error when they cannot.
+    if first.sees() != Some(false) {
+        return Some(first);
+    }
+    all.iter().find(|m| m.sees() == Some(true))
+}
+
 pub fn remember(model: &Model) {
     if let Ok(folder) = data_dir() {
         let _ = std::fs::write(folder.join("model"), model.id());
@@ -147,20 +174,46 @@ impl Model {
         ROOM
     }
 
+    /// Whether it can look at pictures. Only Ollama tells it.
+    fn sees(&self) -> Option<bool> {
+        if !self.ollama {
+            return None;
+        }
+        let answer = agent()
+            .post(format!("http://127.0.0.1:{}/api/show", self.port))
+            .config()
+            .timeout_global(Some(Duration::from_secs(5)))
+            .build()
+            .send(json!({ "model": self.name }).to_string());
+        let mut answer = answer.ok().filter(|a| a.status() == 200)?;
+        let about: Value = serde_json::from_reader(answer.body_mut().as_reader()).ok()?;
+        let can = about["capabilities"].as_array()?;
+        Some(can.iter().any(|c| c == "vision"))
+    }
+
     /// What it writes. `shape` is the JSON that it must give, if it has to.
     pub fn write(
         &self,
         rules: &str,
-        what: &str,
+        what: Asked,
         shape: Option<&Value>,
         host: &Host,
         step: &Step,
     ) -> Result<String, String> {
         let lang = host.language.as_str();
-        let messages = json!([
-            { "role": "system", "content": rules },
-            { "role": "user", "content": what },
-        ]);
+        let packed = what.picture.map(|p| STANDARD.encode(p));
+        let user = match packed {
+            None => json!({ "role": "user", "content": what.text }),
+            Some(p) if self.ollama => {
+                json!({ "role": "user", "content": what.text, "images": [p] })
+            }
+            Some(p) => json!({ "role": "user", "content": [
+                { "type": "text", "text": what.text },
+                { "type": "image_url",
+                  "image_url": { "url": format!("data:image/jpeg;base64,{p}") } },
+            ]}),
+        };
+        let messages = json!([{ "role": "system", "content": rules }, user]);
         let (path, body) = if self.ollama {
             let mut body = json!({
                 "model": self.name, "messages": messages, "stream": true, "think": false,

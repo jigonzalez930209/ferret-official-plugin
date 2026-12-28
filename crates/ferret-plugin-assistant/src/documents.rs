@@ -1,6 +1,6 @@
 //! The text of a document, and the pieces of it that fit in the head of a model.
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use ferret_plugin_sdk::{PreviewBlock, StyledSpan, tr};
 use ferret_plugin_text::{Content, read};
@@ -66,45 +66,105 @@ impl Document {
     }
 
     /// What of it speaks of the question, in its order, and whether that is all of it.
+    #[cfg(test)]
     pub fn about(&self, question: &str, room: usize) -> (String, bool) {
-        if self.text.len() <= room {
-            return (self.text.clone(), true);
-        }
-        let asked = words(question);
-        let pieces = self.pieces((room / 6).max(200));
-        let found: Vec<BTreeSet<String>> = pieces.iter().map(|p| words(p)).collect();
-        // A word that is everywhere says little of where to look.
-        let weight = |word: &String| {
-            let times = found.iter().filter(|f| f.contains(word)).count();
-            (pieces.len() as f64 / (times as f64 + 0.5)).ln().max(0.0)
-        };
-        let weights: Vec<_> = asked.iter().map(|w| (w, weight(w))).collect();
-        let mut best: Vec<(usize, f64)> = found
-            .iter()
-            .map(|f| {
-                weights
-                    .iter()
-                    .filter(|(w, _)| f.contains(*w))
-                    .map(|(_, n)| n)
-                    .sum()
-            })
-            .enumerate()
-            .collect();
+        let (mut found, whole) = about(std::slice::from_ref(self), question, room);
+        (found.pop().map(|f| f.1).unwrap_or_default(), whole)
+    }
+}
+
+/// What of some documents speaks of the question: the number of each and its text, in their
+/// order, and whether that is all of them.
+pub fn about(docs: &[Document], question: &str, room: usize) -> (Vec<(usize, String)>, bool) {
+    if docs.iter().map(|d| d.text.len()).sum::<usize>() <= room {
+        let all = docs.iter().map(|d| d.text.clone()).enumerate();
+        return (all.collect(), true);
+    }
+    let asked = words(question);
+    // Of one, some long pieces; of many, more and shorter, to have something of each.
+    let size = if docs.len() == 1 { room / 6 } else { room / 12 };
+    let mut pieces: Vec<(usize, String)> = Vec::new();
+    for (n, doc) in docs.iter().enumerate() {
+        pieces.extend(doc.pieces(size.max(200)).into_iter().map(|p| (n, p)));
+    }
+    let found: Vec<BTreeSet<String>> = pieces.iter().map(|p| words(&p.1)).collect();
+    // A word that is everywhere says little of where to look.
+    let weight = |word: &String| {
+        let times = found.iter().filter(|f| f.contains(word)).count();
+        (pieces.len() as f64 / (times as f64 + 0.5)).ln().max(0.0)
+    };
+    let weights: Vec<_> = asked.iter().map(|w| (w, weight(w))).collect();
+    let score = |f: &BTreeSet<String>| {
+        let own = weights.iter().filter(|(w, _)| f.contains(*w));
+        own.map(|(_, n)| n).sum::<f64>()
+    };
+    let mut best: Vec<(usize, f64)> = found.iter().map(score).enumerate().collect();
+    if docs.len() == 1 {
         // The first one, which says what the document is, always goes.
         best[0].1 = f64::INFINITY;
-        best.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-        let mut taken: Vec<usize> = Vec::new();
-        let mut length = 0;
-        for (i, _) in best {
-            if length + pieces[i].len() <= room {
-                length += pieces[i].len();
-                taken.push(i);
+    }
+    best.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    let mut taken: Vec<usize> = Vec::new();
+    let mut length = 0;
+    for (i, _) in best {
+        if length + pieces[i].1.len() <= room {
+            length += pieces[i].1.len();
+            taken.push(i);
+        }
+    }
+    taken.sort_unstable();
+    let mut out: Vec<(usize, String)> = Vec::new();
+    for i in taken {
+        let (doc, text) = &pieces[i];
+        match out.last_mut() {
+            Some((last, all)) if last == doc => {
+                all.push_str("\n[…]\n");
+                all.push_str(text);
+            }
+            _ => out.push((*doc, text.clone())),
+        }
+    }
+    (out, false)
+}
+
+/// Those that are read of a folder.
+const MANY: usize = 200;
+const KINDS: [&str; 17] = [
+    "txt", "md", "markdown", "log", "csv", "json", "xml", "html", "pdf", "docx", "odt", "pptx",
+    "odp", "xlsx", "xls", "ods", "srt",
+];
+
+/// The documents of a folder and of those inside it, and whether there are more.
+pub fn inside(folder: &Path) -> (Vec<PathBuf>, bool) {
+    let (mut out, mut left) = (Vec::new(), vec![(folder.to_owned(), 0)]);
+    while let Some((folder, depth)) = left.pop() {
+        let entries = std::fs::read_dir(folder).into_iter().flatten().flatten();
+        let mut entries: Vec<PathBuf> = entries.map(|e| e.path()).collect();
+        entries.sort();
+        for path in entries {
+            let hidden = path
+                .file_name()
+                .is_some_and(|n| n.to_string_lossy().starts_with('.'));
+            // A link could go round in circles, or out of the folder.
+            if hidden || path.is_symlink() {
+                continue;
+            }
+            if path.is_dir() {
+                if depth < 5 {
+                    left.push((path, depth + 1));
+                }
+                continue;
+            }
+            let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+            if KINDS.iter().any(|k| k.eq_ignore_ascii_case(ext)) {
+                if out.len() == MANY {
+                    return (out, true);
+                }
+                out.push(path);
             }
         }
-        taken.sort_unstable();
-        let parts: Vec<_> = taken.iter().map(|i| pieces[*i].as_str()).collect();
-        (parts.join("\n[…]\n"), false)
     }
+    (out, false)
 }
 
 /// What a web page says.
