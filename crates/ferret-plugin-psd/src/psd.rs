@@ -5,16 +5,25 @@ use image::{DynamicImage, RgbaImage};
 use crate::bytes::Reader;
 use crate::{Flat, MAX_PIXELS};
 
-struct Header {
-    big: bool,
+pub struct Header {
+    pub big: bool,
     channels: usize,
-    width: u32,
-    height: u32,
-    depth: u16,
-    mode: u16,
+    pub width: u32,
+    pub height: u32,
+    pub depth: u16,
+    pub mode: u16,
 }
 
-pub fn flatten(data: &[u8]) -> Result<Flat, String> {
+/// The parts of the file, up to its merged picture.
+pub struct Parts<'a> {
+    pub head: Header,
+    palette: &'a [u8],
+    resources: &'a [u8],
+    pub layers: &'a [u8],
+    rest: Reader<'a>,
+}
+
+pub fn parts(data: &[u8]) -> Result<Parts<'_>, String> {
     let mut r = Reader::at(data, 4);
     let version = r.u16()?;
     r.take(6)?;
@@ -32,6 +41,23 @@ pub fn flatten(data: &[u8]) -> Result<Flat, String> {
     let resources = r.take(len)?;
     let len = r.size(head.big)?;
     let layers = r.take(len)?;
+    Ok(Parts {
+        head,
+        palette,
+        resources,
+        layers,
+        rest: r,
+    })
+}
+
+pub fn flatten(data: &[u8]) -> Result<Flat, String> {
+    let Parts {
+        head,
+        palette,
+        resources,
+        layers,
+        rest: mut r,
+    } = parts(data)?;
     let (count, transparent) = layer_count(layers, head.big);
 
     let merged = if u64::from(head.width) * u64::from(head.height) > MAX_PIXELS {
@@ -59,24 +85,29 @@ pub fn flatten(data: &[u8]) -> Result<Flat, String> {
 /// Number of layers, and whether the merged picture's extra channel is transparency
 /// (a negative count) rather than a saved selection.
 fn layer_count(section: &[u8], big: bool) -> (usize, bool) {
+    let Some(mut r) = layer_info(section, big) else {
+        return (0, false);
+    };
+    let n = r.u16().unwrap_or(0) as i16;
+    (usize::from(n.unsigned_abs()), n < 0)
+}
+
+/// Where the layers are described, from their count on.
+pub fn layer_info(section: &[u8], big: bool) -> Option<Reader<'_>> {
     let mut r = Reader::at(section, 0);
     match r.size(big) {
-        Ok(len) if len > 0 => {
-            let n = r.u16().unwrap_or(0) as i16;
-            (usize::from(n.unsigned_abs()), n < 0)
-        }
+        Ok(len) if len > 0 => Some(r),
         // 16 and 32-bit files keep their layers in a tagged block instead.
         _ => {
             for tag in [b"Lr16", b"Lr32", b"Layr"] {
                 if let Some(at) = section.windows(4).position(|w| w == tag) {
                     let mut r = Reader::at(section, at + 4);
                     if r.size(big).is_ok_and(|len| len > 0) {
-                        let n = r.u16().unwrap_or(0) as i16;
-                        return (usize::from(n.unsigned_abs()), n < 0);
+                        return Some(r);
                     }
                 }
             }
-            (0, false)
+            None
         }
     }
 }
@@ -189,7 +220,7 @@ fn merged(
     Ok(img)
 }
 
-fn to_8_bit(line: &[u8], depth: u16, out: &mut [u8]) {
+pub fn to_8_bit(line: &[u8], depth: u16, out: &mut [u8]) {
     match depth {
         // A set bit is black.
         1 => {
@@ -227,7 +258,7 @@ pub fn linear_to_8_bit(v: f32) -> u8 {
 }
 
 /// PackBits; the result is always `len` bytes.
-fn unpack_bits(mut src: &[u8], len: usize, out: &mut Vec<u8>) {
+pub fn unpack_bits(mut src: &[u8], len: usize, out: &mut Vec<u8>) {
     out.clear();
     while let [op, rest @ ..] = src {
         src = rest;

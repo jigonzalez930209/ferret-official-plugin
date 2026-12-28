@@ -1,10 +1,29 @@
 api = 2
 id = "official-sqlite"
 name = "SQLite Databases"
-version = "0.8.1"
-description = "Shows tables, schema and a sample of rows from a SQLite database."
+version = "0.11.0"
+description = "Looks inside a SQLite database: all the rows of each table, to sort, to search and to save as Excel or CSV."
 command = ["ferret-plugin-sqlite"]
-requires = ["previewers", "blocks"]
+requires = ["previewers", "blocks", "actions"]
+permissions = ["write"]
 
 [[previewers]]
 extensions = ["sqlite", "sqlite3", "db"]
+
+[[actions]]
+id = "xlsx"
+title = "Save as Excel"
+titles = { es = "Guardar como Excel" }
+when = "file"
+extensions = ["sqlite", "sqlite3", "db"]
+icon = "sheet"
+timeout_secs = 300
+
+[[actions]]
+id = "csv"
+title = "Save as CSV"
+titles = { es = "Guardar como CSV" }
+when = "file"
+extensions = ["sqlite", "sqlite3", "db"]
+icon = "file-text"
+timeout_secs = 300

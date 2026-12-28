@@ -10,7 +10,9 @@ ferret-plugin-sdk.workspace = true
 base64 = "0.22"
 gltf = { version = "1.4", default-features = false, features = ["utils", "names"] }
 image = { workspace = true, features = ["jpeg", "webp", "bmp", "tga"] }
-quick-xml = "0.38"
+oxideav-step = { version = "0.0.8", default-features = false }
+quick-xml = "0.41"
+serde_json.workspace = true
 zip.workspace = true
 
 [dev-dependencies]

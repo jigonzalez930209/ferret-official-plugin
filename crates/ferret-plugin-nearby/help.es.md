@@ -1,31 +1,42 @@
-# Enviar a un dispositivo cercano
+# Dispositivos cercanos
 
-Envía archivos y carpetas a un móvil o a otro ordenador de la misma red, sin cables y sin internet.
+Envía archivos a un móvil o a otro ordenador de la misma red, y los recibe, sin cables y sin internet.
 
 ## Primeros pasos
 
-1. En el otro dispositivo, instala [LocalSend](https://localsend.org) y ábrelo. Es gratuito, para Android, iPhone, Windows, macOS y Linux.
-2. Conecta los dos a la misma red.
-3. En Ferret, haz clic derecho en lo que quieras enviar y elige **Enviar a un dispositivo cercano…**
-4. Pulsa **Enviar** junto al dispositivo, y acepta en el otro.
+Con un móvil que no tiene nada instalado:
 
-## Qué ves
+1. Activa **Recibir archivos**: en **Ajustes › Complementos**, o escribiendo su nombre en la paleta de comandos.
+2. Haz clic derecho en los archivos que quieras llevarte, o en un espacio vacío, y elige **Móvil con un código QR…**
+3. Lee el código con la cámara del móvil.
 
-- Los dispositivos que contestan, con su dirección.
-- Mientras envía, cuánto lleva, con un botón **Cancelar**.
-- **Por su dirección…**, para uno que no aparece. LocalSend muestra su dirección con el botón (i).
-- **Enviar con su PIN**, si el otro dispositivo pide uno.
+En él se abre una página para llevarte esos archivos, y para enviar fotos o archivos a este ordenador.
+
+## Con LocalSend
+
+[LocalSend](https://localsend.org) es gratuito, para Android, iPhone, Windows, macOS y Linux. Va cifrado.
+
+- **Para enviar**: abre LocalSend en el otro dispositivo, haz clic derecho en los archivos en Ferret y elige **Enviar a un dispositivo cercano…** Pulsa **Enviar** junto al dispositivo, y acepta en el otro.
+- **Para recibir**: activa **Recibir archivos**. Este ordenador aparece en el LocalSend de los demás.
+
+## Al recibir
+
+- **Te pregunta cada vez**: quién es, qué envía y cuánto ocupa. No se guarda nada hasta que aceptas.
+- Los archivos van a **Descargas**. Ninguno se reemplaza: un nombre repetido lleva un número.
+- Está apagado hasta que lo activas. Mientras está activo se ve en la barra de abajo, con un botón para pararlo.
 
 ## Si no aparece ningún dispositivo
 
 - LocalSend tiene que estar abierto y en pantalla: los móviles duermen lo que está en segundo plano.
 - Algunas redes de invitados o de oficina no dejan que los dispositivos se vean entre sí.
-- Si el otro es un ordenador, su cortafuegos tiene que dejar entrar a LocalSend (puerto 53317).
+- Un cortafuegos puede parar lo que entra. Deja pasar a Ferret, o al puerto 53317, en las redes privadas.
+- **Por su dirección…** es para uno que no aparece. LocalSend muestra su dirección con el botón (i).
+- **Enviar con su PIN**, si el otro dispositivo pide uno.
 
 ## Conviene saber
 
-- **Solo envía.** Para recibir en este ordenador, usa el propio LocalSend.
-- Lo que envías va cifrado, y solo al dispositivo que elegiste: si otro ocupa su dirección, no se envía nada. Si un dispositivo tiene el cifrado apagado, se indica.
-- Los otros dispositivos ven el nombre de este ordenador, igual que con LocalSend.
-- Las carpetas van con lo que tienen dentro. Algunas versiones de LocalSend juntan todos sus archivos. Los enlaces no se envían.
-- Si cancelas, cierra también la petición en el otro dispositivo, o dirá que está ocupado.
+- La página del código QR va **sin cifrar**, porque los navegadores no se fían de un ordenador de casa. Solo puede abrirla quien tenga el código, durante una hora o hasta que hagas otro. En una red ajena, usa LocalSend.
+- Con LocalSend, lo que envías va solo al dispositivo que elegiste: si otro ocupa su dirección, no se envía nada.
+- Los demás ven el nombre de este ordenador.
+- Las carpetas van con lo que tienen dentro. Los enlaces no se envían.
+- Para recibir hace falta Ferret 0.33 o más nuevo. Para ver el dibujo del código, el 0.35; antes, te da la dirección para escribirla.

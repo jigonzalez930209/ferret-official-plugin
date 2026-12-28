@@ -34,7 +34,7 @@ struct Sample {
     linear: bool,
 }
 
-struct Image<'a> {
+pub struct Image<'a> {
     data: &'a [u8],
     /// File positions take 8 bytes (version 11 and later).
     wide: bool,
@@ -43,16 +43,17 @@ struct Image<'a> {
     palette: Vec<[u8; 3]>,
 }
 
-struct Layer {
+pub struct Layer {
+    pub name: String,
     kind: u32,
-    width: usize,
-    height: usize,
-    x: i64,
-    y: i64,
+    pub width: usize,
+    pub height: usize,
+    pub x: i64,
+    pub y: i64,
     opacity: u32,
-    visible: bool,
-    group: bool,
-    path: Vec<u32>,
+    pub visible: bool,
+    pub group: bool,
+    pub path: Vec<u32>,
     normal: bool,
     pixels: usize,
     mask: usize,
@@ -82,7 +83,27 @@ fn number(props: &Props<'_>, id: u32) -> Option<u32> {
     Some(u32::from_be_bytes(*body))
 }
 
-pub fn flatten(data: &[u8]) -> Result<Flat, String> {
+pub struct Open<'a> {
+    pub size: (u32, u32),
+    pub image: Image<'a>,
+    /// The first one is on top.
+    pub layers: Vec<Layer>,
+}
+
+impl Open<'_> {
+    /// One layer alone, as if it were visible.
+    pub fn draw(&self, place: usize) -> Result<RgbaImage, String> {
+        let layer = self.layers.get(place).ok_or("This layer is not there")?;
+        if (layer.width as u64).saturating_mul(layer.height as u64) > MAX_PIXELS {
+            return Err("A layer is too big to preview".into());
+        }
+        let mut out = RgbaImage::new(layer.width as u32, layer.height as u32);
+        self.image.draw(layer, (0, 0), 255, &mut out)?;
+        Ok(out)
+    }
+}
+
+pub fn open(data: &[u8]) -> Result<Open<'_>, String> {
     let mut r = Reader::at(data, 9);
     let tag = r.take(5)?;
     let version: u32 = match tag {
@@ -130,6 +151,19 @@ pub fn flatten(data: &[u8]) -> Result<Flat, String> {
         }
         layers.push(layer);
     }
+    Ok(Open {
+        size: (width, height),
+        image: img,
+        layers,
+    })
+}
+
+pub fn flatten(data: &[u8]) -> Result<Flat, String> {
+    let Open {
+        size: (width, height),
+        image: img,
+        layers,
+    } = open(data)?;
     let mut canvas = RgbaImage::new(width, height);
     let mut other_modes = false;
     // The first layer is the top one.
@@ -145,7 +179,7 @@ pub fn flatten(data: &[u8]) -> Result<Flat, String> {
         }
         if visible && opacity > 0 {
             other_modes |= !layer.normal;
-            img.draw(layer, opacity, &mut canvas)?;
+            img.draw(layer, (layer.x, layer.y), opacity, &mut canvas)?;
         }
     }
     Ok(Flat {
@@ -236,7 +270,8 @@ impl Image<'_> {
         let mut r = Reader::at(self.data, at);
         let (width, height, kind) = (r.size(false)?, r.size(false)?, r.u32()?);
         let name = r.size(false)?;
-        r.take(name)?;
+        let name = String::from_utf8_lossy(r.take(name)?);
+        let name = name.trim_end_matches('\0').to_owned();
         let p = props(&mut r)?;
         let offset = |i: usize| {
             let b = prop(&p, PROP_OFFSETS)?.get(i..)?.first_chunk::<4>()?;
@@ -245,6 +280,7 @@ impl Image<'_> {
         let pixels = r.size(self.wide)?;
         let mask = r.size(self.wide)?;
         Ok(Layer {
+            name,
             kind,
             width,
             height,
@@ -271,7 +307,13 @@ impl Image<'_> {
         })
     }
 
-    fn draw(&self, layer: &Layer, opacity: u32, canvas: &mut RgbaImage) -> Result<(), String> {
+    fn draw(
+        &self,
+        layer: &Layer,
+        (left, top): (i64, i64),
+        opacity: u32,
+        canvas: &mut RgbaImage,
+    ) -> Result<(), String> {
         let n = self.sample.bytes;
         let channels = match layer.kind {
             0 => 3,
@@ -295,8 +337,8 @@ impl Image<'_> {
         let pixels = self.plane(layer.pixels, layer, channels * n)?;
         let (cw, ch) = (i64::from(canvas.width()), i64::from(canvas.height()));
         for (i, px) in pixels.chunks_exact(channels * n).enumerate() {
-            let x = layer.x + (i % layer.width) as i64;
-            let y = layer.y + (i / layer.width) as i64;
+            let x = left + (i % layer.width) as i64;
+            let y = top + (i / layer.width) as i64;
             if x < 0 || y < 0 || x >= cw || y >= ch {
                 continue;
             }

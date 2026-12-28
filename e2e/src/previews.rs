@@ -27,11 +27,17 @@ pub fn run(b: &mut Bench) {
             ("official-pim", "ics" | "ical" | "vcs") => b.sample("sample.ics", &name),
             ("official-pim", "vcf" | "vcard") => b.sample("sample.vcf", &name),
             ("official-micro", "tif" | "tiff") => b.sample("stack.tif", &name),
+            ("official-audio", "oga") => b.sample("song.ogg", &name),
+            ("official-audio", _) => b.sample(&format!("song.{ext}"), &name),
             _ => b.sample(&format!("sample.{ext}"), &name),
         };
         let answer = b.preview(&path);
         match answer {
-            Ok(answer) => good(b, &id, &ext, &answer),
+            Ok(answer) => {
+                #[cfg(feature = "forms")]
+                let answer = table(b, &path, &ext, answer);
+                good(b, &id, &ext, &answer);
+            }
             Err(e) => b.check(false, format!(".{ext}: {e}")),
         }
         damaged(b, &path, &ext);
@@ -109,18 +115,74 @@ fn options(control: &str, value: &str) -> ferret_plugins::Options {
     [(control.to_owned(), value)].into_iter().collect()
 }
 
+/// A large table is asked for its rows, sorted and searched, as when it is seen. They are left
+/// in the text of the answer.
+#[cfg(feature = "forms")]
+fn table(b: &mut Bench, path: &Path, ext: &str, mut answer: Response) -> Response {
+    use ferret_plugins::{GridFilter, GridQuery, GridSort, PreviewBlock};
+    let grids: Vec<_> = answer
+        .blocks
+        .iter()
+        .filter_map(|block| match block {
+            PreviewBlock::Datagrid { id, rows, .. } => Some((id.clone(), *rows)),
+            _ => None,
+        })
+        .collect();
+    for (grid, rows) in grids {
+        let mut ask = |sort, text: Option<&str>| {
+            let query = GridQuery {
+                grid: grid.clone(),
+                first: 0,
+                count: 50,
+                sort,
+                filter: text.map(|t| GridFilter {
+                    text: t.to_owned(),
+                    column: None,
+                }),
+            };
+            let data = b.rows(path, &query);
+            data.unwrap_or_else(|e| {
+                b.check(false, format!(".{ext}: its rows: {e}"));
+                Default::default()
+            })
+        };
+        let all = ask(None, None);
+        let last = ask(
+            Some(GridSort {
+                column: 0,
+                descending: true,
+            }),
+            None,
+        );
+        let none = ask(None, Some("nothing has this"));
+        let right = (all.total, last.total, none.total) == (rows, rows, 0);
+        b.check(right, format!(".{ext}: it does not have {rows} rows"));
+        let mut turned = all.rows.clone();
+        turned.sort_by(|a, b| b[0].0.cmp(&a[0].0));
+        if ext != "parquet" {
+            b.check(last.rows == turned, format!(".{ext}: it is not sorted"));
+        }
+        let text = answer.text.get_or_insert_default();
+        text.push_str(&format!("{:?}", all.rows));
+    }
+    answer
+}
+
 fn good(b: &mut Bench, id: &str, ext: &str, answer: &Response) {
     let word = match id {
         // They are drawn.
         "official-svg" | "official-font" | "official-comic" | "official-raw" | "official-psd"
         | "official-model" | "official-pdf" => None,
         "official-code" => None,
+        // Those of the watches have no names.
+        "official-geo" if ext == "fit" => None,
+        "official-audio" if ext == "aac" => None,
         "official-micro" => match ext {
             "003" | "spm" => Some("kiwi"),
             "lsm" => Some("Kiwi green"),
             _ => None,
         },
-        "official-parquet" => Some("bool_col"),
+        "official-parquet" if ext == "parquet" => Some("bool_col"),
         "official-cert" => Some("ferret-test"),
         "official-bills" => Some("Total"),
         "official-office" if matches!(ext, "ppt" | "pptx") => Some("first slide"),
@@ -133,7 +195,10 @@ fn good(b: &mut Bench, id: &str, ext: &str, answer: &Response) {
     let drawn = match id {
         "official-svg" | "official-font" | "official-raw" | "official-psd" | "official-pdf"
         | "official-docs" | "official-cad" | "official-diagram" => 1,
-        "official-comic" => 2,
+        "official-comic" | "official-geo" => 2,
+        "official-audio" if ext == "mp3" => 2,
+        // The words have no picture, and nothing free reads the Opus sound.
+        "official-audio" if !matches!(ext, "lrc" | "opus") => 1,
         "official-micro" if ext.starts_with("tif") => 3,
         "official-micro" => 2,
         // A Ferret that draws the model itself does not ask for the pictures of a turn.

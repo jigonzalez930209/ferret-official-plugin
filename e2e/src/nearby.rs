@@ -82,14 +82,155 @@ pub fn run(b: &mut Bench) {
     let sent = b.act_on("to-pin", &[&one], &target, PIN);
     b.says("to-pin", &sent, "1 file sent");
 
+    #[cfg(feature = "forms")]
+    receive(b, &one, &folder);
     #[cfg(target_os = "linux")]
     if let Some(program) = beside("localsend-cli") {
         real(b, &program, &one, &folder);
+        #[cfg(feature = "forms")]
+        real_sends(b, &program, &one, &folder);
     } else {
         eprintln!("the real LocalSend is not here: only the device of the test was tried");
     }
     #[cfg(not(target_os = "linux"))]
     let _ = beside;
+}
+
+/// This computer as the one that receives: from another with LocalSend, which is this same
+/// plugin, and from a phone that only has a browser.
+#[cfg(feature = "forms")]
+fn receive(b: &mut Bench, one: &std::path::Path, folder: &std::path::Path) {
+    use ferret_plugins::Happened;
+    let to = b.work.join("Descargas");
+    std::fs::create_dir_all(&to).expect("a folder");
+    let before = b.try_act("qr", &[one], "", "");
+    b.check(before.is_err(), "a code without anybody to answer");
+    let (say, said) = std::sync::mpsc::channel();
+    let on = move |h: Happened| {
+        let _ = say.send(h);
+    };
+    let listening = match b.plugin.listen("receive", Some(&to), on) {
+        Ok(listening) => listening,
+        Err(e) => return b.fail(format!("receive: {e}")),
+    };
+    let next = || said.recv_timeout(Duration::from_secs(10)).ok();
+    let shown = next();
+    let seen = matches!(&shown, Some(Happened::Status(s)) if s.contains("Ferret"));
+    b.check(seen, format!("receive begins with {shown:?}"));
+    let data = b.plugin.data.clone().unwrap_or_default().join("listening");
+    let read = || serde_json::from_slice::<Value>(&std::fs::read(&data).ok()?).ok();
+    let port = (0..100).find_map(|_| {
+        std::thread::sleep(Duration::from_millis(50));
+        read()
+    });
+    let Some(port) = port.and_then(|v| v["port"].as_u64()) else {
+        return b.fail("it does not say where it listens");
+    };
+
+    let shown = b.act("address", &[one, folder], &format!("127.0.0.1:{port}"));
+    b.check(
+        !said_without_encryption(&shown),
+        "it receives without encryption",
+    );
+    let Some(target) = target(&shown) else {
+        return b.fail("it does not see itself");
+    };
+    // The answers of the user, one for each question.
+    let listening = Arc::new(listening);
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let (user, log) = (listening.clone(), asked.clone());
+    let person = std::thread::spawn(move || {
+        let mut answers = [false, true, true].into_iter();
+        while let Ok(happened) = said.recv_timeout(Duration::from_secs(20)) {
+            if let Happened::Event(e) = happened {
+                let mut log = log.lock().expect("the questions");
+                log.push(format!("{}: {}", e.title, e.text));
+                if e.ask {
+                    user.answer(&e.id, answers.next().unwrap_or(false));
+                }
+                if log.iter().filter(|l| l.contains("saved in")).count() == 2 {
+                    return;
+                }
+            }
+        }
+    });
+    let refused = b.try_act("to", &[one], &target, "");
+    b.check(refused.is_err(), "it takes what the user refuses");
+    b.check(
+        crate::bench::names(&to).is_empty(),
+        "it saves what the user refuses",
+    );
+    let sent = b.act_on("to", &[one, folder], &target, "");
+    b.says("to ourselves", &sent, "3 files sent");
+    let size = |name: &str| to.join(name).metadata().map(|m| m.len()).ok();
+    let right = size("canción ñ.txt") == Some(4)
+        && size("viaje/día 1/foto.jpg") == Some(3_000_000)
+        && size("viaje/vacío.txt") == Some(0);
+    b.check(right, format!("it has {:?}", crate::bench::names(&to)));
+
+    // The phone with the code.
+    let shown = b.act("qr", &[one], "");
+    let text = crate::bench::said(&shown);
+    let token = text.split("/t/").nth(1).unwrap_or_default();
+    let token: String = token.chars().take_while(char::is_ascii_hexdigit).collect();
+    let ask = |what: &str, body: &str| {
+        let mut line = TcpStream::connect(("127.0.0.1", port as u16)).ok()?;
+        let method = if body.is_empty() { "GET" } else { "POST" };
+        write!(
+            line,
+            "{method} {what} HTTP/1.1\r\nHost: x\r\nContent-Length: {}\r\n\r\n{body}",
+            body.len()
+        )
+        .ok()?;
+        let mut all = String::new();
+        line.read_to_string(&mut all).ok()?;
+        Some(all)
+    };
+    let get = |what: &str, body: &str| ask(what, body).unwrap_or_default();
+    let page = get(&format!("/t/{token}/"), "");
+    let whole = page.contains("canción ñ.txt") && page.contains("type=\"file\"");
+    b.check(whole, format!("the page of the phone is {page}"));
+    let file = get(&format!("/t/{token}/f/0"), "");
+    b.check(file.ends_with("\r\n\r\nkiwi"), format!("it takes {file}"));
+    let other = get("/t/00000000000000000000000000000000/", "");
+    b.check(!other.contains("canción"), "another code opens it too");
+    let files = json!({"files": {"0": {"fileName": "../canción ñ.txt", "size": 5}}});
+    let plain = get("/api/localsend/v2/prepare-upload", &files.to_string());
+    b.check(plain.contains(" 403 "), "LocalSend without encryption");
+    let yes = get(&format!("/t/{token}/prepare"), &files.to_string());
+    let yes = yes.split("\r\n\r\n").nth(1).unwrap_or_default();
+    let yes: Value = serde_json::from_str(yes).unwrap_or_default();
+    let [session, key] = [&yes["sessionId"], &yes["files"]["0"]].map(|v| v.as_str().unwrap_or("?"));
+    let place = format!("/t/{token}/upload?sessionId={session}&fileId=0&token=");
+    let wrong = get(&format!("{place}00"), "limas");
+    b.check(wrong.contains(" 403 "), "it takes a file with another key");
+    let right = get(&format!("{place}{key}"), "limas");
+    b.check(
+        right.contains(" 200 "),
+        format!("a file of the phone: {right}"),
+    );
+    let names = crate::bench::names(&to);
+    let apart = names.iter().filter(|n| n.starts_with("canción ñ")).count();
+    b.check(
+        apart == 2 && size("canción ñ.txt") == Some(4),
+        format!("over the one there was: {names:?}"),
+    );
+    b.check(
+        !names.iter().any(|n| n.ends_with(".part")),
+        format!("something is left half way: {names:?}"),
+    );
+    b.check(person.join().is_ok(), "the questions");
+    let asked = asked.lock().expect("the questions").clone();
+    b.check(asked.len() == 5, format!("it asked {asked:?}"));
+    if let Ok(listening) = Arc::try_unwrap(listening) {
+        listening.finish(Duration::from_secs(3));
+    }
+    b.check(!data.exists(), "it does not say that it has stopped");
+}
+
+#[cfg(feature = "forms")]
+fn said_without_encryption(shown: &Response) -> bool {
+    crate::bench::said(shown).contains("without encryption")
 }
 
 fn target(shown: &Response) -> Option<String> {
@@ -267,4 +408,62 @@ fn real(b: &mut Bench, program: &Path, one: &Path, folder: &Path) {
         size("canción ñ.txt") == Some(4) && size("foto.jpg") == Some(3_000_000),
         format!("the real LocalSend has {:?}", crate::bench::names(&got)),
     );
+}
+
+/// The real LocalSend sends to this computer. It only knows the usual port.
+#[cfg(all(target_os = "linux", feature = "forms"))]
+fn real_sends(b: &mut Bench, program: &Path, one: &Path, folder: &Path) {
+    use ferret_plugins::Happened;
+    if TcpListener::bind(("0.0.0.0", 53317)).is_err() {
+        return b.skip("the port of LocalSend is in use");
+    }
+    let to = b.work.join("del LocalSend de verdad");
+    let home = b.work.join("casa de localsend");
+    std::fs::create_dir_all(&to).expect("a folder");
+    let (say, said) = std::sync::mpsc::channel();
+    let on = move |h: Happened| {
+        let _ = say.send(h);
+    };
+    let listening = match b.plugin.listen("receive", Some(&to), on) {
+        Ok(listening) => listening,
+        Err(e) => return b.fail(format!("receive: {e}")),
+    };
+    let _ = said.recv_timeout(Duration::from_secs(10));
+    let child = Command::new(program)
+        .args(["send", "--to", "127.0.0.1"])
+        .args([one, folder])
+        .env("HOME", &home)
+        .env("XDG_CONFIG_HOME", &home)
+        .env("LOCALSEND_ALIAS", "Real LocalSend")
+        .env("LOCALSEND_PORT", "53327")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("LocalSend");
+    let _running = Running(child);
+    let mut heard = Vec::new();
+    while let Ok(happened) = said.recv_timeout(Duration::from_secs(15)) {
+        if let Happened::Event(e) = happened {
+            if e.ask {
+                listening.answer(&e.id, true);
+            }
+            heard.push(format!("{}: {}", e.title, e.text));
+            if !e.ask {
+                break;
+            }
+        }
+    }
+    let size = |name: &str| to.join(name).metadata().map(|m| m.len()).ok();
+    let photo = size("viaje/día 1/foto.jpg").or(size("foto.jpg"));
+    b.check(
+        size("canción ñ.txt") == Some(4) && photo == Some(3_000_000),
+        format!(
+            "from the real LocalSend: {heard:?}, {:?}",
+            crate::bench::names(&to)
+        ),
+    );
+    let known = heard.first().is_some_and(|h| h.contains("Real LocalSend"));
+    b.check(known, format!("who sends is {heard:?}"));
+    listening.finish(Duration::from_secs(3));
 }

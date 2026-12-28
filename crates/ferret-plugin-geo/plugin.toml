@@ -1,0 +1,43 @@
+api = 2
+id = "official-geo"
+name = "Routes and Maps"
+version = "0.11.0"
+description = "Shows routes and places of GPS files, with their distance, climb and pace, and converts them."
+command = ["ferret-plugin-geo"]
+requires = ["previewers", "blocks", "frames", "actions"]
+permissions = ["write"]
+
+[[previewers]]
+extensions = ["gpx", "kml", "kmz", "geojson", "tcx", "fit"]
+
+[[actions]]
+id = "gpx"
+title = "Save as GPX"
+titles = { es = "Guardar como GPX" }
+when = "file"
+extensions = ["kml", "kmz", "geojson", "tcx", "fit"]
+icon = "route"
+
+[[actions]]
+id = "kml"
+title = "Save as KML (Google Earth)"
+titles = { es = "Guardar como KML (Google Earth)" }
+when = "file"
+extensions = ["gpx", "geojson", "tcx", "fit"]
+icon = "earth"
+
+[[actions]]
+id = "geojson"
+title = "Save as GeoJSON"
+titles = { es = "Guardar como GeoJSON" }
+when = "file"
+extensions = ["gpx", "kml", "kmz", "tcx", "fit"]
+icon = "braces"
+
+[[actions]]
+id = "private"
+title = "Save a Copy without Dates"
+titles = { es = "Guardar una copia sin fechas" }
+when = "file"
+extensions = ["gpx", "tcx", "fit", "kml", "kmz"]
+icon = "calendar-off"

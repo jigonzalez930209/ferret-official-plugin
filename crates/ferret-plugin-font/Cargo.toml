@@ -7,7 +7,8 @@ license.workspace = true
 
 [dependencies]
 ferret-plugin-sdk.workspace = true
-fontdue.workspace = true
+tiny-skia.workspace = true
+ttf-parser = "0.25"
 wuff.workspace = true
 image.workspace = true
 

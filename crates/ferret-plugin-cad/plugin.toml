@@ -1,10 +1,38 @@
 api = 2
 id = "official-cad"
 name = "CAD Plans"
-version = "0.8.1"
-description = "Shows DXF and DWG plans: the drawing and each of its sheets."
+version = "0.11.0"
+description = "Shows DXF and DWG plans: the drawing with its layers, each of its sheets, and as PDF or SVG."
 command = ["ferret-plugin-cad"]
-requires = ["previewers", "frames", "pages"]
+requires = ["previewers", "frames", "pages", "actions"]
+permissions = ["write"]
 
 [[previewers]]
 extensions = ["dxf", "dwg"]
+
+[[actions]]
+id = "pdf"
+title = "Save as PDF"
+titles = { es = "Guardar como PDF" }
+when = "file"
+extensions = ["dxf", "dwg"]
+icon = "file-text"
+timeout_secs = 120
+
+[[actions]]
+id = "svg"
+title = "Save the Drawing as SVG"
+titles = { es = "Guardar el dibujo como SVG" }
+when = "file"
+extensions = ["dxf", "dwg"]
+icon = "image-down"
+timeout_secs = 120
+
+[[actions]]
+id = "dxf"
+title = "Save as DXF"
+titles = { es = "Guardar como DXF" }
+when = "file"
+extensions = ["dwg"]
+icon = "ruler"
+timeout_secs = 120

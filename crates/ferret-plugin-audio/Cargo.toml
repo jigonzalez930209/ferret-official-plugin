@@ -1,0 +1,24 @@
+[package]
+name = "ferret-plugin-audio"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+ferret-plugin-sdk.workspace = true
+fontdb.workspace = true
+image = { workspace = true, features = ["jpeg", "webp"] }
+lofty.workspace = true
+resvg.workspace = true
+rustfft.workspace = true
+symphonia.workspace = true
+tiny-skia.workspace = true
+usvg.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

@@ -1,10 +1,38 @@
 api = 2
 id = "official-csv"
 name = "CSV & Tables"
-version = "0.8.1"
-description = "Shows CSV, TSV and JSON Lines files as a table."
+version = "0.11.0"
+description = "Shows CSV, TSV and JSON Lines files as a table of any size, to sort, to filter and to save as Excel or JSON."
 command = ["ferret-plugin-csv"]
-requires = ["previewers", "blocks"]
+requires = ["previewers", "blocks", "actions"]
+permissions = ["write"]
 
 [[previewers]]
 extensions = ["csv", "tsv", "jsonl"]
+
+[[actions]]
+id = "xlsx"
+title = "Save as Excel"
+titles = { es = "Guardar como Excel" }
+when = "file"
+extensions = ["csv", "tsv", "jsonl"]
+icon = "sheet"
+timeout_secs = 300
+
+[[actions]]
+id = "json"
+title = "Save as JSON"
+titles = { es = "Guardar como JSON" }
+when = "file"
+extensions = ["csv", "tsv"]
+icon = "braces"
+timeout_secs = 300
+
+[[actions]]
+id = "csv"
+title = "Save as CSV"
+titles = { es = "Guardar como CSV" }
+when = "file"
+extensions = ["tsv", "jsonl"]
+icon = "file-text"
+timeout_secs = 300

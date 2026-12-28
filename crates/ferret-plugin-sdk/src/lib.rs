@@ -80,6 +80,12 @@ pub enum PreviewBlock {
         depth: u8,
     },
     Rule,
+    /// One of the `frames` in its place (only for a host with the `picture` capability).
+    Picture {
+        frame: u32,
+        #[serde(default)]
+        text: String,
+    },
     /// A history with branches (only for a host with the `graph` capability).
     Graph {
         headers: Vec<String>,
@@ -534,6 +540,9 @@ pub struct Params {
     pub text: Option<PageTextRange>,
     pub query: Option<GridQuery>,
     pub form: BTreeMap<String, serde_json::Value>,
+    /// What is started with `listener/start`, and the only folder it can change.
+    pub listener: String,
+    pub folder: Option<PathBuf>,
     pub ferret: Host,
 }
 
@@ -715,8 +724,115 @@ pub fn run_preview_plugin(handler: impl Fn(&Path, bool) -> Result<Response, Stri
 /// across requests).
 pub fn run_plugin(
     methods: &[&str],
-    mut handler: impl FnMut(&str, &Params) -> Result<Response, String>,
+    handler: impl FnMut(&str, &Params) -> Result<Response, String>,
 ) {
+    run_plugin_that_listens(methods, handler, |_| Err("It does not listen".into()));
+}
+
+/// What Ferret tells to a listener.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Heard {
+    /// What the user said to an [`Event`] with `ask`.
+    Answer {
+        id: String,
+        accepted: bool,
+    },
+    Stop,
+}
+
+/// A listener that has been started. It has to end soon after [`Heard::Stop`], or when nothing
+/// more can be heard.
+pub struct Listening {
+    /// Which one, its folder and the Ferret that started it.
+    pub params: Params,
+    pub heard: std::sync::mpsc::Receiver<Heard>,
+}
+
+/// Something that a listener tells to the user, or asks.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct Event {
+    pub id: String,
+    pub title: String,
+    pub text: String,
+    pub ask: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub expires_secs: Option<u64>,
+}
+
+impl Event {
+    pub fn send(&self) {
+        tell("listener/event", &serde_json::json!(self));
+    }
+
+    /// It does not matter any more.
+    pub fn withdraw(id: &str) {
+        tell("listener/withdraw", &serde_json::json!({ "id": id }));
+    }
+}
+
+/// What the listener is doing, in a line.
+pub fn listener_status(text: &str) {
+    tell("listener/status", &serde_json::json!({ "text": text }));
+}
+
+fn tell(method: &str, params: &serde_json::Value) {
+    let line = serde_json::json!({"jsonrpc": "2.0", "method": method, "params": params});
+    let mut out = io::stdout().lock();
+    let _ = writeln!(out, "{line}").and_then(|()| out.flush());
+}
+
+fn heard(line: &str) -> Option<Heard> {
+    let told: serde_json::Value = serde_json::from_str(line).ok()?;
+    match told["method"].as_str()? {
+        "listener/stop" => Some(Heard::Stop),
+        "listener/answer" => Some(Heard::Answer {
+            id: told["params"]["id"].as_str()?.to_owned(),
+            accepted: told["params"]["accepted"] == true,
+        }),
+        _ => None,
+    }
+}
+
+/// The same for a plugin with `[[listeners]]`: `listen` goes on until it is stopped.
+pub fn run_plugin_that_listens(
+    methods: &[&str],
+    mut handler: impl FnMut(&str, &Params) -> Result<Response, String>,
+    listen: impl FnOnce(Listening) -> Result<(), String>,
+) {
+    let mut first = String::new();
+    if !matches!(io::stdin().read_line(&mut first), Ok(1..)) {
+        return;
+    }
+    let start = serde_json::from_str::<RpcRequest>(&first);
+    if let Some(start) = start.ok().filter(|r| r.method == "listener/start") {
+        let (to, from) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            for line in io::stdin().lines().map_while(Result::ok) {
+                if let Some(what) = heard(&line)
+                    && to.send(what).is_err()
+                {
+                    break;
+                }
+            }
+        });
+        let id = start.id.unwrap_or(serde_json::Value::Null);
+        let done = listen(Listening {
+            params: start.params,
+            heard: from,
+        });
+        match done {
+            Ok(()) => {
+                let reply = serde_json::json!({"jsonrpc": "2.0", "id": id, "result": {}});
+                let mut out = io::stdout().lock();
+                let _ = writeln!(out, "{reply}").and_then(|()| out.flush());
+            }
+            Err(why) => write_error(id, -32000, why),
+        }
+        return;
+    }
+    if !first.trim().is_empty() {
+        handle_rpc_line(&first, methods, &mut handler);
+    }
     let stdin = io::stdin();
     let mut reader = stdin.lock();
     let mut line = String::new();

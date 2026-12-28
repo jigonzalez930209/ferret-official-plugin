@@ -7,6 +7,12 @@ license.workspace = true
 
 [dependencies]
 ferret-plugin-sdk.workspace = true
+ferret-plugin-table.workspace = true
+apache-avro = { version = "0.23", default-features = false, features = ["snappy", "zstandard"] }
+arrow-array = "60"
+arrow-cast = "60"
+arrow-ipc = { version = "60", features = ["lz4", "zstd"] }
+arrow-schema = "60"
 parquet.workspace = true
 
 [dev-dependencies]

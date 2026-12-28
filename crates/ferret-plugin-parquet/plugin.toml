@@ -1,10 +1,38 @@
 api = 2
 id = "official-parquet"
-name = "Parquet Data"
-version = "0.8.1"
-description = "Shows the schema and the first rows of Parquet files."
+name = "Parquet, Arrow & Avro"
+version = "0.11.0"
+description = "Shows the rows and the columns of Parquet, Arrow, Feather and Avro files, to sort, to filter and to save as Excel, CSV or JSON."
 command = ["ferret-plugin-parquet"]
-requires = ["previewers", "blocks"]
+requires = ["previewers", "blocks", "actions"]
+permissions = ["write"]
 
 [[previewers]]
-extensions = ["parquet"]
+extensions = ["parquet", "arrow", "feather", "avro"]
+
+[[actions]]
+id = "csv"
+title = "Save as CSV"
+titles = { es = "Guardar como CSV" }
+when = "file"
+extensions = ["parquet", "arrow", "feather", "avro"]
+icon = "file-text"
+timeout_secs = 300
+
+[[actions]]
+id = "xlsx"
+title = "Save as Excel"
+titles = { es = "Guardar como Excel" }
+when = "file"
+extensions = ["parquet", "arrow", "feather", "avro"]
+icon = "sheet"
+timeout_secs = 300
+
+[[actions]]
+id = "json"
+title = "Save as JSON"
+titles = { es = "Guardar como JSON" }
+when = "file"
+extensions = ["parquet", "arrow", "feather", "avro"]
+icon = "braces"
+timeout_secs = 300

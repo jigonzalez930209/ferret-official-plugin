@@ -1,0 +1,31 @@
+# For Ferret 0.33 or newer. Older versions read plugin.toml.
+api = 4
+id = "official-sqlite"
+name = "SQLite Databases"
+version = "0.11.0"
+description = "Looks inside a SQLite database: all the rows of each table, to sort, to search and to save as Excel or CSV."
+command = ["ferret-plugin-sqlite"]
+requires = ["previewers", "blocks", "actions", "session", "datagrid", "controls"]
+session = true
+permissions = ["write"]
+
+[[previewers]]
+extensions = ["sqlite", "sqlite3", "db"]
+
+[[actions]]
+id = "xlsx"
+title = "Save as Excel"
+titles = { es = "Guardar como Excel" }
+when = "file"
+extensions = ["sqlite", "sqlite3", "db"]
+icon = "sheet"
+timeout_secs = 300
+
+[[actions]]
+id = "csv"
+title = "Save as CSV"
+titles = { es = "Guardar como CSV" }
+when = "file"
+extensions = ["sqlite", "sqlite3", "db"]
+icon = "file-text"
+timeout_secs = 300

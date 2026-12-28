@@ -1,10 +1,13 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+mod whole;
+
 use std::fs::File;
 use std::io::Read;
 use std::path::Path;
 
-use ferret_plugin_sdk::{PreviewBlock, Response, run_preview_plugin};
+use ferret_plugin_sdk::{PreviewBlock, Response, run_plugin, tr};
+use ferret_plugin_table::{Kept, beside};
 use serde_json::Value;
 
 /// Bytes read: far more than the rows shown need.
@@ -14,7 +17,36 @@ const MAX_COLS: usize = 24;
 const MAX_CELL: usize = 80;
 
 fn main() {
-    run_preview_plugin(render);
+    let mut kept = Kept::default();
+    let methods = ["preview/render", "data/query", "action/run"];
+    run_plugin(&methods, move |method, params| {
+        let lang = params.ferret.language.as_str();
+        if method == "action/run" {
+            let [path] = params.paths.as_slice() else {
+                return Err(tr(lang, "Choose one table", "Elige una tabla").into());
+            };
+            let data = whole::read(path)?;
+            return beside(
+                path,
+                &params.action,
+                &data.table.save(&params.action, path)?,
+                lang,
+            );
+        }
+        let path = params.path.as_deref().ok_or("Missing params.path")?;
+        if method == "data/query" {
+            let query = params.query.as_ref().ok_or("Missing params.query")?;
+            let data = kept.of(path, whole::read)?.table.query(query);
+            return Ok(Response {
+                data: Some(data),
+                ..Default::default()
+            });
+        }
+        if params.ferret.can("datagrid") {
+            return whole::show(kept.of(path, whole::read)?, lang);
+        }
+        render(path)
+    });
 }
 
 #[derive(Default)]
@@ -25,7 +57,8 @@ struct Table {
     columns: usize,
 }
 
-fn render(path: &Path, _dark: bool) -> Result<Response, String> {
+/// The first rows, for a Ferret that has no large tables.
+fn render(path: &Path) -> Result<Response, String> {
     let ext = path
         .extension()
         .and_then(|e| e.to_str())
@@ -229,7 +262,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join(name);
         fs::write(&path, bytes).unwrap();
-        let mut blocks = render(&path, false).unwrap().blocks;
+        let mut blocks = render(&path).unwrap().blocks;
         let n = blocks.len();
         match blocks.remove(0) {
             PreviewBlock::Table { headers, rows, .. } => (headers, rows, n),
@@ -282,7 +315,7 @@ mod tests {
         let path = dir.path().join("e.csv");
         fs::write(&path, "").unwrap();
         assert!(matches!(
-            render(&path, false).unwrap().blocks[0],
+            render(&path).unwrap().blocks[0],
             PreviewBlock::Quote { .. }
         ));
     }

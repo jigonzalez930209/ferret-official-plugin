@@ -10,7 +10,7 @@ ferret-plugin-sdk.workspace = true
 calamine = "0.39"
 encoding_rs = "0.8"
 lopdf.workspace = true
-quick-xml = "0.38"
+quick-xml = "0.41"
 zip.workspace = true
 
 [lints]

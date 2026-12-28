@@ -1,8 +1,8 @@
 api = 3
 id = "official-compare"
 name = "Compare Files"
-version = "0.8.1"
-description = "What changes between two files: text, code, Word, PDF, Excel and LibreOffice."
+version = "0.11.0"
+description = "What changes between two files: text, code, Word, PDF, Excel, LibreOffice and pictures."
 command = ["ferret-plugin-compare"]
 requires = ["blocks", "actions", "selected"]
 

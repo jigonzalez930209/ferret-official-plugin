@@ -1,0 +1,11 @@
+# For Ferret 0.32 or newer. Older versions read plugin.toml.
+api = 4
+id = "official-font"
+name = "Font Preview"
+version = "0.11.0"
+description = "Shows fonts with your own text, all their characters and their styles: TTF, OTF, WOFF and WOFF2."
+command = ["ferret-plugin-font"]
+requires = ["previewers", "blocks", "frames", "controls"]
+
+[[previewers]]
+extensions = ["ttf", "otf", "woff", "woff2"]

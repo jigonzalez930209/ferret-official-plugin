@@ -1,12 +1,15 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 //! 3D models that turn, with their size and whether they can be printed.
 
+mod cut;
 mod draw;
 mod files;
 mod mesh;
 mod scene;
 mod simplify;
+mod step;
 mod threemf;
+mod write;
 
 use std::fs::File;
 use std::io::{BufWriter, Write};
@@ -14,7 +17,8 @@ use std::path::{Path, PathBuf};
 
 use draw::View;
 use ferret_plugin_sdk::{
-    Host, ImageFrame, PreviewBlock, Response, frame_path, image_frame, run_plugin, tr,
+    Host, ImageFrame, Options, Params, PreviewBlock, Response, frame_path, free_name, image_frame,
+    run_plugin, save_new, tr,
 };
 use image::DynamicImage;
 use mesh::Mesh;
@@ -29,16 +33,44 @@ const TURNS: usize = 1_500_000;
 const BY_HAND: usize = 600_000;
 
 fn main() {
-    run_plugin(&["preview/render"], |_, params| {
-        let path = params.path.as_deref().ok_or("Missing params.path")?;
-        render(path, &params.ferret)
-    });
+    run_plugin(
+        &["preview/render", "action/run"],
+        |method, params| match method {
+            "action/run" => save(params),
+            _ => {
+                let path = params.path.as_deref().ok_or("Missing params.path")?;
+                render(path, &params.options, &params.ferret)
+            }
+        },
+    );
 }
 
-fn render(path: &Path, host: &Host) -> Result<Response, String> {
+/// What a piece is made of: how it is called, and the grams of a cubic centimetre.
+const STUFF: [(&str, f64); 8] = [
+    ("pla", 1.24),
+    ("petg", 1.27),
+    ("abs", 1.04),
+    ("resin", 1.12),
+    ("aluminium", 2.70),
+    ("steel", 7.85),
+    ("brass", 8.50),
+    ("oak", 0.75),
+];
+
+fn render(path: &Path, options: &Options, host: &Host) -> Result<Response, String> {
     let lang = host.language.as_str();
     let mut mesh = files::load(path)?;
-    let mut blocks = about(&mesh, lang);
+    let chosen = |id: &str| options.get(id).and_then(|v| v.as_str()).unwrap_or("");
+    let stuff = STUFF.iter().find(|s| s.0 == chosen("stuff"));
+    let mut blocks = about(&mesh, stuff.unwrap_or(&STUFF[0]).1, lang);
+    // The measures are of the whole one.
+    let axis = ["x", "y", "z"].iter().position(|a| *a == chosen("cut"));
+    if let Some(axis) = axis {
+        let half = cut::half(&mesh, axis);
+        if !half.faces.is_empty() {
+            mesh = half;
+        }
+    }
     // Ferret draws it as the hand turns it; an older one gets the pictures of a turn.
     if host.can("scene")
         && let Some(normals) = by_hand(&mut mesh, BY_HAND, &mut blocks, lang)
@@ -130,7 +162,29 @@ fn turn(mesh: &Mesh) -> Result<Vec<ImageFrame>, String> {
     Ok(frames.into_iter().map(|f| f.1).collect())
 }
 
-fn about(mesh: &Mesh, lang: &str) -> Vec<PreviewBlock> {
+/// The model as another kind of file, next to it.
+fn save(params: &Params) -> Result<Response, String> {
+    let lang = params.ferret.language.as_str();
+    let [path] = params.paths.as_slice() else {
+        return Err(tr(lang, "Choose one model", "Elige un modelo").into());
+    };
+    let mesh = files::load(path)?;
+    let bytes = match params.action.as_str() {
+        "stl" => write::stl(&mesh),
+        "glb" => write::glb(&mesh)?,
+        other => return Err(format!("Unknown action: {other}")),
+    };
+    let to = free_name(&path.with_extension(&params.action));
+    save_new(&to, &bytes)?;
+    let name = to.file_name().unwrap_or_default().to_string_lossy();
+    Ok(Response {
+        message: Some(format!("{} {name}", tr(lang, "Saved as", "Guardado como"))),
+        refresh: true,
+        ..Default::default()
+    })
+}
+
+fn about(mesh: &Mesh, density: f64, lang: &str) -> Vec<PreviewBlock> {
     let m = mesh.measures();
     let field = |en, es, value: String| PreviewBlock::field(tr(lang, en, es), value);
     let mut out = Vec::new();
@@ -149,6 +203,13 @@ fn about(mesh: &Mesh, lang: &str) -> Vec<PreviewBlock> {
             "Volumen",
             format!("{} cm³", figure(cm3, lang)),
         ));
+        let grams = cm3 * density;
+        let weight = if grams >= 1000.0 {
+            format!("{} kg", figure(grams / 1000.0, lang))
+        } else {
+            format!("{} g", figure(grams, lang))
+        };
+        out.push(field("Weight, if solid", "Peso, si es maciza", weight));
     }
     out.push(field(
         "Triangles",
@@ -219,9 +280,9 @@ mod tests {
             language: "es".into(),
             ..Default::default()
         };
-        let r = render(&file, &host).unwrap();
+        let r = render(&file, &Options::new(), &host).unwrap();
         host.capabilities.push("scene".into());
-        let solid = render(&file, &host).unwrap();
+        let solid = render(&file, &Options::new(), &host).unwrap();
         assert!(solid.frames.is_empty() && solid.blocks == r.blocks);
         let path = solid.scene.unwrap();
         let bytes = std::fs::read(&path).unwrap();
@@ -262,6 +323,49 @@ mod tests {
         let normals = by_hand(&mut mesh, 10_000, &mut blocks, "en").unwrap();
         assert!(normals.len() == mesh.faces.len() && normals.len() <= 10_000);
         assert!(format!("{blocks:?}").contains("simplified to"));
+    }
+
+    #[test]
+    fn half_of_it_and_as_other_kinds() {
+        use ferret_plugin_sdk::OptionValue;
+        let cube = mesh::tests::cube();
+        for axis in 0..3 {
+            let half = cut::half(&cube, axis);
+            let (low, high) = half.bounds();
+            let size = [10.0, 20.0, 30.0][axis] / 2.0;
+            assert_eq!((low[axis], high[axis]), (0.0, size));
+            // Open only where it was cut.
+            assert!(half.measures().open_edges > 0);
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("a.3mf");
+        std::fs::write(&file, threemf::tests::sample()).unwrap();
+        let whole = files::load(&file).unwrap();
+        for kind in ["stl", "glb"] {
+            let params = Params {
+                action: kind.into(),
+                paths: vec![file.clone()],
+                ..Default::default()
+            };
+            save(&params).unwrap();
+            let same = files::load(&file.with_extension(kind)).unwrap();
+            let mm = |m: &Mesh| m.measures().size.map(|s| s * m.unit_mm.unwrap());
+            for (a, b) in mm(&same).into_iter().zip(mm(&whole)) {
+                assert!((a - b).abs() < 0.01, "{kind} {a} {b}");
+            }
+            assert_eq!(same.faces.len(), whole.faces.len());
+        }
+        let steel = OptionValue::Text("steel".into());
+        let options = Options::from([("stuff".to_owned(), steel)]);
+        let host = Host {
+            language: "en".into(),
+            ..Default::default()
+        };
+        let shown = render(&file, &options, &host).unwrap();
+        assert!(format!("{:?}", shown.blocks).contains("94.2 kg"));
+        for f in &shown.frames {
+            std::fs::remove_file(&f.path).unwrap();
+        }
     }
 
     #[test]

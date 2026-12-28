@@ -1,0 +1,44 @@
+# For Ferret 0.32 or newer. Older versions read plugin.toml.
+api = 4
+id = "official-model"
+name = "3D Models"
+version = "0.11.0"
+description = "Shows STL, STEP, 3MF, OBJ, GLB, glTF and PLY models, to turn them with the mouse and see them inside, with their size and weight, and saves them as STL or GLB."
+command = ["ferret-plugin-model"]
+requires = ["previewers", "blocks", "frames", "actions", "controls"]
+permissions = ["write"]
+
+[[previewers]]
+extensions = ["stl", "step", "stp", "3mf", "obj", "glb", "gltf", "ply"]
+
+[[previewers.controls]]
+id = "cut"
+type = "choice"
+label = "Cut"
+labels = { es = "Corte" }
+options = [{ id = "none", label = "Whole", labels = { es = "Entero" } }, { id = "x", label = "Left half", labels = { es = "Mitad izquierda" } }, { id = "y", label = "Front half", labels = { es = "Mitad delantera" } }, { id = "z", label = "Lower half", labels = { es = "Mitad de abajo" } }]
+
+[[previewers.controls]]
+id = "stuff"
+type = "choice"
+label = "Made of"
+labels = { es = "Material" }
+options = [{ id = "pla", label = "PLA" }, { id = "petg", label = "PETG" }, { id = "abs", label = "ABS" }, { id = "resin", label = "Resin", labels = { es = "Resina" } }, { id = "aluminium", label = "Aluminium", labels = { es = "Aluminio" } }, { id = "steel", label = "Steel", labels = { es = "Acero" } }, { id = "brass", label = "Brass", labels = { es = "Latón" } }, { id = "oak", label = "Oak", labels = { es = "Roble" } }]
+
+[[actions]]
+id = "stl"
+title = "Save as STL"
+titles = { es = "Guardar como STL" }
+when = "file"
+extensions = ["step", "stp", "3mf", "obj", "glb", "gltf", "ply"]
+icon = "box"
+timeout_secs = 120
+
+[[actions]]
+id = "glb"
+title = "Save as GLB"
+titles = { es = "Guardar como GLB" }
+when = "file"
+extensions = ["stl", "step", "stp", "3mf", "obj", "gltf", "ply"]
+icon = "boxes"
+timeout_secs = 120

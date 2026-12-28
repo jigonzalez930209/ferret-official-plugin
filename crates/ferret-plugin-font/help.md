@@ -1,14 +1,20 @@
 # Fonts
 
-See what a font looks like without installing it.
+See how a font looks without installing it.
 
 ## What you see
 
-A sample written with the font. A font of icons, or of another alphabet, is shown with its own characters.
+A sample in several sizes. Above it you can change:
 
-It works with `.ttf` and `.otf`, and with `.woff` and `.woff2`, those of web pages.
+- **Your text**: write a name or a sentence and see it with that font.
+- **Show › All its characters**: every sign it has, by pages, with their Unicode codes.
+- **Style**: thin, bold… in the variable fonts, which have many in one file.
+
+Below: how many characters it has, its version, who designed it, its license, and what can vary in it.
 
 ## Good to know
 
-- To compare several, select one after the other with the arrow keys.
-- To use the font in your programs you have to install it: open it with <kbd>Enter</kbd>.
+- `.ttf`, `.otf`, and the ones of web pages, `.woff` and `.woff2`.
+- Icon fonts and those of other alphabets show their own characters.
+- Nothing is installed. To install it, open the file with the program of your system.
+- The controls need Ferret 0.32 or newer.

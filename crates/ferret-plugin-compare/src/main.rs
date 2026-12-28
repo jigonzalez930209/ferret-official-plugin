@@ -1,10 +1,14 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
 //! What changes between two files: text, code, Word, PDF, Excel and LibreOffice.
+mod look;
+
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use ferret_plugin_sdk::{PreviewBlock, Response, StyledSpan, human_size, run_plugin, tr, trn};
+use ferret_plugin_sdk::{
+    Host, PreviewBlock, Response, StyledSpan, human_size, run_plugin, tr, trn,
+};
 use ferret_plugin_text::{self as text, Content};
 use similar::{ChangeTag, DiffOp, TextDiff};
 
@@ -21,7 +25,7 @@ fn main() {
         if params.action != "compare" {
             return Err(format!("Unknown action: {}", params.action));
         }
-        compare(&params.paths, &params.ferret.language)
+        compare(&params.paths, &params.ferret)
     });
 }
 
@@ -49,7 +53,8 @@ fn side(path: &Path, lang: &str) -> Result<Side, String> {
     })
 }
 
-fn compare(paths: &[PathBuf], lang: &str) -> Result<Response, String> {
+fn compare(paths: &[PathBuf], host: &Host) -> Result<Response, String> {
+    let lang = host.language.as_str();
     let [a, b] = paths else {
         return Err(tr(lang, "Select two files", "Selecciona dos archivos").into());
     };
@@ -57,12 +62,25 @@ fn compare(paths: &[PathBuf], lang: &str) -> Result<Response, String> {
     if old.time > new.time {
         std::mem::swap(&mut old, &mut new);
     }
-    let mut blocks = vec![header(&old, &new, lang)];
-    let say = |en, es| PreviewBlock::note(tr(lang, en, es));
+    let mut out = Response {
+        blocks: vec![header(&old, &new, lang)],
+        ..Default::default()
+    };
     if old.bytes == new.bytes {
-        blocks.push(say("They are identical.", "Son idénticos."));
-        return Ok(shown(blocks));
+        let same = tr(lang, "They are identical.", "Son idénticos.");
+        out.blocks.push(PreviewBlock::note(same));
+    } else if let Some(pictures) = look::pictures(&old.bytes, &new.bytes) {
+        look::compare(&pictures?, host, &mut out)?;
+    } else {
+        out.blocks.extend(by_text(&old, &new, lang)?);
+        look::pages(&old.bytes, &new.bytes, host, &mut out)?;
     }
+    Ok(out)
+}
+
+fn by_text(old: &Side, new: &Side, lang: &str) -> Result<Vec<PreviewBlock>, String> {
+    let mut blocks = Vec::new();
+    let say = |en, es| PreviewBlock::note(tr(lang, en, es));
     let read = |s: &Side| {
         text::read(&s.path, &s.bytes).map_err(|e| {
             let why = match e.as_str() {
@@ -76,7 +94,7 @@ fn compare(paths: &[PathBuf], lang: &str) -> Result<Response, String> {
             format!("{}: {why}", name(&s.path))
         })
     };
-    let (prose, one, two) = match (read(&old)?, read(&new)?) {
+    let (prose, one, two) = match (read(old)?, read(new)?) {
         (Content::Prose(a), Content::Prose(b) | Content::Lines(b))
         | (Content::Lines(a), Content::Prose(b)) => (true, a, b),
         (Content::Lines(a), Content::Lines(b)) => (false, a, b),
@@ -91,7 +109,7 @@ fn compare(paths: &[PathBuf], lang: &str) -> Result<Response, String> {
                 tr(lang, "First different byte", "Primer byte distinto"),
                 (place + 1).to_string(),
             ));
-            return Ok(shown(blocks));
+            return Ok(blocks);
         }
     };
     if prose && one.trim().is_empty() && two.trim().is_empty() {
@@ -99,7 +117,7 @@ fn compare(paths: &[PathBuf], lang: &str) -> Result<Response, String> {
             "They are different files, but neither has text: they may be scans.",
             "Son archivos distintos, pero ninguno tiene texto: puede que sean escaneos.",
         ));
-        return Ok(shown(blocks));
+        return Ok(blocks);
     }
     // How each system ends its lines is not a change to read about.
     let (one, two) = (tidy(&one, prose), tidy(&two, prose));
@@ -115,10 +133,10 @@ fn compare(paths: &[PathBuf], lang: &str) -> Result<Response, String> {
                 "Su contenido es el mismo. Solo cambia el formato, la codificación o los finales de línea.",
             )
         });
-        return Ok(shown(blocks));
+        return Ok(blocks);
     }
     differences(&one, &two, prose, lang, &mut blocks);
-    Ok(shown(blocks))
+    Ok(blocks)
 }
 
 fn tidy(text: &str, prose: bool) -> String {
@@ -268,13 +286,6 @@ fn span(text: &str, color: Option<&str>, strong: bool) -> StyledSpan {
     }
 }
 
-fn shown(blocks: Vec<PreviewBlock>) -> Response {
-    Response {
-        blocks,
-        ..Default::default()
-    }
-}
-
 fn name(path: &Path) -> String {
     path.file_name()
         .unwrap_or_default()
@@ -286,6 +297,40 @@ fn name(path: &Path) -> String {
 mod tests {
     use super::*;
     use std::io::Write as _;
+
+    fn host() -> Host {
+        Host {
+            language: "en".into(),
+            capabilities: vec!["picture".into()],
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn two_pictures_by_what_is_seen() {
+        let png = |w: u32, spot: u8| {
+            let mut out = std::io::Cursor::new(Vec::new());
+            image::RgbImage::from_fn(w, 10, |x, y| {
+                image::Rgb([if (x, y) == (3, 4) { spot } else { 200 }; 3])
+            })
+            .write_to(&mut out, image::ImageFormat::Png)
+            .unwrap();
+            out.into_inner()
+        };
+        let shown = two(("a.png", &png(20, 0)), ("b.png", &png(20, 200)));
+        assert!(
+            shown.contains("0.5 %") && shown.contains("Picture"),
+            "{shown}"
+        );
+        // What nobody would see.
+        let shown = two(("a.png", &png(20, 199)), ("b.png", &png(20, 200)));
+        assert!(shown.contains("look the same"), "{shown}");
+        let shown = two(("a.png", &png(20, 0)), ("b.png", &png(30, 0)));
+        assert!(
+            shown.contains("20 × 10") && shown.contains("30 × 10"),
+            "{shown}"
+        );
+    }
 
     fn two(a: (&str, &[u8]), b: (&str, &[u8])) -> String {
         let dir = tempfile::tempdir().unwrap();
@@ -304,7 +349,7 @@ mod tests {
             .unwrap();
         let [a, b] = paths;
         // The order in which they are selected does not matter.
-        format!("{:?}", compare(&[b, a], "en").unwrap().blocks)
+        format!("{:?}", compare(&[b, a], &host()).unwrap().blocks)
     }
 
     fn package(part: &str, xml: &str) -> Vec<u8> {
@@ -374,7 +419,7 @@ mod tests {
 
     #[test]
     fn it_takes_two() {
-        assert!(compare(&[], "en").is_err());
-        assert!(compare(&["/nothing".into(), "/none".into()], "en").is_err());
+        assert!(compare(&[], &host()).is_err());
+        assert!(compare(&["/nothing".into(), "/none".into()], &host()).is_err());
     }
 }

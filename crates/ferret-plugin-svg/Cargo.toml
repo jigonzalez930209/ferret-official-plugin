@@ -7,11 +7,13 @@ license.workspace = true
 
 [dependencies]
 ferret-plugin-sdk.workspace = true
+image.workspace = true
 flate2.workspace = true
 fontdb.workspace = true
 resvg.workspace = true
 roxmltree.workspace = true
 tiny-skia.workspace = true
+svg2pdf = "0.13"
 svgtypes = "0.15"
 usvg.workspace = true
 
