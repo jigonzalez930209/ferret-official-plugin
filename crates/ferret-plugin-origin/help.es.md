@@ -20,6 +20,10 @@ Algunas cámaras, editores y generadores firman lo que hacen con **credenciales 
 
 Debajo están quién firma, cuándo, qué se le hizo y con qué se hizo. También las **etiquetas** que algunos programas dejan sin firmar, como las de los generadores de imágenes.
 
+## Muchas a la vez
+
+Selecciona varios archivos, o haz clic derecho en una carpeta y elige **Origen de sus imágenes**. Una tabla muestra cuáles están firmados, por quién, y cuáles dicen estar hechos por inteligencia artificial. Primero sale lo que está mal.
+
 ## Conviene saber
 
 - **No tener credenciales no demuestra nada.** Casi ningún archivo las tiene, y las apps de mensajería y las redes sociales las quitan.

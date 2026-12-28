@@ -20,8 +20,8 @@ Official native plugins for [Ferret](https://github.com/jigonzalez930209/ferret)
 | CAD Plans | `official-cad` | `.dxf`, `.dwg`: the drawing and its sheets |
 | Video and Audio | `official-media` | Make smaller, convert to MP4, cut, take out or remove the sound, GIF, picture. Needs FFmpeg |
 | Docker | `official-docker` | The services of a Compose project: state, start, stop, restart, logs. Needs Docker |
-| Origin of a Picture | `official-origin` | Content Credentials (C2PA) of pictures, videos, sounds and PDFs, and labels of AI generators, checked offline |
-| Encrypt with a Password | `official-encrypt` | Files and folders, in the open [`age`](https://age-encryption.org) format |
+| Origin of a Picture | `official-origin` | Content Credentials (C2PA) of pictures, videos, sounds and PDFs, and labels of AI generators, checked offline, one by one or a whole folder |
+| Encrypt with a Password | `official-encrypt` | Files and folders, in the open [`age`](https://age-encryption.org) format, with a password or for the SSH or age key of somebody |
 | Compare Files | `official-compare` | Two texts, documents, PDFs or sheets, line by line, and two pictures or the pages of two PDFs by how they look |
 | Local AI Assistant | `official-assistant` | Summarize, ask, suggest names and folders, with a model on the computer: Ollama, LM Studio, llama.cpp. It only proposes |
 | Nearby Devices | `official-nearby` | Files and folders, to and from a phone or a computer with [LocalSend](https://localsend.org), or any browser with a QR code |

@@ -355,6 +355,32 @@ fn encrypt(b: &mut Bench) {
         .to_owned();
     let locked = b.makes("encrypt", &[&folder], password, b"age-encryption.org/v1");
     b.makes("decrypt", &[&locked], password, b"PK");
+    let shown = b.act("look", &[&locked], password);
+    b.says("what is inside", &shown, "dentro/a.txt");
+    let public = std::fs::read_to_string(b.sample("ssh.key.pub", "clave.pub")).unwrap_or_default();
+    let file = b.write("para ti.txt", "a secret");
+    let locked = b.makes(
+        "encrypt-for",
+        &[&file],
+        public.trim(),
+        b"age-encryption.org/v1",
+    );
+    #[cfg(feature = "forms")]
+    {
+        let key = b.sample("ssh.key", "clave").display().to_string();
+        b.act_form(
+            "decrypt-key",
+            &locked,
+            &[("key", &key), ("password", "kiwi")],
+        );
+        let open = std::fs::read(b.work.join("para ti (2).txt")).ok();
+        b.check(
+            open == std::fs::read(&file).ok(),
+            "the key does not open it",
+        );
+    }
+    #[cfg(not(feature = "forms"))]
+    let _ = locked;
 }
 
 fn disks(b: &mut Bench) {
@@ -468,6 +494,9 @@ fn origin(b: &mut Bench) {
         let shown = b.act("origin", &[&path], "");
         b.check(!shown.blocks.is_empty(), format!("nothing about a .{ext}"));
     }
+    let folder = signed.parent().expect("a folder").to_owned();
+    let shown = b.act("folder", &[&folder], "");
+    b.says("the folder", &shown, "By someone unknown");
 }
 
 fn pdf(b: &mut Bench) {

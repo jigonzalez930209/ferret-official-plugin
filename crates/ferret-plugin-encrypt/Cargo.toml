@@ -7,7 +7,8 @@ license.workspace = true
 
 [dependencies]
 ferret-plugin-sdk.workspace = true
-age = { version = "0.13", default-features = false, features = ["armor"] }
+# 0.13 with `ssh` wants another `rsa` than craft-pkcs7.
+age = { version = "0.12.1", default-features = false, features = ["armor", "ssh"] }
 zip.workspace = true
 
 [dev-dependencies]

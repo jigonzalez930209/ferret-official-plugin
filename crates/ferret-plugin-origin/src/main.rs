@@ -2,14 +2,16 @@
 
 //! Where a picture, a video or a sound comes from: its Content Credentials (C2PA), checked
 //! on the computer, and the labels that programs leave in it.
+mod audit;
 mod labels;
 
 use std::fs::File;
 use std::io::BufReader;
 use std::path::Path;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use c2pa::assertions::Actions;
-use c2pa::{Context, Error, Reader, ValidationState};
+use c2pa::{Context, Error, Manifest, Reader, ValidationState};
 use ferret_plugin_sdk::{PreviewBlock, Response, StyledSpan, run_plugin, tr};
 
 /// The companies that may sign, by the C2PA. See `trust/README.md`.
@@ -19,19 +21,13 @@ const LIST_DATE: &str = "2026-12-22";
 const MAX_STEPS: usize = 30;
 
 fn main() {
-    run_plugin(&["action/run"], |_, params| {
-        if params.action != "origin" {
-            return Err(format!("Unknown action: {}", params.action));
-        }
-        let [path] = params.paths.as_slice() else {
-            let why = tr(
-                &params.ferret.language,
-                "Select only one file",
-                "Selecciona un solo archivo",
-            );
-            return Err(why.into());
-        };
-        origin(path, &params.ferret.language)
+    run_plugin(&["action/run"], |_, params| match params.action.as_str() {
+        "origin" => match params.paths.as_slice() {
+            [path] => origin(path, &params.ferret.language),
+            several => audit::run(several, &params.ferret),
+        },
+        "folder" => audit::run(&params.paths, &params.ferret),
+        other => Err(format!("Unknown action: {other}")),
     });
 }
 
@@ -95,6 +91,18 @@ fn origin(path: &Path, lang: &str) -> Result<Response, String> {
 }
 
 fn read(ext: &str, file: File) -> Result<Reader, Error> {
+    // The lists of who may sign are read only once: it is what takes the longest.
+    static LISTS: Mutex<Option<Arc<Context>>> = Mutex::new(None);
+    let mut lists = LISTS.lock().unwrap_or_else(PoisonError::into_inner);
+    let context = match &*lists {
+        Some(context) => context.clone(),
+        None => lists.insert(Arc::new(context()?)).clone(),
+    };
+    drop(lists);
+    Reader::from_shared_context(&context).with_stream(ext, BufReader::new(file))
+}
+
+fn context() -> Result<Context, Error> {
     let settings = serde_json::json!({
         "trust": { "anchors": [
             { "trust_anchors": SIGNERS, "trust_kind": "manifest", "trust_uri": "https://c2pa.org/trust-list" },
@@ -102,8 +110,7 @@ fn read(ext: &str, file: File) -> Result<Reader, Error> {
         ]},
         "verify": { "remote_manifest_fetch": false, "ocsp_fetch": false },
     });
-    let context = Context::new().with_settings(settings)?;
-    Reader::from_context(context).with_stream(ext, BufReader::new(file))
+    Context::new().with_settings(settings)
 }
 
 const GREEN: &str = "#2ea043";
@@ -201,31 +208,12 @@ fn credentials(found: &Reader, lang: &str, blocks: &mut Vec<PreviewBlock>) {
     };
     field("Signed by", "Firmado por", manifest.issuer());
     field("Date", "Fecha", manifest.time());
-    let maker = manifest
-        .claim_generator_info
-        .iter()
-        .flatten()
-        .map(|i| {
-            [Some(i.name.as_str()), i.version.as_deref()]
-                .into_iter()
-                .flatten()
-                .collect::<Vec<_>>()
-                .join(" ")
-        })
-        .next()
-        .or_else(|| manifest.claim_generator().map(ToOwned::to_owned));
-    field("Program", "Programa", maker);
+    field("Program", "Programa", maker(manifest));
     field("Title", "Título", manifest.title().map(ToOwned::to_owned));
 
-    let actions = manifest.find_assertion::<Actions>("c2pa.actions");
-    let actions = actions.or_else(|_| manifest.find_assertion::<Actions>("c2pa.actions.v2"));
-    if let Ok(actions) = actions {
+    if let Some(actions) = actions(manifest) {
         let steps = actions.actions();
-        let kind = steps
-            .iter()
-            .filter_map(|a| a.source_type())
-            .filter_map(|k| serde_json::to_value(k).ok())
-            .find_map(|k| labels::source(k.as_str()?, lang));
+        let kind = kind(&actions, lang);
         if let Some(kind) = kind {
             blocks.push(PreviewBlock::field(tr(lang, "What it is", "Qué es"), kind));
         }
@@ -251,7 +239,7 @@ fn credentials(found: &Reader, lang: &str, blocks: &mut Vec<PreviewBlock>) {
             let signed = part
                 .active_manifest()
                 .and_then(|m| found.get_manifest(m))
-                .and_then(c2pa::Manifest::issuer);
+                .and_then(Manifest::issuer);
             blocks.push(item(match signed {
                 Some(by) => format!("{name} · {} {by}", tr(lang, "signed by", "firmado por")),
                 None => name.to_owned(),
@@ -267,6 +255,28 @@ fn credentials(found: &Reader, lang: &str, blocks: &mut Vec<PreviewBlock>) {
         ),
     };
     blocks.push(PreviewBlock::note(list));
+}
+
+/// The program that made it.
+fn maker(manifest: &Manifest) -> Option<String> {
+    let info = manifest.claim_generator_info.iter().flatten().next();
+    let own = info.map(|i| match &i.version {
+        Some(version) => format!("{} {version}", i.name),
+        None => i.name.clone(),
+    });
+    own.or_else(|| manifest.claim_generator().map(ToOwned::to_owned))
+}
+
+fn actions(manifest: &Manifest) -> Option<Actions> {
+    let find = |name| manifest.find_assertion::<Actions>(name).ok();
+    find("c2pa.actions").or_else(|| find("c2pa.actions.v2"))
+}
+
+/// Whether it is a photo, made by artificial intelligence…
+fn kind(actions: &Actions, lang: &str) -> Option<String> {
+    let all = actions.actions().iter().filter_map(|a| a.source_type());
+    all.filter_map(|k| serde_json::to_value(k).ok())
+        .find_map(|k| labels::source(k.as_str()?, lang))
 }
 
 /// The usual actions of the C2PA, in words.
