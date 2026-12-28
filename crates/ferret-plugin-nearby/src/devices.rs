@@ -158,8 +158,23 @@ pub fn interfaces() -> Vec<Ipv4Addr> {
     out
 }
 
+/// The address that goes out to the rest of the network is the first one: it is the one that a
+/// phone can reach, and not that of a virtual machine or a VPN. Nothing is sent to know it.
+pub fn reachable() -> Vec<Ipv4Addr> {
+    let mut all = interfaces();
+    let out = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).and_then(|s| {
+        s.connect((Ipv4Addr::new(192, 0, 2, 1), 9))?;
+        s.local_addr()
+    });
+    if let Ok(SocketAddr::V4(out)) = out {
+        all.sort_by_key(|ip| ip != out.ip());
+    }
+    all
+}
+
 /// Answers to those who greet, and greets, until `over`: so the others see this computer.
-pub fn be_seen(us: &Info, over: &AtomicBool) {
+/// `blocked` is told whether a firewall stops what comes: our own greeting has to come back.
+pub fn be_seen(us: &Info, over: &AtomicBool, blocked: &dyn Fn(bool)) {
     let Ok(hello) = serde_json::to_vec(&Info {
         announce: Some(true),
         ..us.clone()
@@ -171,6 +186,14 @@ pub fn be_seen(us: &Info, over: &AtomicBool) {
     };
     let mut known = Vec::new();
     let mut ears = None;
+    let mut heard = false;
+    let mut told = None;
+    let mut tell = |now: bool| {
+        if told != Some(now) {
+            told = Some(now);
+            blocked(now);
+        }
+    };
     let mut buf = [0; 4096];
     while !over.load(Ordering::Relaxed) {
         // The network can change while it listens.
@@ -183,10 +206,14 @@ pub fn be_seen(us: &Info, over: &AtomicBool) {
                 }
                 let _ = ears.set_read_timeout(Some(Duration::from_millis(500)));
             }
-            for ip in &now {
-                let _ = say(*ip, &hello);
-            }
+            heard = false;
             known = now;
+        }
+        let mut greeted = false;
+        if !heard {
+            for ip in &known {
+                greeted |= !ip.is_loopback() && say(*ip, &hello).is_ok();
+            }
         }
         let Some(ears) = &ears else {
             std::thread::sleep(Duration::from_secs(2));
@@ -194,6 +221,11 @@ pub fn be_seen(us: &Info, over: &AtomicBool) {
         };
         let since = Instant::now();
         while since.elapsed() < Duration::from_secs(10) && !over.load(Ordering::Relaxed) {
+            // Windows does not send it back through its firewall, so nothing is known there.
+            if cfg!(unix) && greeted && !heard && since.elapsed() > Duration::from_secs(3) {
+                greeted = false;
+                tell(true);
+            }
             let Ok((n, from)) = ears.recv_from(&mut buf) else {
                 continue;
             };
@@ -202,7 +234,11 @@ pub fn be_seen(us: &Info, over: &AtomicBool) {
                 continue;
             };
             if info.fingerprint == us.fingerprint {
-                // Our own actions, which only look for others.
+                // Our own greeting, or our actions, which only look for others.
+                if !from.ip().is_loopback() && info.port == us.port {
+                    heard = true;
+                    tell(false);
+                }
                 continue;
             }
             if let Some(device) = Device::new(info, from.ip()) {
@@ -226,7 +262,9 @@ fn shared_socket() -> std::io::Result<UdpSocket> {
 }
 
 fn greet(interfaces: &[Ipv4Addr], mut us: Info, found: &Found, tick: &(dyn Fn() + Sync)) {
-    let Ok(server) = TcpListener::bind((Ipv4Addr::UNSPECIFIED, 0)) else {
+    // The usual port is the one that a firewall lets through.
+    let server = TcpListener::bind((Ipv4Addr::UNSPECIFIED, PORT));
+    let Ok(server) = server.or_else(|_| TcpListener::bind((Ipv4Addr::UNSPECIFIED, 0))) else {
         return;
     };
     us.port = server.local_addr().ok().map(|a| a.port());

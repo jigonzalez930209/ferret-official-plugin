@@ -2,7 +2,7 @@
 api = 4
 id = "official-nearby"
 name = "Nearby Devices"
-version = "0.11.0"
+version = "0.12.1"
 description = "Sends files to a phone or another computer on the same network, and receives them, without the internet. With LocalSend, or with only a code to read."
 command = ["ferret-plugin-nearby"]
 requires = ["actions", "input", "result-actions", "progress", "choices", "data", "listeners"]
@@ -17,8 +17,8 @@ icon = "smartphone"
 
 [[actions]]
 id = "qr"
-title = "Phone with a QR Code…"
-titles = { es = "Móvil con un código QR…" }
+title = "Receive or Share with a QR Code…"
+titles = { es = "Recibir o compartir con un código QR…" }
 when = "any"
 icon = "qr-code"
 
@@ -57,3 +57,10 @@ when = "result"
 icon = "link"
 input = "Its address, as LocalSend shows it on the other device: 192.168.1.20"
 inputs = { es = "Su dirección, como la muestra LocalSend en el otro dispositivo: 192.168.1.20" }
+
+[[actions]]
+id = "log"
+title = "See What Has Happened"
+titles = { es = "Ver lo que ha pasado" }
+when = "result"
+icon = "list"

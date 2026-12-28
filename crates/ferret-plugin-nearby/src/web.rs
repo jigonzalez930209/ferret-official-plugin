@@ -11,6 +11,7 @@ use rustls::{ServerConfig, ServerConnection, StreamOwned};
 use crate::identity;
 
 const MAX_HEAD: u64 = 64 * 1024;
+const READ: Duration = Duration::from_secs(30);
 
 pub trait Stream: Read + Write + Send {}
 impl<T: Read + Write + Send> Stream for T {}
@@ -42,11 +43,26 @@ pub fn config() -> Result<Arc<ServerConfig>, String> {
     Ok(Arc::new(config))
 }
 
+/// Whether who called has gone without waiting for the answer. It says nothing more while it
+/// waits, so anything that comes is its goodbye.
+pub fn gone(tcp: &TcpStream, safe: bool) -> bool {
+    let _ = tcp.set_read_timeout(Some(Duration::from_millis(2)));
+    let mut next = [0; 5];
+    let gone = match tcp.peek(&mut next) {
+        Ok(0) => true,
+        // An alert of TLS, on its own or inside the encryption.
+        Ok(n) => safe && n == 5 && (next[0] == 0x15 || (next[0] == 0x17 && next[3..] == [0, 19])),
+        Err(e) => !matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut),
+    };
+    let _ = tcp.set_read_timeout(Some(READ));
+    gone
+}
+
 /// Who calls says with its first byte whether it wants TLS.
 pub fn open(tcp: TcpStream, config: &Arc<ServerConfig>) -> io::Result<(Line, bool)> {
     tcp.set_nonblocking(false)?;
     tcp.set_nodelay(true)?;
-    tcp.set_read_timeout(Some(Duration::from_secs(30)))?;
+    tcp.set_read_timeout(Some(READ))?;
     tcp.set_write_timeout(Some(Duration::from_secs(60)))?;
     let mut first = [0];
     if tcp.peek(&mut first)? == 0 {
@@ -114,6 +130,15 @@ impl Request {
         self.query.get(key).map_or("", String::as_str)
     }
 
+    /// How long it says that its body is. Nothing when it comes in pieces, which say where
+    /// they end.
+    pub fn length(&self) -> Option<u64> {
+        let header = |key: &str| self.headers.get(key).map(String::as_str);
+        let pieces = header("transfer-encoding").is_some_and(|v| v.contains("chunked"));
+        let length = header("content-length").and_then(|v| v.parse().ok());
+        (!pieces).then(|| length.unwrap_or(0))
+    }
+
     /// Its body, as it comes.
     pub fn body<'a>(&self, line: &'a mut Line) -> io::Result<Box<dyn Read + 'a>> {
         let header = |key: &str| self.headers.get(key).map(String::as_str);
@@ -165,6 +190,13 @@ impl Read for Chunks<'_> {
             let bad = |_| io::Error::from(ErrorKind::InvalidData);
             self.left = u64::from_str_radix(size, 16).map_err(bad)?;
             self.over = self.left == 0;
+            // What is after the last piece is of the body too.
+            while self.over {
+                let mut end = String::new();
+                if self.line.by_ref().take(1024).read_line(&mut end)? <= 2 {
+                    break;
+                }
+            }
         }
         if self.over {
             return Ok(0);

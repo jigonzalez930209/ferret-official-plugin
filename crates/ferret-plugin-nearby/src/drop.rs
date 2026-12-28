@@ -1,14 +1,15 @@
 //! A page for a phone without LocalSend: its camera reads a code, and its browser takes the
 //! files or sends others. The listener is who has it.
 use std::io::Write;
-use std::net::IpAddr;
+use std::net::{IpAddr, TcpStream};
 use std::path::PathBuf;
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 use ferret_plugin_sdk::{Params, PreviewBlock, Response, data_dir, human_size, image_frame, tr};
 use serde::{Deserialize, Serialize};
 
 use crate::receive::{self, Post};
+use crate::told::{self, now};
 use crate::web::{self, Line, Request};
 use crate::{devices, files};
 
@@ -21,6 +22,8 @@ const LASTS: Duration = Duration::from_secs(3600);
 struct Alive {
     port: u16,
     at: u64,
+    /// A firewall stops what comes, if it is known.
+    blocked: Option<bool>,
 }
 
 /// What the last code gives.
@@ -29,11 +32,6 @@ struct Shared {
     token: String,
     paths: Vec<PathBuf>,
     until: u64,
-}
-
-fn now() -> u64 {
-    let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
-    now.map_or(0, |d| d.as_secs())
 }
 
 fn read<T: serde::de::DeserializeOwned>(name: &str) -> Option<T> {
@@ -51,8 +49,48 @@ fn write(name: &str, what: &impl Serialize) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-pub fn alive(port: u16) {
-    let _ = write("listening", &Alive { port, at: now() });
+pub fn alive(port: u16, blocked: Option<bool>) {
+    let at = now();
+    let _ = write("listening", &Alive { port, at, blocked });
+}
+
+/// All that is known of what has happened.
+pub fn log(lang: &str) -> Response {
+    let all = told::lately(400, lang);
+    let none = tr(
+        lang,
+        "Nothing has happened yet.",
+        "Todavía no ha pasado nada.",
+    );
+    let all = if all.is_empty() {
+        none.into()
+    } else {
+        all.join("\n")
+    };
+    Response {
+        text: Some(all),
+        ..Default::default()
+    }
+}
+
+/// What has happened last, under the code.
+fn lately(out: &mut Response, lang: &str) {
+    let last = told::lately(5, lang);
+    if last.is_empty() {
+        return;
+    }
+    let title = tr(lang, "Lately", "Lo último");
+    out.blocks.push(PreviewBlock::heading(3, title));
+    for line in last {
+        out.blocks.push(PreviewBlock::Item {
+            ordered: false,
+            index: None,
+            checked: None,
+            spans: vec![ferret_plugin_sdk::StyledSpan::plain(&line)],
+            depth: 0,
+        });
+    }
+    out.actions.push("log".into());
 }
 
 pub fn gone() {
@@ -66,6 +104,21 @@ pub fn gone() {
 pub fn show(params: &Params) -> Result<Response, String> {
     let lang = params.ferret.language.as_str();
     let alive: Alive = read("listening").unwrap_or_default();
+    if alive.at + ALIVE < now() && params.ferret.can("listener-cards") {
+        // Ferret turns it on with this button, and asks for the code again.
+        let what = tr(
+            lang,
+            "For the phone to reach this computer, it has to be receiving. What comes is saved in Downloads, and it asks you each time.",
+            "Para que el móvil llegue a este ordenador, tiene que estar recibiendo. Lo que llega se guarda en Descargas, y te pregunta cada vez.",
+        );
+        let mut out = Response {
+            blocks: vec![PreviewBlock::text(what)],
+            actions: vec!["listener:receive".into()],
+            ..Default::default()
+        };
+        lately(&mut out, lang);
+        return Ok(out);
+    }
     if alive.at + ALIVE < now() {
         let first = tr(
             lang,
@@ -75,13 +128,20 @@ pub fn show(params: &Params) -> Result<Response, String> {
         return Err(first.into());
     }
     let items = files::all(&params.paths)?;
+    // The same code goes on while it is for the same files: a phone can have it open.
+    let before: Shared = read("shared").unwrap_or_default();
+    let same = before.token.len() == 32 && before.paths == params.paths && before.until > now();
     let shared = Shared {
-        token: receive::token()?,
+        token: if same {
+            before.token
+        } else {
+            receive::token()?
+        },
         paths: params.paths.clone(),
         until: now() + LASTS.as_secs(),
     };
     write("shared", &shared)?;
-    let links = devices::interfaces().into_iter();
+    let links = devices::reachable().into_iter();
     let links = links.map(|ip| format!("http://{ip}:{}/t/{}/", alive.port, shared.token));
     let links: Vec<String> = links.collect();
     let link = links.first().ok_or("There is no network")?;
@@ -102,6 +162,13 @@ pub fn show(params: &Params) -> Result<Response, String> {
         blocks: vec![PreviewBlock::text(what)],
         ..Default::default()
     };
+    if alive.blocked == Some(true) {
+        out.blocks.push(PreviewBlock::note(tr(
+            lang,
+            "The firewall of this computer lets nothing in, so the phone will not open the page. Let in port 53317 (TCP and UDP) from your own network.",
+            "El cortafuegos de este ordenador no deja entrar nada, así que el móvil no abrirá la página. Deja entrar el puerto 53317 (TCP y UDP) desde tu propia red.",
+        )));
+    }
     if !items.is_empty() {
         let label = tr(lang, "To take", "Para llevarse");
         out.blocks
@@ -125,9 +192,10 @@ pub fn show(params: &Params) -> Result<Response, String> {
         .push(PreviewBlock::code(None, links.iter().map(String::as_str)));
     out.blocks.push(PreviewBlock::note(tr(
         lang,
-        "Both have to be on the same network. It works for an hour, or until another code is made. It goes without encryption: on a network of others, better with LocalSend.",
-        "Los dos tienen que estar en la misma red. Funciona durante una hora, o hasta que se haga otro código. Va sin cifrar: en una red ajena, mejor con LocalSend.",
+        "Both have to be on the same network. It works for an hour, or until a code is made for other files. It goes without encryption: on a network of others, better with LocalSend.",
+        "Los dos tienen que estar en la misma red. Funciona durante una hora, o hasta que se haga un código para otros archivos. Va sin cifrar: en una red ajena, mejor con LocalSend.",
     )));
+    lately(&mut out, lang);
     Ok(out)
 }
 
@@ -161,6 +229,7 @@ pub fn serve(
     rest: &str,
     request: &Request,
     line: &mut Line,
+    watch: &TcpStream,
     from: IpAddr,
     post: &Post,
 ) -> std::io::Result<()> {
@@ -177,9 +246,15 @@ pub fn serve(
     }
     let browser = tr(lang, "A phone with the code", "Un móvil con el código");
     match (request.method.as_str(), what) {
-        ("POST", "prepare") => receive::prepare(request, line, from, Some(browser), post),
+        ("POST", "prepare") => receive::prepare(request, line, watch, from, Some(browser), post),
         ("POST", "upload") => receive::upload(request, line, from, post),
         ("GET", "") => {
+            let opened = tr(
+                lang,
+                "opened the page of the code",
+                "abrió la página del código",
+            );
+            told::note(&format!("{from} {opened}"));
             let items = files::all(&shared.paths).unwrap_or_default();
             page(line, &items, lang)
         }
