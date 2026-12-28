@@ -19,13 +19,13 @@ Official native plugins for [Ferret](https://github.com/jigonzalez930209/ferret)
 | QR & Barcodes | `official-qr` | Read QR, Aztec, Data Matrix and barcodes from images and PDFs offline, and generate PNG, SVG or Wi-Fi QR codes |
 | CAD Plans | `official-cad` | `.dxf`, `.dwg`: the drawing and its sheets |
 | Video and Audio | `official-media` | Make smaller, convert to MP4, cut, join, even out the volume, subtitles, take out or remove the sound, GIF, picture. Needs FFmpeg |
-| Docker | `official-docker` | The services of a Compose project: state, start, stop, restart, logs, of all or of one, and what they use. Needs Docker |
+| Docker | `official-docker` | The services of a Compose project: state, start, stop, restart, logs, of all or of one, and what they use. Needs Docker or Podman |
 | Origin of a Picture | `official-origin` | Content Credentials (C2PA) of pictures, videos, sounds and PDFs, and labels of AI generators, checked offline, one by one or a whole folder |
 | Encrypt with a Password | `official-encrypt` | Files and folders, in the open [`age`](https://age-encryption.org) format, with a password or for the SSH or age key of somebody |
 | Compare Files | `official-compare` | Two texts, documents, PDFs or sheets, line by line, and two pictures or the pages of two PDFs by how they look |
 | Local AI Assistant | `official-assistant` | Summarize, ask about files or a folder, describe pictures, take data out to Excel, suggest names and folders, with a model on the computer: Ollama, LM Studio, llama.cpp |
 | Nearby Devices | `official-nearby` | Files and folders, to and from a phone or a computer with [LocalSend](https://localsend.org), or any browser with a QR code |
-| Subtitles and Transcription | `official-transcribe` | What is said in videos and recordings, as `.srt` or `.txt`, and translated to English. Needs FFmpeg |
+| Subtitles and Transcription | `official-transcribe` | What is said in videos and recordings, as `.srt` or `.txt`, with who says each thing, and translated to English. Needs FFmpeg |
 | 3D Models | `official-model` | `.stl`, `.step`, `.3mf`, `.obj`, `.glb`, `.gltf`, `.ply` |
 | Markdown Preview | `official-markdown` | `.md`, `.markdown`, `.mdx` |
 | HTML Preview | `official-html` | `.html`, `.htm`, `.xhtml`, with their pictures and tables; tables as CSV or Excel |

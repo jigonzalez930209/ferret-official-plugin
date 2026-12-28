@@ -778,7 +778,7 @@ fn transcribe(b: &mut Bench) {
         .collect();
     let all: Vec<&Path> = files.iter().map(PathBuf::as_path).collect();
     // The first time it asks for a model.
-    for action in ["subtitles", "text", "english"] {
+    for action in ["subtitles", "text", "people", "english"] {
         let shown = b.act(action, &all, "");
         b.says(action, &shown, "181.3 MB");
     }
@@ -809,6 +809,14 @@ fn transcribe(b: &mut Bench) {
     b.check(body.contains("country"), format!("the text: {body}"));
     b.makes("english", &[&speech], "", b"1\n");
     b.act_on("text-with", &[&speech], "tiny", "");
+    // Only one person speaks in it.
+    let shown = b.act_on("people-with", &[&speech], "tiny", "");
+    b.says("people-with", &shown, "Person 1");
+    b.check(
+        !format!("{shown:?}").contains("Person 2"),
+        "it hears two people where there is one",
+    );
+    b.makes("people", &[&speech], "", b"Person 1 [");
     b.act_on("english-with", &[&speech], "tiny", "");
 }
 

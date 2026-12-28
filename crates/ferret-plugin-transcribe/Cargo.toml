@@ -7,6 +7,9 @@ license.workspace = true
 
 [dependencies]
 ferret-plugin-sdk.workspace = true
+rten.workspace = true
+rten-tensor.workspace = true
+rustfft.workspace = true
 sha2.workspace = true
 ureq.workspace = true
 whisper-rs = { version = "0.16", default-features = false }

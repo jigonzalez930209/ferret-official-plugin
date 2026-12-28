@@ -11,8 +11,21 @@ use sha2::{Digest, Sha256};
 const FROM: &str =
     "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1";
 
+/// Tells voices apart: ResNet34 of WeSpeaker (CC-BY-4.0), taught with the VoxCeleb voices.
+pub const EARS: Model = Model {
+    id: "voices",
+    from: "https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM/resolve/f0c48c298fd835726c27956a5d617bad7115627e",
+    file: "voxceleb_resnet34_LM.onnx",
+    size: 26_530_309,
+    sha256: "7bb2f06e9df17cdf1ef14ee8a15ab08ed28e8d0ef5054ee135741560df2ec068",
+    translates: false,
+    names: ("Voices", "Voces"),
+    about: ("", ""),
+};
+
 pub struct Model {
     pub id: &'static str,
+    from: &'static str,
     file: &'static str,
     pub size: u64,
     sha256: &'static str,
@@ -25,6 +38,7 @@ pub struct Model {
 pub const MODELS: [Model; 4] = [
     Model {
         id: "small",
+        from: FROM,
         file: "ggml-small-q5_1.bin",
         size: 190_085_487,
         sha256: "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
@@ -37,6 +51,7 @@ pub const MODELS: [Model; 4] = [
     },
     Model {
         id: "turbo",
+        from: FROM,
         file: "ggml-large-v3-turbo-q5_0.bin",
         size: 574_041_195,
         sha256: "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
@@ -49,6 +64,7 @@ pub const MODELS: [Model; 4] = [
     },
     Model {
         id: "base",
+        from: FROM,
         file: "ggml-base-q5_1.bin",
         size: 59_707_625,
         sha256: "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
@@ -61,6 +77,7 @@ pub const MODELS: [Model; 4] = [
     },
     Model {
         id: "tiny",
+        from: FROM,
         file: "ggml-tiny-q5_1.bin",
         size: 32_152_673,
         sha256: "818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7",
@@ -115,7 +132,7 @@ impl Model {
             .build()
             .into();
         let mut answer = agent
-            .get(format!("{FROM}/{}", self.file))
+            .get(format!("{}/{}", self.from, self.file))
             .call()
             .map_err(|e| fail(e.to_string()))?;
         // Another call may be downloading it too.
