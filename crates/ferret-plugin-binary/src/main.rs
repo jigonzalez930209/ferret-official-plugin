@@ -97,12 +97,12 @@ impl About {
                 lang,
                 lost,
                 (
-                    "{} library is not in this computer: it may not open.",
-                    "{} libraries are not in this computer: it may not open.",
+                    "library is not in this computer: it may not open.",
+                    "libraries are not in this computer: it may not open.",
                 ),
                 (
-                    "Falta {} biblioteca en este equipo: puede que no se abra.",
-                    "Faltan {} bibliotecas en este equipo: puede que no se abra.",
+                    "biblioteca no está en este equipo: puede que no se abra.",
+                    "bibliotecas no están en este equipo: puede que no se abra.",
                 ),
             )));
             // What is wrong goes first.

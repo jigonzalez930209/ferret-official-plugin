@@ -57,6 +57,7 @@ pub fn run(b: &mut Bench) {
         "official-pdf" => pdf(b),
         "official-pim" => pim(b),
         "official-qr" => qr(b),
+        "official-redact" => private(b),
         "official-transcribe" => transcribe(b),
         // The others only have previews. A new action without its case is told at the end.
         _ => {}
@@ -358,6 +359,45 @@ fn disks(b: &mut Bench) {
         let file = image.with_extension("").join(inside).join("kiwi.txt");
         let good = std::fs::read(&file).is_ok_and(|t| t.starts_with(b"The kiwi is green"));
         b.check(good, format!(".{ext}: the file is not taken out"));
+    }
+}
+
+fn private(b: &mut Bench) {
+    for ext in ["docx", "odt", "xlsx", "pdf", "jpg", "png", "webp"] {
+        let file = b.sample(&format!("private.{ext}"), &format!("Privado ñ {ext}.{ext}"));
+        let photo = matches!(ext, "jpg" | "png" | "webp");
+        let shown = b.act("check", &[&file], "");
+        b.says(ext, &shown, if photo { "K-1" } else { "an•••m" });
+        let copy = b.makes("clean-copy", &[&file], "", b"");
+        let shown = b.act("check", &[&copy], "");
+        b.says(&format!("the copy of .{ext}"), &shown, "Nothing private");
+    }
+    // The same inside, with another name.
+    for (ext, own) in [("docm", "docx"), ("xlsm", "xlsx"), ("jpeg", "jpg")] {
+        let file = b.sample(&format!("private.{own}"), &format!("Otro ñ.{ext}"));
+        b.act("check", &[&file], "");
+        b.makes("clean-copy", &[&file], "", b"");
+    }
+    for ext in ["pptx", "ods", "odp"] {
+        let file = b.sample(&format!("sample.{ext}"), &format!("Privado ñ {ext}.{ext}"));
+        b.act("check", &[&file], "");
+        let copy = b.makes("clean-copy", &[&file], "", b"PK");
+        let shown = b.act("check", &[&copy], "");
+        b.says(&format!("the copy of .{ext}"), &shown, "Nothing private");
+    }
+    for ext in [
+        "txt", "log", "md", "csv", "tsv", "json", "jsonl", "xml", "yaml", "yml", "ini", "conf",
+        "env", "sql",
+    ] {
+        let file = b.write(&format!("notas ñ {ext}.{ext}"), "Kiwi: ana.p@example.com");
+        let shown = b.act("check", &[&file], "");
+        b.says(ext, &shown, "an•••m");
+        let copy = b.makes("clean-copy", &[&file], "", b"Kiwi: REMOVED-EMAIL");
+        let same = std::fs::read_to_string(&file).is_ok_and(|t| t.contains("ana.p@"));
+        b.check(
+            copy != file && same,
+            format!(".{ext}: the text itself was changed"),
+        );
     }
 }
 

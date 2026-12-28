@@ -26,21 +26,21 @@ pub fn run(params: &Params) -> Result<Response, String> {
         trn(
             lang,
             done.files,
-            ("{} file taken out", "{} files taken out"),
-            ("{} archivo extraído", "{} archivos extraídos"),
+            ("file taken out", "files taken out"),
+            ("archivo extraído", "archivos extraídos"),
         ),
         human_size(done.bytes),
     );
     for (count, english, spanish) in [
         (
             done.failed,
-            ("{} could not be read", "{} could not be read"),
-            ("{} no se pudo leer", "{} no se pudieron leer"),
+            ("could not be read", "could not be read"),
+            ("no se pudo leer", "no se pudieron leer"),
         ),
         (
             done.others,
-            ("{} link left out", "{} links left out"),
-            ("{} enlace omitido", "{} enlaces omitidos"),
+            ("link left out", "links left out"),
+            ("enlace omitido", "enlaces omitidos"),
         ),
     ] {
         if count > 0 {

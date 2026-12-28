@@ -37,6 +37,7 @@ Official native plugins for [Ferret](https://github.com/jigonzalez930209/ferret)
 | Package Metadata | `official-package` | `.apk`, `.jar`, `.deb`, `.rpm`, `.whl`, `.vsix` (name, version, files) |
 | Disk Images | `official-diskimg` | `.iso`, `.img`, `.vhd`, `.vhdx`, `.qcow2`, `.vmdk`: their partitions and files, to take them out without mounting; `.wim`: what it installs |
 | Programs and Libraries | `official-binary` | `.exe`, `.dll`, `.sys`, `.so`, `.elf`, `.o`, `.a`, `.lib`, `.rlib`, `.wasm`: what they are, what they need and how they are protected |
+| Private Data | `official-redact` | Finds emails, phones, accounts, cards, passwords and hidden details in photos, PDFs, Office and LibreOffice documents and texts, and saves a copy without them |
 | Font Preview | `official-font` | `.ttf`, `.otf`, `.woff`, `.woff2`, with your text, their characters and their styles |
 | Torrent Info | `official-torrent` | `.torrent` |
 | Comic Books | `official-comic` | `.cbz`, `.cbr`, `.cb7` |

@@ -43,6 +43,8 @@ ext4-view = "1"
 fatfs = "0.3"
 ntfs = "0.4"
 object = { version = "0.39", default-features = false, features = ["archive", "elf", "macho", "pe", "read_core", "std"] }
+regex = "1"
+kamadak-exif = "0.6"
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 tempfile = "3"
 csv = "1"

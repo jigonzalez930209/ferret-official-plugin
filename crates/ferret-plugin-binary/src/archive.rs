@@ -32,12 +32,7 @@ pub fn show(data: Read<'_>, lang: &str) -> Result<Vec<PreviewBlock>, String> {
         ),
         PreviewBlock::field(
             tr(lang, "It has", "Tiene"),
-            trn(
-                lang,
-                count,
-                ("{} piece", "{} pieces"),
-                ("{} pieza", "{} piezas"),
-            ),
+            trn(lang, count, ("piece", "pieces"), ("pieza", "piezas")),
         ),
     ];
     if !arch.is_empty() {
