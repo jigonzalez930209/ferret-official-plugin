@@ -147,12 +147,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "ferret-confine"
+version = "0.35.0"
+source = "git+https://github.com/jigonzalez930209/ferret?tag=v0.35.0#52c296258d5124c65f6e8462e42f39eae62596ee"
+dependencies = [
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "ferret-plugins"
-version = "0.34.1"
-source = "git+https://github.com/jigonzalez930209/ferret?rev=cf160fbe7edd380ae4c6f09285bc54c04b575cfe#cf160fbe7edd380ae4c6f09285bc54c04b575cfe"
+version = "0.35.0"
+source = "git+https://github.com/jigonzalez930209/ferret?tag=v0.35.0#52c296258d5124c65f6e8462e42f39eae62596ee"
 dependencies = [
  "crossbeam-channel",
+ "ferret-confine",
  "log",
+ "rustix",
  "serde",
  "serde_json",
  "sysinfo",
