@@ -1,0 +1,10 @@
+api = 2
+id = "official-binary"
+name = "Programs and Libraries"
+version = "0.12.0"
+description = "What a program or a library is, what it needs, what it offers and how it is protected, without running it: EXE, DLL, ELF, SO and WASM."
+command = ["ferret-plugin-binary"]
+requires = ["previewers", "blocks"]
+
+[[previewers]]
+extensions = ["exe", "dll", "sys", "so", "elf", "o", "a", "lib", "rlib", "wasm"]

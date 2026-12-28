@@ -35,6 +35,7 @@ Official native plugins for [Ferret](https://github.com/jigonzalez930209/ferret)
 | SQLite Databases | `official-sqlite` | `.sqlite`, `.sqlite3`, `.db`: every row of each table, also as Excel or CSV |
 | Jupyter Notebooks | `official-notebook` | `.ipynb` with its plots and tables, also as HTML, Markdown or code |
 | Package Metadata | `official-package` | `.apk`, `.jar`, `.deb`, `.rpm`, `.whl`, `.vsix` (name, version, files) |
+| Programs and Libraries | `official-binary` | `.exe`, `.dll`, `.sys`, `.so`, `.elf`, `.o`, `.a`, `.lib`, `.rlib`, `.wasm`: what they are, what they need and how they are protected |
 | Font Preview | `official-font` | `.ttf`, `.otf`, `.woff`, `.woff2`, with your text, their characters and their styles |
 | Torrent Info | `official-torrent` | `.torrent` |
 | Comic Books | `official-comic` | `.cbz`, `.cbr`, `.cb7` |

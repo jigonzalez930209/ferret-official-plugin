@@ -184,6 +184,7 @@ fn good(b: &mut Bench, id: &str, ext: &str, answer: &Response) {
         },
         "official-parquet" if ext == "parquet" => Some("bool_col"),
         "official-cert" => Some("ferret-test"),
+        "official-binary" if ext == "exe" => Some("KERNEL32"),
         "official-bills" => Some("Total"),
         "official-office" if matches!(ext, "ppt" | "pptx") => Some("first slide"),
         "official-office" if ext == "xls" => Some("Test spreadsheet"),

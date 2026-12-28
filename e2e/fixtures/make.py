@@ -2,7 +2,8 @@
 """Makes the samples of this folder again: python3 make.py
 
 They are kept in the repository so that the machines that test need none of these
-programs: LibreOffice Writer, OpenSSL, FFmpeg, Pillow, odfpy, openpyxl, rpmbuild and dpkg-deb.
+programs: LibreOffice Writer, OpenSSL, FFmpeg, Pillow, odfpy, openpyxl, rpmbuild, dpkg-deb,
+GCC, wat2wasm, and Rust with the target x86_64-pc-windows-msvc.
 
 `sample.arrow`, `.feather` and `.avro` are made by
 `cargo test -p ferret-plugin-parquet samples -- --ignored`.
@@ -439,3 +440,35 @@ def lsm(at):
         images.append((4, 4, [[0] * 16, [0] * 16], {254: (4, [1])}))
     return tiff(images)
 put("sample.lsm", lsm(len(lsm(0))) + colors)
+
+# Programs and libraries ------------------------------------------------------
+WINDOWS = """#![no_std]
+#![no_main]
+#[panic_handler] fn p(_: &core::panic::PanicInfo) -> ! { loop {} }
+#[link(name = "kernel32", kind = "raw-dylib")] unsafe extern "system" { fn ExitProcess(c: u32) -> !; }
+#[unsafe(no_mangle)] pub extern "system" fn start() -> ! { unsafe { ExitProcess(0) } }
+#[unsafe(no_mangle)] pub extern "system" fn kiwi() -> u32 { 7 }
+#[unsafe(no_mangle)] pub extern "system" fn _DllMainCRTStartup(_: usize, _: u32, _: usize) -> i32 { 1 }
+"""
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = pathlib.Path(tmp)
+    (tmp / "w.rs").write_text(WINDOWS)
+    (tmp / "r.rs").write_text("pub fn kiwi()->u32{7}")
+    (tmp / "k.c").write_text("int kiwi(void){return 7;} int main(void){return kiwi();}")
+    (tmp / "l.c").write_text("int kiwi(void){return 7;} static int seed=3; int melon(void){return seed;}")
+    (tmp / "w.wat").write_text('(module (import "env" "log" (func (param i32))) (memory (export "memory") 1)'
+                               ' (func (export "kiwi") (result i32) i32.const 7))')
+    windows = ["rustc", "--edition", "2024", "w.rs", "--target", "x86_64-pc-windows-msvc", "-Clinker=rust-lld",
+               "-Clinker-flavor=lld-link", "-Cpanic=abort", "-Copt-level=s", "-Clink-arg=/nodefaultlib"]
+    run(*windows, "--crate-type=bin", "-osample.exe", "-Clink-arg=/entry:start", "-Clink-arg=/subsystem:console", cwd=tmp)
+    run(*windows, "--crate-type=cdylib", "-osample.dll", cwd=tmp)
+    run("rustc", "--crate-type=rlib", "--crate-name=kiwi", "-O", "r.rs", "-osample.rlib", cwd=tmp)
+    run("gcc", "-Os", "-s", "-rdynamic", "k.c", "-osample.elf", cwd=tmp)
+    run("gcc", "-Os", "-s", "-shared", "-fPIC", "l.c", "-osample.so", cwd=tmp)
+    run("gcc", "-Os", "-c", "l.c", "-osample.o", cwd=tmp)
+    run("ar", "rcsD", "sample.a", "sample.o", cwd=tmp)
+    run("wat2wasm", "w.wat", "-o", "sample.wasm", cwd=tmp)
+    shutil.copy(tmp / "sample.dll", tmp / "sample.sys")
+    shutil.copy(tmp / "sample.dll.lib", tmp / "sample.lib")
+    for ext in ("exe", "dll", "sys", "lib", "elf", "so", "o", "a", "rlib", "wasm"):
+        put(f"sample.{ext}", (tmp / f"sample.{ext}").read_bytes())
