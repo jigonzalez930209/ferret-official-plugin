@@ -8,6 +8,16 @@ Read a PDF in the previewer, and merge, split, turn, shrink or protect it.
 
 Before Ferret 0.32, only the first 30 pages.
 
+## Put the pages in order
+
+In the whole window, press **Put the pages in order** in the bar. Every page is there, small:
+
+- **Drag** one, or several, to another place. <kbd>Ctrl</kbd> and <kbd>Shift</kbd> choose several, as with files.
+- <kbd>Del</kbd> takes away the chosen ones, and the arrows turn them.
+- **Save a copy** makes a new PDF next to this one, with its links and bookmarks.
+
+It needs Ferret 0.34.1.
+
 ## The tools
 
 1. Select one PDF, or several.

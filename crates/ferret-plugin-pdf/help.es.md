@@ -8,6 +8,16 @@ Lee un PDF en la vista previa, y únelo, divídelo, gíralo, redúcelo o protég
 
 Antes de Ferret 0.32, solo las 30 primeras páginas.
 
+## Ordenar las páginas
+
+En toda la ventana, pulsa **Ordenar las páginas** en la barra. Aparecen todas en pequeño:
+
+- **Arrastra** una, o varias, a otro sitio. Con <kbd>Ctrl</kbd> y <kbd>Shift</kbd> eliges varias, como con los archivos.
+- <kbd>Supr</kbd> quita las elegidas, y las flechas las giran.
+- **Guardar una copia** hace un PDF nuevo al lado de este, con sus enlaces y marcadores.
+
+Necesita Ferret 0.34.1.
+
 ## Las herramientas
 
 1. Selecciona un PDF, o varios.

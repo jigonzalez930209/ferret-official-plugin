@@ -215,6 +215,9 @@ fn pdf(b: &mut Bench) {
     b.says("the merged PDF", &shown, "3");
     b.makes("extract", &[&all], "1, 3", PDF);
     b.makes("remove", &[&all], "2", PDF);
+    let ordered = b.makes("arrange", &[&all], "3,1@90", PDF);
+    let shown = b.act("tools", &[&ordered], "");
+    b.says("the PDF in another order", &shown, "2");
     b.makes("split", &[&all], "", b"");
     b.makes("rotate-right", &[&one], "", PDF);
     b.makes("rotate-left", &[&one], "", PDF);

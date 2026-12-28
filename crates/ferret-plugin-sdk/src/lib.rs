@@ -427,6 +427,10 @@ pub struct Response {
     pub total_pages: Option<u32>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub page_sizes: Vec<[u32; 2]>,
+    /// The id of the action that saves the pages in another order, for a Ferret that lets the
+    /// user arrange them. An older one ignores it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arrange: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub controls: Vec<Control>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

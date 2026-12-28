@@ -134,6 +134,7 @@ impl Open {
             frames,
             total_pages: Some(sizes.len() as u32),
             page_sizes: sizes,
+            arrange: Some("arrange".into()),
             ..Default::default()
         })
     }

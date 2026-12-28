@@ -62,6 +62,15 @@ input = "Pages to take away, for example 2, 7-9"
 inputs = { es = "Páginas que sobran, por ejemplo 2, 7-9" }
 timeout_secs = 300
 
+# Asked by the window where the pages are put in order (Ferret 0.34.1).
+[[actions]]
+id = "arrange"
+title = "Put the Pages in Order"
+titles = { es = "Ordenar las páginas" }
+when = "result"
+icon = "layout-grid"
+timeout_secs = 300
+
 [[actions]]
 id = "split"
 title = "One File per Page"

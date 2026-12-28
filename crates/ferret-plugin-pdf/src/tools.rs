@@ -44,6 +44,7 @@ pub fn run(params: &Params) -> Result<Response, String> {
         "merge" => merge(&paths, lang),
         "extract" => take(one()?, input, true, lang),
         "remove" => take(one()?, input, false, lang),
+        "arrange" => arrange(one()?, input, lang),
         "split" => split(one()?, lang),
         "rotate-right" => each(&paths, lang, |p| rotate(p, 90, lang)),
         "rotate-left" => each(&paths, lang, |p| rotate(p, 270, lang)),
@@ -262,6 +263,39 @@ fn take(path: &Path, input: &str, keep: bool, lang: &str) -> Result<Response, St
     Ok(saved(&file, lang))
 }
 
+/// The pages in the order chosen in the window of Ferret: `3,1-2@90` is the third page, and
+/// the first two turned to the right.
+fn arrange(path: &Path, input: &str, lang: &str) -> Result<Response, String> {
+    let doc = load(path, lang)?;
+    let all = pages::pages(&doc);
+    let mut chosen = Vec::new();
+    let mut turns = Vec::new();
+    for item in input.split(',') {
+        let (numbers, turn) = item.split_once('@').unwrap_or((item, "0"));
+        let turn = turn.parse().ok().filter(|t: &i64| t % 90 == 0);
+        let numbers = pages::parse(numbers, all.len());
+        let (Some(numbers), Some(turn)) = (numbers, turn) else {
+            let why = tr(
+                lang,
+                "The document has changed. Open it again",
+                "El documento ha cambiado. Ábrelo otra vez",
+            );
+            return Err(why.into());
+        };
+        turns.resize(turns.len() + numbers.len(), turn);
+        chosen.extend(numbers.iter().map(|n| all[n - 1]));
+    }
+    let mut out = Builder::new();
+    out.add(&doc, &chosen, Some(""))?;
+    let mut new = out.finish();
+    for (page, turn) in pages::pages(&new).into_iter().zip(turns) {
+        turn_page(&mut new, page, turn);
+    }
+    let file = beside(path, tr(lang, "arranged", "ordenado"));
+    write(&mut new, &file)?;
+    Ok(saved(&file, lang))
+}
+
 /// A folder with a file for each page.
 fn split(path: &Path, lang: &str) -> Result<Response, String> {
     let doc = load(path, lang)?;
@@ -299,16 +333,23 @@ fn split(path: &Path, lang: &str) -> Result<Response, String> {
 fn rotate(path: &Path, degrees: i64, lang: &str) -> Result<PathBuf, String> {
     let mut doc = load(path, lang)?;
     for page in pages::pages(&doc) {
-        let now = inherited(&doc, page, b"Rotate")
-            .and_then(|r| doc.dereference(&r).ok()?.1.as_i64().ok());
-        let now = now.unwrap_or(0);
-        if let Ok(page) = doc.get_dictionary_mut(page) {
-            page.set("Rotate", (now + degrees).rem_euclid(360));
-        }
+        turn_page(&mut doc, page, degrees);
     }
     let file = beside(path, tr(lang, "rotated", "girado"));
     write(&mut doc, &file)?;
     Ok(file)
+}
+
+/// More to the right than it was.
+fn turn_page(doc: &mut Document, page: lopdf::ObjectId, degrees: i64) {
+    let now = inherited(doc, page, b"Rotate")
+        .and_then(|r| doc.dereference(&r).ok()?.1.as_i64().ok())
+        .unwrap_or(0);
+    if degrees != 0
+        && let Ok(page) = doc.get_dictionary_mut(page)
+    {
+        page.set("Rotate", (now + degrees).rem_euclid(360));
+    }
 }
 
 fn compress(paths: &[PathBuf], lang: &str) -> Result<Response, String> {
@@ -694,6 +735,49 @@ mod tests {
         let folder = dir.path().join("a (pages)");
         assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 12);
         assert_eq!(widths(&folder.join("a 03.pdf")), [102]);
+    }
+
+    #[test]
+    fn pages_in_the_order_of_the_window() {
+        let dir = tempfile::tempdir().unwrap();
+        let pdf = sample(dir.path(), "a.pdf", 5);
+        // A link by name, as those of LaTeX, and a bookmark: they go on going to their page.
+        let mut doc = Document::load(&pdf).unwrap();
+        let first = pages::pages(&doc)[0];
+        let names = dictionary! { "Names" => vec![
+            Object::string_literal("start"), vec![first.into(), "Fit".into()].into(),
+        ] };
+        let names = dictionary! { "Dests" => names };
+        doc.catalog_mut().unwrap().set("Names", names);
+        doc.save(&pdf).unwrap();
+        let r = act("arrange", &[&pdf], "5,1-2@90,4").unwrap();
+        assert_eq!(r.message.unwrap(), "Saved as a (arranged).pdf");
+        let file = dir.path().join("a (arranged).pdf");
+        assert_eq!(widths(&file), [104, 100, 101, 103]);
+        let doc = Document::load(&file).unwrap();
+        let ids = pages::pages(&doc);
+        let turn = |i: usize| {
+            inherited(&doc, ids[i], b"Rotate")
+                .unwrap()
+                .as_i64()
+                .unwrap()
+        };
+        // All of them were turned 90 by their parent.
+        assert_eq!([turn(0), turn(1), turn(2), turn(3)], [90, 180, 180, 90]);
+        let catalog = doc.catalog().unwrap();
+        let place = catalog.get(b"Names").unwrap().as_dict().unwrap();
+        let place = place.get(b"Dests").unwrap().as_dict().unwrap();
+        let place = place.get(b"Names").unwrap().as_array().unwrap()[1]
+            .as_array()
+            .unwrap();
+        assert_eq!(place[0].as_reference().unwrap(), ids[1]);
+        let marks = catalog.get(b"Outlines").unwrap().as_reference().unwrap();
+        let mark = doc.get_dictionary(marks).unwrap().get(b"First").unwrap();
+        let mark = doc.get_dictionary(mark.as_reference().unwrap()).unwrap();
+        assert_eq!(mark.get(b"Title").unwrap().as_str().unwrap(), b"Start");
+        for bad in ["", "6", "1@45", "1@x"] {
+            assert!(act("arrange", &[&pdf], bad).is_err(), "{bad}");
+        }
     }
 
     #[test]

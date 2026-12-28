@@ -17,6 +17,9 @@ pub struct Builder {
     form: Option<Dictionary>,
     /// Title, first page and outline of each source.
     chapters: Vec<(String, ObjectId, Option<Outline>)>,
+    /// The places with a name of the first source, where its links and bookmarks go.
+    names: Option<Object>,
+    old_names: Option<Object>,
 }
 
 struct Outline {
@@ -123,6 +126,8 @@ impl Builder {
             field_names: BTreeSet::new(),
             form: None,
             chapters: Vec::new(),
+            names: None,
+            old_names: None,
         }
     }
 
@@ -172,6 +177,16 @@ impl Builder {
             Some(_) => outline_of(&mut copy, &mut self.doc),
             None => None,
         };
+        if title.is_some()
+            && self.chapters.is_empty()
+            && let Ok(catalog) = from.catalog()
+        {
+            let names =
+                dict_of(from, catalog.get(b"Names").ok()).and_then(|n| n.get(b"Dests").ok());
+            self.names = names.map(|n| copy.object(&mut self.doc, n));
+            let old = catalog.get(b"Dests").ok();
+            self.old_names = old.map(|n| copy.object(&mut self.doc, n));
+        }
         copy.finish(&mut self.doc);
         if let (Some(title), Some(first)) = (title, places.first()) {
             self.chapters.push((title.to_owned(), *first, outline));
@@ -315,6 +330,17 @@ impl Builder {
         if self.chapters.len() > 1 {
             catalog.set("Outlines", outlines(&mut self.doc, self.chapters));
             catalog.set("PageMode", "UseOutlines");
+        } else if let Some((_, _, outline)) = self.chapters.pop() {
+            // Of only one document, all is as it was.
+            if let Some(outline) = outline {
+                catalog.set("Outlines", outline.root);
+            }
+            if let Some(names) = self.names {
+                catalog.set("Names", dictionary! { "Dests" => names });
+            }
+            if let Some(names) = self.old_names {
+                catalog.set("Dests", names);
+            }
         }
         let catalog = self.doc.add_object(catalog);
         self.doc.trailer.set("Root", catalog);

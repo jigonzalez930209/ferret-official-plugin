@@ -174,7 +174,8 @@ impl Bench {
                 self.fail(format!("{action} is not offered for {name}"));
             }
         }
-        if def.input.is_some() == input.is_empty() {
+        // The order of the pages is not written: it comes from the window.
+        if def.input.is_some() == input.is_empty() && action != "arrange" {
             self.fail(format!(
                 "{action}: the case and the manifest do not agree about its text"
             ));
