@@ -1,0 +1,20 @@
+api = 2
+id = "official-diskimg"
+name = "Disk Images"
+version = "0.12.0"
+description = "What is inside the image of a disk, whether computers start with it, and its files, without mounting it: ISO, IMG, VHD, VHDX, QCOW2, VMDK and WIM."
+command = ["ferret-plugin-diskimg"]
+requires = ["previewers", "blocks", "actions"]
+permissions = ["write"]
+
+[[previewers]]
+extensions = ["iso", "img", "vhd", "vhdx", "qcow2", "vmdk", "wim"]
+
+[[actions]]
+id = "extract"
+title = "Take Files Out of the Image"
+titles = { es = "Sacar los archivos de la imagen" }
+when = "file"
+extensions = ["iso", "img", "vhd", "vhdx", "qcow2", "vmdk"]
+icon = "folder-output"
+timeout_secs = 600

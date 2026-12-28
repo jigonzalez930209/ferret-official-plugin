@@ -48,6 +48,7 @@ pub fn run(b: &mut Bench) {
         "official-model" => model(b),
         "official-audio" => audio(b),
         "official-encrypt" => encrypt(b),
+        "official-diskimg" => disks(b),
         "official-git" => git(b),
         "official-media" => media(b),
         "official-nearby" => crate::nearby::run(b),
@@ -341,6 +342,23 @@ fn encrypt(b: &mut Bench) {
         .to_owned();
     let locked = b.makes("encrypt", &[&folder], password, b"age-encryption.org/v1");
     b.makes("decrypt", &[&locked], password, b"PK");
+}
+
+fn disks(b: &mut Bench) {
+    for (ext, inside) in [
+        ("iso", ""),
+        ("img", ""),
+        ("vhd", "1 START"),
+        ("vhdx", "2 ROOT"),
+        ("qcow2", "3 DATA"),
+        ("vmdk", "2 ROOT"),
+    ] {
+        let image = b.sample(&format!("sample.{ext}"), &format!("Disco {ext}.{ext}"));
+        b.act("extract", &[&image], "");
+        let file = image.with_extension("").join(inside).join("kiwi.txt");
+        let good = std::fs::read(&file).is_ok_and(|t| t.starts_with(b"The kiwi is green"));
+        b.check(good, format!(".{ext}: the file is not taken out"));
+    }
 }
 
 fn ocr(b: &mut Bench) {

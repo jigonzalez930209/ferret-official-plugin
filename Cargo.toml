@@ -39,6 +39,9 @@ svgtypes = "0.16"
 fontdb = "0.24"
 pulldown-cmark = { version = "0.13", default-features = false }
 syntect = { version = "5.3", default-features = false, features = ["default-fancy"] }
+ext4-view = "1"
+fatfs = "0.3"
+ntfs = "0.4"
 object = { version = "0.39", default-features = false, features = ["archive", "elf", "macho", "pe", "read_core", "std"] }
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 tempfile = "3"
