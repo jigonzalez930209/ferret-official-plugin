@@ -556,6 +556,22 @@ fn ocr(b: &mut Bench) {
     // Its letters are there, and it is not done twice.
     let again = b.try_act("pdf", &[&pdf], "", "");
     b.check(again.is_err(), "the new PDF has no text");
+    // The others are downloaded, and only when they are chosen.
+    let shown = b.act("alphabets", &[&path], "");
+    b.says("alphabets", &shown, "Korean");
+    for (id, word) in [
+        ("cyrillic", "Булочная"),
+        ("arabic", "الكيوي"),
+        ("korean", "가격"),
+        ("chinese", "猕猴桃"),
+    ] {
+        let picture = b.sample(&format!("ocr-{id}.png"), &format!("{id}.png"));
+        let shown = b.act_on("show-with", &[&picture], id, "");
+        b.says(id, &shown, word);
+    }
+    // The last one chosen does not spoil those with Latin letters.
+    let shown = b.act("show", &[&path], "");
+    b.says("Latin letters again", &shown, "PANADERÍA");
 }
 
 fn origin(b: &mut Bench) {
@@ -860,7 +876,9 @@ fn docker(b: &mut Bench) {
     );
     let state = b.act("start", &[&folder], "");
     b.says("start", &state, "Running");
-    let card = b.plugin.render_widget("projects", true, std::time::Duration::from_secs(15));
+    let card = b
+        .plugin
+        .render_widget("projects", true, std::time::Duration::from_secs(15));
     match card {
         Ok(card) => b.says("the card of My PC", &card, "ferret-e2e-"),
         Err(e) => b.check(false, format!("the card of My PC: {e}")),

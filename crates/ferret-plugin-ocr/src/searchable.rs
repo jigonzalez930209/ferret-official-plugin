@@ -8,6 +8,7 @@ use image::metadata::Orientation;
 use image::{ExtendedColorType, ImageDecoder, RgbImage};
 use lopdf::{Dictionary, Document, Object, ObjectId, Stream, dictionary};
 
+use crate::alphabet::turned;
 use crate::find::Told;
 
 /// The longest side of a sheet, in points, for a picture: that of an A4.
@@ -19,57 +20,78 @@ const WIDE: f32 = 0.6;
 /// The first code that is not the space.
 const FIRST: u8 = 33;
 
+/// How many codes there are after the space.
+const CODES: usize = 256 - FIRST as usize;
+
 /// The codes of the letters that a document has. They are only for who reads the text, and
-/// so there can be any letter in them.
+/// so there can be any letter in them. A Chinese one has more than fit in one font.
 #[derive(Default)]
-struct Letters(BTreeMap<char, u8>);
+struct Letters(BTreeMap<char, usize>);
 
 impl Letters {
-    fn code(&mut self, c: char) -> u8 {
+    /// The font of a letter and its code there. A space has the font of what goes before it.
+    fn code(&mut self, c: char, last: usize) -> (usize, u8) {
         if c.is_whitespace() {
-            return b' ';
+            return (last, b' ');
         }
-        let next = self.0.len() + usize::from(FIRST);
-        match (self.0.get(&c), u8::try_from(next)) {
-            (Some(code), _) => *code,
-            (None, Ok(next)) => {
-                self.0.insert(c, next);
-                next
-            }
-            // No scan has more than two hundred different ones.
-            (None, Err(_)) => b' ',
-        }
+        let next = self.0.len();
+        let n = *self.0.entry(c).or_insert(next);
+        let code = u8::try_from(n % CODES + usize::from(FIRST)).unwrap_or(b' ');
+        (n / CODES, code)
     }
 
-    fn font(&self, doc: &mut Document) -> ObjectId {
-        let mut map = String::from(
-            "/CIDInit /ProcSet findresource begin 12 dict begin begincmap\n\
-             /CMapName /FerretText def /CMapType 2 def\n\
-             1 begincodespacerange <00> <FF> endcodespacerange\n",
-        );
-        let mut all: Vec<(u8, char)> = self.0.iter().map(|(c, code)| (*code, *c)).collect();
-        all.push((b' ', ' '));
+    /// Each font by its name.
+    fn fonts(&self, doc: &mut Document) -> Vec<(String, ObjectId)> {
+        let mut all: Vec<(usize, char)> = self.0.iter().map(|(c, n)| (*n, *c)).collect();
         all.sort_unstable();
-        for some in all.chunks(100) {
-            map += &format!("{} beginbfchar\n", some.len());
-            for (code, c) in some {
-                let units: String = c
-                    .encode_utf16(&mut [0; 2])
-                    .iter()
-                    .map(|u| format!("{u:04X}"))
-                    .collect();
-                map += &format!("<{code:02X}> <{units}>\n");
-            }
-            map += "endbfchar\n";
+        let some = all.chunks(CODES).enumerate();
+        some.map(|(i, letters)| (format!("{FONT}{i}"), font(doc, letters)))
+            .collect()
+    }
+}
+
+fn font(doc: &mut Document, letters: &[(usize, char)]) -> ObjectId {
+    let mut map = String::from(
+        "/CIDInit /ProcSet findresource begin 12 dict begin begincmap\n\
+         /CMapName /FerretText def /CMapType 2 def\n\
+         1 begincodespacerange <00> <FF> endcodespacerange\n",
+    );
+    let mut all = vec![(usize::from(b' '), ' ')];
+    all.extend(
+        letters
+            .iter()
+            .map(|(n, c)| (n % CODES + usize::from(FIRST), *c)),
+    );
+    for some in all.chunks(100) {
+        map += &format!("{} beginbfchar\n", some.len());
+        for (code, c) in some {
+            let units: String = c
+                .encode_utf16(&mut [0; 2])
+                .iter()
+                .map(|u| format!("{u:04X}"))
+                .collect();
+            map += &format!("<{code:02X}> <{units}>\n");
         }
-        map += "endcmap CMapName currentdict /CMap defineresource pop end end";
-        let map = doc.add_object(Stream::new(dictionary! {}, map.into_bytes()));
-        let widths = vec![Object::Integer((WIDE * 1000.0) as i64); 224];
-        doc.add_object(dictionary! {
-            "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Courier",
-            "FirstChar" => 32, "LastChar" => 255, "Widths" => widths,
-            "ToUnicode" => map,
-        })
+        map += "endbfchar\n";
+    }
+    map += "endcmap CMapName currentdict /CMap defineresource pop end end";
+    let map = doc.add_object(Stream::new(dictionary! {}, map.into_bytes()));
+    let widths = vec![Object::Integer((WIDE * 1000.0) as i64); 224];
+    doc.add_object(dictionary! {
+        "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Courier",
+        "FirstChar" => 32, "LastChar" => 255, "Widths" => widths,
+        "ToUnicode" => map,
+    })
+}
+
+/// A line that is read from the right is written in a page as it is seen, from the left:
+/// those who read the page turn it round.
+fn as_seen(text: &str) -> String {
+    let from_the_right = |c: char| matches!(c, '\u{590}'..='\u{8ff}' | '\u{fb1d}'..='\u{fdff}' | '\u{fe70}'..='\u{fefc}');
+    if text.chars().any(from_the_right) {
+        turned(text)
+    } else {
+        text.to_owned()
     }
 }
 
@@ -101,7 +123,7 @@ impl View {
     fn write(&self, told: &Told, letters: &mut Letters) -> String {
         let long = |[x, y]: [f32; 2]| x.hypot(y);
         let (across, high) = (long(self.right), long(self.down));
-        let mut out = format!("q BT /{FONT} 1 Tf 3 Tr\n");
+        let mut out = String::from("q BT 3 Tr\n");
         for ([x, y, w, h], text) in &told.places {
             let count = text.chars().count() as f32;
             // Letters go down a little from their line.
@@ -111,15 +133,18 @@ impl View {
             let stretch = (w * across / (count * WIDE)).max(0.1);
             let [a, b] = self.right.map(|n| n / across * stretch);
             let [c, d] = self.down.map(|n| -n / high * size);
-            let codes: String = text
-                .chars()
-                .map(|c| format!("{:02X}", letters.code(c)))
-                .collect();
-            out += &format!(
-                "{a:.4} {b:.4} {c:.4} {d:.4} {:.2} {:.2} Tm <{codes}> Tj\n",
-                at(0),
-                at(1)
-            );
+            out += &format!("{a:.4} {b:.4} {c:.4} {d:.4} {:.2} {:.2} Tm", at(0), at(1));
+            let mut now = None;
+            for letter in as_seen(text).chars() {
+                let (font, code) = letters.code(letter, now.unwrap_or(0));
+                if now != Some(font) {
+                    out += if now.is_some() { "> Tj" } else { "" };
+                    out += &format!(" /{FONT}{font} 1 Tf <");
+                    now = Some(font);
+                }
+                out += &format!("{code:02X}");
+            }
+            out += if now.is_some() { "> Tj\n" } else { "\n" };
         }
         out + "ET Q\n"
     }
@@ -195,7 +220,7 @@ pub fn write_in(doc: &mut Document, told: &BTreeMap<u32, Told>) -> Result<Vec<u8
             texts.push((*page, view(doc, *page).write(told, &mut letters)));
         }
     }
-    let font = letters.font(doc);
+    let new = letters.fonts(doc);
     // What was there can leave the paper turned or moved.
     let before = doc.add_object(Stream::new(dictionary! {}, b"q\n".to_vec()));
     for (page, text) in texts {
@@ -211,7 +236,9 @@ pub fn write_in(doc: &mut Document, told: &BTreeMap<u32, Told>) -> Result<Vec<u8
         let fonts = resources.get(b"Font").ok();
         let fonts = fonts.and_then(|f| doc.dereference(f).ok()?.1.as_dict().ok());
         let mut fonts: Dictionary = fonts.cloned().unwrap_or_default();
-        fonts.set(FONT, font);
+        for (name, font) in &new {
+            fonts.set(name.as_str(), *font);
+        }
         resources.set("Font", fonts);
         let page = doc.get_dictionary_mut(page).map_err(|e| e.to_string())?;
         page.set("Contents", all);

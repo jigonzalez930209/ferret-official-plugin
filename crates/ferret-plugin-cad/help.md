@@ -10,7 +10,7 @@ The **drawing** first and then each of its **sheets**, as they would be printed.
 - Over white, the palest colors are drawn darker, so that they can be read.
 - The texts of the plan can be found with the search of the previewer.
 - **Layers**, above the plan, turns each one on or off. It only changes what you see.
-- **To measure**, open it at full window and use the ruler: it gives the distance in the units of the plan. A plan that does not say its units gives them as `u`. In plans with several sheets there is no ruler, because each sheet has its own scale.
+- **To measure**, open it at full window and use the ruler: it gives the distance in the units of the plan. With three points or more, it also gives the **area** they enclose. A plan that does not say its units gives them as `u`. In plans with several sheets there is no ruler, because each sheet has its own scale.
 
 ## Save it as something else
 

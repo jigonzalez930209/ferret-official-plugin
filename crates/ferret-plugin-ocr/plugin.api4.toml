@@ -1,0 +1,60 @@
+# For Ferret 0.32 or newer: with other alphabets, which are downloaded when they are chosen.
+# An older one reads plugin.api3.toml.
+api = 4
+id = "official-ocr"
+name = "Text in Images"
+version = "0.13.0"
+description = "Copies the text of photos, screenshots and scanned PDFs, puts it under them to search it, and takes out their tables. It reads it on this computer: no picture is sent anywhere."
+command = ["ferret-plugin-ocr"]
+requires = ["actions", "result-actions", "progress", "choices", "data"]
+# The network is only for downloading an alphabet, once.
+permissions = ["write", "network"]
+
+[[actions]]
+id = "show"
+title = "Read the Text"
+titles = { es = "Leer el texto" }
+when = "file"
+extensions = ["png", "jpg", "jpeg", "webp", "bmp", "tif", "tiff", "gif", "pdf"]
+icon = "scan-text"
+timeout_secs = 600
+
+[[actions]]
+id = "save"
+title = "Save as a Text File"
+titles = { es = "Guardar como archivo de texto" }
+when = "result"
+icon = "download"
+timeout_secs = 600
+
+[[actions]]
+id = "pdf"
+title = "Save as a PDF That Can Be Searched"
+titles = { es = "Guardar como PDF en el que buscar" }
+when = "result"
+icon = "file-search"
+timeout_secs = 600
+
+[[actions]]
+id = "table"
+title = "Save Its Table as Excel"
+titles = { es = "Guardar su tabla como Excel" }
+when = "result"
+icon = "file-spreadsheet"
+timeout_secs = 600
+
+[[actions]]
+id = "alphabets"
+title = "Another Alphabet"
+titles = { es = "Otro alfabeto" }
+when = "result"
+icon = "languages"
+reads = true
+
+[[actions]]
+id = "show-with"
+title = "Read With This One"
+titles = { es = "Leer con este" }
+when = "result"
+icon = "check"
+timeout_secs = 600

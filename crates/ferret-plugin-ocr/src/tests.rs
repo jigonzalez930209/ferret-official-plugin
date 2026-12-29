@@ -97,7 +97,10 @@ fn the_receipt_is_a_table_with_numbers() {
     assert_eq!(shown.actions, ["save", "pdf", "table"]);
     act("table", std::slice::from_ref(&path)).unwrap();
     assert!(dir.path().join("a.xlsx").is_file());
-    let told = Reader::new().unwrap().text(&ticket()).unwrap();
+    let told = Reader::new(&[(Alphabet::latin(), None)])
+        .unwrap()
+        .text(&ticket())
+        .unwrap();
     let table = cells::of(&told).unwrap();
     assert_eq!(table.headers.len(), 2);
     let rows = 0..table.rows();
@@ -105,4 +108,55 @@ fn the_receipt_is_a_table_with_numbers() {
     let total: Vec<_> = total.filter(|r| r.1 == Some("14,65")).collect();
     assert_eq!(total, [(Some("TOTAL €"), Some("14,65"))]);
     assert!(table.comma);
+}
+
+/// Each letter is where it has to be, also with more of them than fit in a font, and what is
+/// read from the right comes back in its order.
+#[test]
+fn other_alphabets_can_be_searched_too() {
+    let dir = tempfile::tempdir().unwrap();
+    let picture = dir.path().join("a.png");
+    RgbImage::from_pixel(600, 800, image::Rgb([255; 3]))
+        .save(&picture)
+        .unwrap();
+    let mut sheets = searchable::Sheets::default();
+    sheets.push(&picture, &picture_of(&picture)).unwrap();
+    // More than five hundred different ones.
+    let many: Vec<char> = ('\u{4e00}'..='\u{5000}').collect();
+    let mut lines: Vec<String> = many.chunks(30).map(|c| c.iter().collect()).collect();
+    lines.push("Привет, мир".into());
+    lines.push("السعر 12,50 ريال".into());
+    let step = 1.0 / (lines.len() + 1) as f32;
+    let places = lines.iter().enumerate();
+    let places = places.map(|(i, l)| ([0.1, step * i as f32, 0.8, step * 0.7], l.clone()));
+    let told = Told {
+        text: String::new(),
+        places: places.collect(),
+    };
+    let pdf = searchable::write_in(&mut sheets.document(), &BTreeMap::from([(1, told)])).unwrap();
+    let path = dir.path().join("a.pdf");
+    std::fs::write(&path, pdf).unwrap();
+    let out = std::process::Command::new("pdftotext")
+        .arg(&path)
+        .arg("-")
+        .output();
+    let Some(out) = out.ok().filter(|o| o.status.success()) else {
+        eprintln!("skipped: there is no pdftotext");
+        return;
+    };
+    // The marks that say which way each part goes are not letters.
+    let mark = |c: &char| matches!(c, '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}');
+    let text: String = String::from_utf8_lossy(&out.stdout)
+        .chars()
+        .filter(|c| !mark(c))
+        .collect();
+    for line in &lines {
+        for word in line.split(' ') {
+            assert!(text.contains(word), "{word}: {text}");
+        }
+    }
+}
+
+fn picture_of(path: &Path) -> RgbImage {
+    image::open(path).unwrap().into_rgb8()
 }

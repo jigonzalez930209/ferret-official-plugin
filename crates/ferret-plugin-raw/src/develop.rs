@@ -15,6 +15,9 @@ const MOST: usize = 110_000_000;
 /// Larger than this, the way of joining the colors that needs less memory.
 const LARGE: usize = 50_000_000;
 
+/// How much the colors part from grey: as cameras do in their own pictures.
+const VIVID: f32 = 1.5;
+
 const TO_SRGB: [[f32; 3]; 3] = [
     [1.660_491, -0.587_641, -0.072_85],
     [-0.124_55, 1.132_9, -0.008_349],
@@ -40,7 +43,8 @@ pub fn develop(bytes: &[u8], preview: bool) -> Result<(DynamicImage, Orientation
     highlight::clip_neutral(&mut seen, shot.wb, 1.0);
 
     let light = 2f32.powf(shot.baseline_exposure as f32);
-    let tone = ToneMap::new(0.0, 0.0, 0.0);
+    // Alone the curve is that of a photo to be worked on: this is one to look at.
+    let tone = ToneMap::new(25.0, 10.0, -15.0);
     let matrix = shot.matrix.to_f32();
     let (width, height) = (seen.width, seen.height);
     let mut out = vec![[0u8; 3]; width * height];
@@ -48,7 +52,10 @@ pub fn develop(bytes: &[u8], preview: bool) -> Result<(DynamicImage, Orientation
         for (to, from) in row.iter_mut().zip(seen.row(y)) {
             let balanced = std::array::from_fn(|c| from[c] * shot.wb[c] * light);
             let toned = times(&matrix, balanced).map(|v| tone.apply(v));
-            *to = times(&TO_SRGB, toned).map(encode);
+            let [r, g, b] = toned;
+            let grey = 0.2627 * r + 0.678 * g + 0.0593 * b;
+            let vivid = toned.map(|v| grey + (v - grey) * VIVID);
+            *to = times(&TO_SRGB, vivid).map(encode);
         }
     });
     let size = u32::try_from(width).ok().zip(u32::try_from(height).ok());

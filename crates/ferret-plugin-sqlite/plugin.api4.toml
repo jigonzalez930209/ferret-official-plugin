@@ -2,7 +2,7 @@
 api = 4
 id = "official-sqlite"
 name = "SQLite Databases"
-version = "0.11.0"
+version = "0.13.0"
 description = "Looks inside a SQLite database: all the rows of each table, to sort, to search and to save as Excel or CSV; and what you ask with SQL."
 command = ["ferret-plugin-sqlite"]
 requires = ["previewers", "blocks", "actions", "session", "datagrid", "controls", "input"]

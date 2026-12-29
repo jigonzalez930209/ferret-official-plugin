@@ -1,7 +1,7 @@
 api = 3
 id = "official-docker"
 name = "Docker"
-version = "0.12.0"
+version = "0.13.0"
 description = "The services of a Docker Compose project: how they are and what they use, to start, stop and read all of them or only one."
 command = ["ferret-plugin-docker"]
 requires = ["blocks", "actions", "result-actions", "beside", "choices", "widgets"]

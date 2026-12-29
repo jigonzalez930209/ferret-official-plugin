@@ -2,7 +2,7 @@
 api = 4
 id = "official-office"
 name = "Office & Spreadsheets"
-version = "0.8.1"
+version = "0.13.0"
 description = "Visual preview for spreadsheets (.xlsx, .xlsm, .xls, .ods) and presentations (.pptx, .ppt, .odp), and PDFs of them."
 command = ["ferret-plugin-office"]
 requires = ["previewers", "blocks", "frames", "pages", "actions", "session", "controls", "datagrid"]

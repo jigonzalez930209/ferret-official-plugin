@@ -1,7 +1,7 @@
 api = 2
 id = "official-raw"
 name = "Camera RAW"
-version = "0.12.0"
+version = "0.13.0"
 description = "Shows the photos of your camera (RAW), how they were taken and their histogram, and saves them as JPEG."
 command = ["ferret-plugin-raw"]
 requires = ["previewers", "blocks", "frames", "actions"]

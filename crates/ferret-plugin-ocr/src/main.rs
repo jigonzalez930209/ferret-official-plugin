@@ -1,6 +1,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 //! The text inside pictures and scanned documents, read on this computer.
 
+mod alphabet;
 mod cells;
 mod find;
 mod read;
@@ -15,10 +16,11 @@ use std::sync::Arc;
 use craft_pdf::interpret::InterpreterSettings;
 use craft_pdf::raster::{Options as RasterOptions, RenderCache, render as render_page};
 use ferret_plugin_sdk::{
-    Host, Overlay, Params, Response, TextBox, free_name, run_plugin, save_new, tr, trn,
+    Host, Overlay, Params, Response, TextBox, data_dir, free_name, run_plugin, save_new, tr, trn,
 };
 use image::{DynamicImage, ImageDecoder, ImageReader, RgbImage};
 
+use alphabet::Alphabet;
 use ferret_plugin_table::{Table, beside, to_xlsx};
 use find::Told;
 use read::Reader;
@@ -35,9 +37,33 @@ fn main() {
 
 fn run(params: &Params) -> Result<Response, String> {
     let host = &params.ferret;
-    let reader = Reader::new()?;
+    let lang = host.language.as_str();
+    // Without a folder of its own, as in an older Ferret, there is only the Latin alphabet.
+    let folder = data_dir().ok().filter(|_| host.can("choices"));
+    let folder = folder.as_deref();
+    let alphabets = match (params.action.as_str(), folder) {
+        ("alphabets", Some(folder)) => return Ok(alphabet::choose(folder, false, lang)),
+        ("show-with", Some(folder)) => {
+            let id = params.target.as_deref().unwrap_or_default();
+            let chosen = Alphabet::of(id).ok_or("Unknown alphabet")?;
+            chosen.ready(folder, host)?;
+            alphabet::remember(folder, chosen, &params.paths);
+            vec![chosen]
+        }
+        (_, Some(folder)) => alphabet::for_these(folder, &params.paths),
+        _ => vec![Alphabet::latin()],
+    };
+    let mut files = Vec::new();
+    for one in alphabets {
+        let file = match folder {
+            Some(folder) => one.ready(folder, host)?,
+            None => None,
+        };
+        files.push((one, file));
+    }
+    let reader = Reader::new(&files)?;
     match params.action.as_str() {
-        "show" => show(&reader, &params.paths, host),
+        "show" | "show-with" => show(&reader, &params.paths, host, folder),
         "save" => save(&reader, &params.paths, host),
         "pdf" => searchable(&reader, &params.paths, host),
         "table" => tables(&reader, &params.paths, host),
@@ -45,28 +71,33 @@ fn run(params: &Params) -> Result<Response, String> {
     }
 }
 
-fn show(reader: &Reader, paths: &[PathBuf], host: &Host) -> Result<Response, String> {
+/// With a `folder` for them, the other alphabets are offered.
+fn show(
+    reader: &Reader,
+    paths: &[PathBuf],
+    host: &Host,
+    folder: Option<&Path>,
+) -> Result<Response, String> {
     let lang = host.language.as_str();
     let mut out = String::new();
     for (i, path) in paths.iter().enumerate() {
         let text = text_of(reader, path, host, (i, paths.len()));
         // One that cannot be read does not lose the others.
         if paths.len() == 1 {
-            let told = text.and_then(|t| {
-                if t.text.is_empty() {
-                    Err(nothing(lang).into())
-                } else {
-                    Ok(t)
-                }
-            });
-            let told = told?;
+            let told = text?;
+            if told.text.is_empty() {
+                return match folder {
+                    Some(folder) => Ok(alphabet::choose(folder, true, lang)),
+                    None => Err(nothing(lang).into()),
+                };
+            }
             let table = cells::of(&told).is_some();
             // A Ferret that can marks the lines on the picture, to select them there.
             let marks = host.can("overlay") && !told.places.is_empty();
             return Ok(Response {
                 overlay: marks.then(|| over(told.places)),
                 text: Some(told.text),
-                actions: offered(table),
+                actions: offered(table, folder.is_some()),
                 ..Default::default()
             });
         }
@@ -80,14 +111,15 @@ fn show(reader: &Reader, paths: &[PathBuf], host: &Host) -> Result<Response, Str
     }
     Ok(Response {
         text: Some(out.trim_end().to_owned()),
-        actions: offered(false),
+        actions: offered(false, folder.is_some()),
         ..Default::default()
     })
 }
 
-fn offered(table: bool) -> Vec<String> {
+fn offered(table: bool, others: bool) -> Vec<String> {
     let table = table.then_some("table");
-    let all = ["save", "pdf"].into_iter().chain(table);
+    let others = others.then_some("alphabets");
+    let all = ["save", "pdf"].into_iter().chain(table).chain(others);
     all.map(Into::into).collect()
 }
 

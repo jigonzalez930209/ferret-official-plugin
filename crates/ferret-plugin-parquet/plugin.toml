@@ -1,7 +1,7 @@
 api = 2
 id = "official-parquet"
 name = "Parquet, Arrow & Avro"
-version = "0.11.0"
+version = "0.13.0"
 description = "Shows the rows and the columns of Parquet, Arrow, Feather and Avro files, to sort, to filter and to save as Excel, CSV or JSON."
 command = ["ferret-plugin-parquet"]
 requires = ["previewers", "blocks", "actions"]

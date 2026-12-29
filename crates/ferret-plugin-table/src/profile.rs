@@ -135,7 +135,7 @@ impl Table {
         };
         let mut times: HashMap<&str, u64> = HashMap::new();
         let mut ends: Option<(&str, &str)> = None;
-        let mut numbers: Option<((f64, &str), (f64, &str))> = None;
+        let mut numbers: Option<[(f64, &str); 2]> = None;
         let (mut sum, mut summed) = (0.0, 0u64);
         for row in 0..self.rows() {
             let Some(cell) = self.cell(row, column).filter(|c| !c.trim().is_empty()) else {
@@ -157,7 +157,7 @@ impl Table {
                 };
                 sum += n;
                 summed += 1;
-                let (low, high) = numbers.get_or_insert(((n, cell), (n, cell)));
+                let [low, high] = numbers.get_or_insert([(n, cell); 2]);
                 if n < low.0 {
                     *low = (n, cell);
                 }
@@ -171,7 +171,7 @@ impl Table {
             }
         }
         facts.different = times.len() as u64;
-        let ends = numbers.map(|(low, high)| (low.1, high.1)).or(ends);
+        let ends = numbers.map(|[low, high]| (low.1, high.1)).or(ends);
         if let Some((least, most)) = ends {
             (facts.least, facts.most) = (least.trim().into(), most.trim().into());
         }

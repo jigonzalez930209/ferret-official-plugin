@@ -40,7 +40,7 @@ jobs:
       fail-fast: false
       matrix:
         # macOS is paused, as in Ferret: add macos-15 to resume it.
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-2025]
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
