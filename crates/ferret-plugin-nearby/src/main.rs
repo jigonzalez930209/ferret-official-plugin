@@ -11,6 +11,7 @@ mod identity;
 mod receive;
 #[cfg(test)]
 mod tests;
+mod told;
 mod web;
 
 use std::collections::BTreeMap;
@@ -65,6 +66,7 @@ fn run(params: &Params) -> Result<Response, String> {
             Ok(list(&[device], &items, lang))
         }
         "qr" => drop::show(params),
+        "log" => Ok(drop::log(lang)),
         "to" | "to-pin" => {
             let target = params.target.as_deref().unwrap_or_default();
             let device: Device = serde_json::from_str(target).map_err(|e| e.to_string())?;

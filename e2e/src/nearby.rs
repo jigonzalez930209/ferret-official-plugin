@@ -103,8 +103,17 @@ fn receive(b: &mut Bench, one: &std::path::Path, folder: &std::path::Path) {
     use ferret_plugins::Happened;
     let to = b.work.join("Descargas");
     std::fs::create_dir_all(&to).expect("a folder");
-    let before = b.try_act("qr", &[one], "", "");
-    b.check(before.is_err(), "a code without anybody to answer");
+    // An older Ferret has no button to turn it on, and says how.
+    match b.try_act("qr", &[one], "", "") {
+        Ok(shown) => b.check(
+            shown.actions.iter().any(|a| a == "listener:receive"),
+            "a code without anybody to answer",
+        ),
+        Err(why) => {
+            let why = why.to_string();
+            b.check(why.contains("Receive files"), format!("it says {why}"));
+        }
+    }
     let (say, said) = std::sync::mpsc::channel();
     let on = move |h: Happened| {
         let _ = say.send(h);
@@ -135,6 +144,7 @@ fn receive(b: &mut Bench, one: &std::path::Path, folder: &std::path::Path) {
     let Some(target) = target(&shown) else {
         return b.fail("it does not see itself");
     };
+    leaves(b, port as u16, &to, &said, &listening);
     // The answers of the user, one for each question.
     let listening = Arc::new(listening);
     let asked = Arc::new(Mutex::new(Vec::new()));
@@ -144,7 +154,10 @@ fn receive(b: &mut Bench, one: &std::path::Path, folder: &std::path::Path) {
         while let Ok(happened) = said.recv_timeout(Duration::from_secs(20)) {
             if let Happened::Event(e) = happened {
                 let mut log = log.lock().expect("the questions");
-                log.push(format!("{}: {}", e.title, e.text));
+                // How far it is goes apart.
+                if e.ask || e.text.contains("saved in") {
+                    log.push(format!("{}: {}", e.title, e.text));
+                }
                 if e.ask {
                     user.answer(&e.id, answers.next().unwrap_or(false));
                 }
@@ -226,6 +239,88 @@ fn receive(b: &mut Bench, one: &std::path::Path, folder: &std::path::Path) {
         listening.finish(Duration::from_secs(3));
     }
     b.check(!data.exists(), "it does not say that it has stopped");
+}
+
+/// A phone that goes without waiting for the answer, and files that are not as they said.
+#[cfg(feature = "forms")]
+fn leaves(
+    b: &mut Bench,
+    port: u16,
+    to: &std::path::Path,
+    said: &std::sync::mpsc::Receiver<ferret_plugins::Happened>,
+    listening: &ferret_plugins::Listening,
+) {
+    use ferret_plugins::Happened;
+    let one = b.write("una.txt", "kiwi");
+    b.act("qr", &[&one], "");
+    let data = b.plugin.data.clone().unwrap_or_default().join("shared");
+    let shared: Value =
+        serde_json::from_slice(&std::fs::read(data).unwrap_or_default()).unwrap_or_default();
+    let base = format!("/t/{}", shared["token"].as_str().unwrap_or("?"));
+    let next = |right: &dyn Fn(&Happened) -> bool| {
+        let since = std::time::Instant::now();
+        while since.elapsed() < Duration::from_secs(20) {
+            match said.recv_timeout(Duration::from_secs(1)) {
+                Ok(h) if right(&h) => return Some(h),
+                _ => {}
+            }
+        }
+        None
+    };
+    let post = |what: &str, says: usize, body: &str| {
+        let mut line = TcpStream::connect(("127.0.0.1", port)).expect("the listener");
+        write!(
+            line,
+            "POST {base}/{what} HTTP/1.1\r\nHost: x\r\nContent-Length: {says}\r\n\r\n{body}"
+        )
+        .expect("what is asked");
+        line
+    };
+    let all = |mut line: TcpStream| {
+        let mut out = String::new();
+        let _ = line.read_to_string(&mut out);
+        out
+    };
+    let files = json!({"files": {
+        "0": {"fileName": "grande.txt", "size": 3}, "1": {"fileName": "cortado.txt", "size": 9},
+    }})
+    .to_string();
+    let gone = post("prepare", files.len(), &files);
+    let asks = |h: &Happened| matches!(h, Happened::Event(e) if e.ask);
+    b.check(next(&asks).is_some(), "it does not ask");
+    drop(gone);
+    let left = next(&|h| matches!(h, Happened::Withdrawn(_)));
+    b.check(left.is_some(), "the question stays when the phone has gone");
+
+    let line = post("prepare", files.len(), &files);
+    let Some(Happened::Event(asked)) = next(&asks) else {
+        return b.fail("it does not ask again");
+    };
+    listening.answer(&asked.id, true);
+    let yes = all(line);
+    let yes = yes.split("\r\n\r\n").nth(1).unwrap_or_default();
+    let yes: Value = serde_json::from_str(yes).unwrap_or_default();
+    let place = |id: &str| {
+        let text = |v: &Value| v.as_str().unwrap_or("?").to_owned();
+        let (session, key) = (text(&yes["sessionId"]), text(&yes["files"][id]));
+        format!("upload?sessionId={session}&fileId={id}&token={key}")
+    };
+    // Phones do not always know the size of a photo.
+    let right = all(post(&place("0"), 10, "0123456789"));
+    b.check(right.contains(" 200 "), format!("a longer one: {right}"));
+    let line = post(&place("1"), 9, "0123");
+    let _ = line.shutdown(std::net::Shutdown::Write);
+    let wrong = all(line);
+    b.check(wrong.contains(" 500 "), format!("half a file: {wrong}"));
+    let over = next(&|h| matches!(h, Happened::Event(e) if e.text.contains("did not arrive")));
+    b.check(over.is_some(), "it does not say that a file is missing");
+    b.check(
+        crate::bench::names(to).iter().eq(["grande.txt"]),
+        format!("it has {:?}", crate::bench::names(to)),
+    );
+    let _ = std::fs::remove_file(to.join("grande.txt"));
+    let shown = b.act("log", &[&one], "");
+    b.says("log", &shown, "cortado.txt");
 }
 
 #[cfg(feature = "forms")]
@@ -449,7 +544,7 @@ fn real_sends(b: &mut Bench, program: &Path, one: &Path, folder: &Path) {
                 listening.answer(&e.id, true);
             }
             heard.push(format!("{}: {}", e.title, e.text));
-            if !e.ask {
+            if e.text.contains("saved in") {
                 break;
             }
         }

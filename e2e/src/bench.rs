@@ -210,7 +210,10 @@ impl Bench {
         }
         if let Ok(r) = &answer {
             for button in &r.actions {
-                let known = self.plugin.manifest.actions.iter().any(|a| a.id == *button);
+                let known = match button.strip_prefix("listener:") {
+                    Some(id) => self.plugin.manifest.listeners.iter().any(|l| l.id == id),
+                    None => self.plugin.manifest.actions.iter().any(|a| a.id == *button),
+                };
                 self.check(
                     known,
                     format!("{action} offers {button}, which does not exist"),
