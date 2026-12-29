@@ -2,6 +2,8 @@
 //! A table of any size, for the plugins that show data: its cells one after another in a
 //! single text, the order in which they are asked for, and the same as other kinds of file.
 
+mod profile;
+
 use std::cmp::Ordering;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -22,6 +24,8 @@ const SHOWN: usize = 500;
 const LOOKED: usize = 1000;
 /// This bit says that there is nothing in the cell, which is not the same as an empty text.
 const NOTHING: u64 = 1 << 63;
+
+pub use profile::{Facts, shows_columns, view_control};
 
 /// What was read of the last file, while it does not change.
 pub struct Kept<T>(Option<(PathBuf, u64, SystemTime, T)>);

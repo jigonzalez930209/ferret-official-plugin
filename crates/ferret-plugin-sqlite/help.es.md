@@ -1,6 +1,6 @@
 # Bases de datos SQLite
 
-Mira dentro de una base de datos sin escribir consultas.
+Mira dentro de una base de datos sin escribir consultas, o escribiéndolas.
 
 ## Qué ves
 
@@ -8,7 +8,18 @@ Todas las filas de una tabla. **Tabla**, arriba, cambia a otra; las vistas tambi
 
 - **Haz clic en el nombre de una columna** para ordenar por ella; otro clic la pone al revés.
 - **Escribe en el buscador** para dejar solo las filas que tienen un texto.
-- Debajo de las filas, cómo se creó la tabla.
+- **Vista › Sobre sus columnas**: cuántas celdas tienen valor, cuántos son distintos, desde cuál hasta cuál van, la media y el más repetido.
+- Debajo de las filas, las tablas con las que va y cómo se creó.
+
+## Consultar con SQL
+
+Escribe una consulta en **Consulta**, encima de la tabla, o haz clic derecho en la base de datos y elige **Consultar con SQL…** para una más larga. Sus filas se ordenan, se buscan y se copian como las de una tabla.
+
+```sql
+SELECT pais, count(*) FROM clientes GROUP BY pais
+```
+
+Solo se ejecutan consultas que leen: empiezan por `SELECT`, `WITH` o `VALUES`. Una que tarda demasiado se detiene.
 
 ## Guardarla
 

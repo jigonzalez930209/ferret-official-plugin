@@ -9,7 +9,7 @@ use arrow_cast::display::{ArrayFormatter, FormatOptions};
 use arrow_ipc::reader::{FileReader as ArrowFile, StreamReader};
 use arrow_schema::ArrowError;
 use ferret_plugin_sdk::{PreviewBlock, tr};
-use ferret_plugin_table::Table;
+use ferret_plugin_table::{Facts, Table};
 use parquet::file::reader::{FileReader, SerializedFileReader};
 use parquet::record::Field;
 
@@ -193,7 +193,7 @@ fn moment(ms: i64) -> String {
     format!("{} {h:02}:{m:02}:{s:02}", day(days))
 }
 
-pub fn show(data: &Data, grid: bool, lang: &str) -> Vec<PreviewBlock> {
+pub fn show(data: &Data, grid: bool, columns: bool, lang: &str) -> Vec<PreviewBlock> {
     let table = &data.table;
     let mut blocks = Vec::new();
     if table.headers.is_empty() {
@@ -210,7 +210,9 @@ pub fn show(data: &Data, grid: bool, lang: &str) -> Vec<PreviewBlock> {
         let shown = if few { FEW } else { table.rows() };
         blocks.push(PreviewBlock::note(format!("{first} {shown}")));
     }
-    blocks.push(if grid {
+    blocks.push(if columns {
+        Facts::block(&table.facts(), lang)
+    } else if grid {
         table.grid("table")
     } else {
         let cells = |r: usize| {

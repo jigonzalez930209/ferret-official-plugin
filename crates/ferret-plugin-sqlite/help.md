@@ -1,6 +1,6 @@
 # SQLite Databases
 
-Look inside a database without writing queries.
+Look inside a database without writing queries, or writing them.
 
 ## What you see
 
@@ -8,7 +8,18 @@ All the rows of a table. **Table**, above, changes to another one; the views are
 
 - **Click the name of a column** to sort by it; click again for the other way round.
 - **Write in the search** to leave only the rows that have a text.
-- Below the rows, how the table was made.
+- **View › About its columns**: how many cells have a value, how many are different, from which to which they go, the mean and the most common one.
+- Below the rows, the tables it goes with and how it was made.
+
+## Ask with SQL
+
+Write a query in **Query**, above the table, or right-click the database and choose **Ask with SQL…** for a longer one. Its rows are sorted, searched and copied as those of a table.
+
+```sql
+SELECT country, count(*) FROM customers GROUP BY country
+```
+
+Only queries that read are run: they begin with `SELECT`, `WITH` or `VALUES`. One that takes too long is stopped.
 
 ## Save it
 

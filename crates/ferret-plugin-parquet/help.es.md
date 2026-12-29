@@ -5,6 +5,7 @@ Mira qué guarda un archivo de datos sin escribir código.
 ## Qué ves
 
 - Las **filas**. Haz clic en el nombre de una columna para ordenar por ella, y escribe en el buscador para dejar solo las filas que tienen un texto.
+- **Vista › Sobre sus columnas**: cuántas celdas tienen valor, cuántos son distintos, desde cuál hasta cuál van, la media y el más repetido.
 - En un Parquet, también sus **columnas** con el tipo de cada una, y cómo se hizo.
 
 | Archivo | De |

@@ -6,7 +6,7 @@ use std::fs::File;
 use std::path::Path;
 
 use ferret_plugin_sdk::{PreviewBlock, Response, human_size, run_plugin, tr};
-use ferret_plugin_table::{Kept, beside};
+use ferret_plugin_table::{Kept, beside, shows_columns, view_control};
 use parquet::file::reader::{FileReader, SerializedFileReader};
 use parquet::record::Field;
 use parquet::schema::types::Type;
@@ -56,9 +56,16 @@ fn main() {
         } else {
             Vec::new()
         };
+        let mut controls = Vec::new();
         if grid || !parquet {
+            let columns = shows_columns(params);
             match kept.of(path, read) {
-                Ok(data) => blocks.splice(0..0, whole::show(data, grid, lang)),
+                Ok(data) => {
+                    if params.ferret.can("controls") && !data.table.headers.is_empty() {
+                        controls.push(view_control(params, lang));
+                    }
+                    blocks.splice(0..0, whole::show(data, grid, columns, lang))
+                }
                 Err(e) if parquet => {
                     let why = tr(lang, "Rows are not shown:", "No se muestran las filas:");
                     blocks.splice(0..0, vec![PreviewBlock::note(format!("{why} {e}"))])
@@ -68,6 +75,7 @@ fn main() {
         }
         Ok(Response {
             blocks,
+            controls,
             ..Default::default()
         })
     });

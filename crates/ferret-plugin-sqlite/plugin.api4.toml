@@ -3,14 +3,26 @@ api = 4
 id = "official-sqlite"
 name = "SQLite Databases"
 version = "0.11.0"
-description = "Looks inside a SQLite database: all the rows of each table, to sort, to search and to save as Excel or CSV."
+description = "Looks inside a SQLite database: all the rows of each table, to sort, to search and to save as Excel or CSV; and what you ask with SQL."
 command = ["ferret-plugin-sqlite"]
-requires = ["previewers", "blocks", "actions", "session", "datagrid", "controls"]
+requires = ["previewers", "blocks", "actions", "session", "datagrid", "controls", "input"]
 session = true
 permissions = ["write"]
 
 [[previewers]]
 extensions = ["sqlite", "sqlite3", "db"]
+
+[[actions]]
+id = "query"
+title = "Ask with SQL…"
+titles = { es = "Consultar con SQL…" }
+when = "file"
+extensions = ["sqlite", "sqlite3", "db"]
+icon = "database"
+input = "Query (SELECT … FROM …)"
+inputs = { es = "Consulta (SELECT … FROM …)" }
+reads = true
+timeout_secs = 60
 
 [[actions]]
 id = "xlsx"
