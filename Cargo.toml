@@ -101,6 +101,8 @@ gridcraft-model = { git = "https://github.com/storytold/gridcraft", rev = "9d1b4
 gridcraft-pdf = { git = "https://github.com/storytold/gridcraft", rev = "9d1b49a5773fcba1ecaa170127b81a2bbbef01a8" }
 craft-pdf = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4", features = ["raster"] }
 craft-pkcs7 = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }
+craft-raw = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }
+craft-develop = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }
 
 [profile.dev]
 incremental = false

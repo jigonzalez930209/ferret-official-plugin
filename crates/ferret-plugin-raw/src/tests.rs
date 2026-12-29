@@ -191,3 +191,92 @@ fn copies_keep_their_date_and_stand_up() {
     }
     assert!(save(&paths[2..], &host()).is_err());
 }
+
+/// What a sensor of 400 x 240 sees of a grey wall with a red square on its left, under a
+/// warm light, held on its side.
+fn sensor() -> Vec<u8> {
+    let (w, h) = (400, 240);
+    let raw = craft_raw::RawImage {
+        format: craft_raw::RawFormat::Dng,
+        width: w,
+        height: h,
+        cpp: 1,
+        data: craft_raw::RawData::U16(
+            (0..w * h)
+                .map(|i| {
+                    let (x, y) = (i % w, i / w);
+                    let color = (x % 2) + (y % 2);
+                    // The light is warm: grey gives twice as much red as blue.
+                    let grey = [2400, 3000, 1200][color];
+                    let red = [2400, 300, 120][color];
+                    512 + if x < 100 { red } else { grey }
+                })
+                .collect(),
+        ),
+        cfa: craft_raw::Cfa::bayer("RGGB"),
+        bits: 14,
+        black: craft_raw::BlackLevel {
+            values: vec![512.0],
+            ..Default::default()
+        },
+        white: vec![16383.0],
+        active_area: craft_raw::Rect::new(0, 0, w, h),
+        crop: craft_raw::Rect::new(0, 0, w, h),
+        orientation: craft_raw::Orientation::Rotate90,
+        color: craft_raw::ColorData {
+            as_shot_neutral: Some([0.8, 1.0, 0.4]),
+            ..Default::default()
+        },
+        wb_multipliers: None,
+        linearized: true,
+        linearization_table: None,
+        pixel_aspect: 1.0,
+        opcodes: Default::default(),
+        camera: Default::default(),
+        cinema: Default::default(),
+        lens_metadata: Default::default(),
+        level_sources: Default::default(),
+        notices: Default::default(),
+    };
+    craft_raw::write_dng(&raw, &Default::default()).unwrap()
+}
+
+fn grey_and_red(image: &RgbImage, grey: (u32, u32), red: (u32, u32)) {
+    let [r, g, b] = image.get_pixel(grey.0, grey.1).0;
+    assert!(r.abs_diff(g) < 6 && g.abs_diff(b) < 6 && (60..230).contains(&g));
+    let [r, g, b] = image.get_pixel(red.0, red.1).0;
+    assert!(
+        r > g.saturating_add(50) && r > b.saturating_add(50),
+        "{r} {g} {b}"
+    );
+}
+
+#[test]
+fn without_a_picture_the_photo_is_developed() {
+    let r = show("a.dng", &sensor()).unwrap();
+    assert_eq!((r.frames[0].width, r.frames[0].height), (240, 400));
+    assert!(format!("{:?}", r.blocks).contains("Developed from the sensor"));
+
+    let (image, turned) = develop::develop(&sensor(), true).unwrap();
+    assert_eq!(turned, Orientation::Rotate90);
+    grey_and_red(&image.to_rgb8(), (300, 120), (50, 120));
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("a.dng");
+    std::fs::write(&path, sensor()).unwrap();
+    save(&[path], &host()).unwrap();
+    let copy = std::fs::read(dir.path().join("a.jpg")).unwrap();
+    let (image, turned, _) = decode(&copy).unwrap();
+    assert_eq!((image.width(), image.height()), (400, 240));
+    assert_eq!(turned, Some(Orientation::Rotate90));
+    grey_and_red(&image.to_rgb8(), (300, 120), (50, 120));
+}
+
+#[test]
+fn a_picture_too_small_is_not_enough() {
+    // At the end, as some cameras do.
+    let with = |w, h| [sensor(), jpeg(w, h)].concat();
+    let long = |raw: &[u8]| preview("a.dng", raw).unwrap().1;
+    assert_eq!(long(&with(64, 48)), 400);
+    assert_eq!(long(&with(320, 192)), 320);
+}
