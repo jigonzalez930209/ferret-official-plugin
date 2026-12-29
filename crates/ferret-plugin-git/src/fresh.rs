@@ -163,7 +163,8 @@ fn depends_on(folder: &Path) -> Option<Vec<(PathBuf, Stamp)>> {
     Some(paths.into_iter().map(|p| (p.clone(), stamp(&p))).collect())
 }
 
-#[cfg(test)]
+// A folder is made to look old only on Unix: on Windows it needs more than `std`.
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use crate::tests::{commit, repo, run};
@@ -181,14 +182,9 @@ mod tests {
                 let _ = file.and_then(|f| f.set_modified(old));
             }
         }
-        #[cfg(unix)]
         fs::File::open(dir).unwrap().set_modified(old).unwrap();
-        // On Windows a folder needs more than `std` to be opened.
-        #[cfg(windows)]
-        std::thread::sleep(Duration::from_millis(1));
     }
 
-    #[cfg(unix)]
     #[test]
     fn the_answer_is_kept_until_something_changes() {
         let dir = repo();
