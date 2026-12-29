@@ -175,7 +175,7 @@ impl Table {
         if let Some((least, most)) = ends {
             (facts.least, facts.most) = (least.trim().into(), most.trim().into());
         }
-        facts.mean = (summed > 0).then(|| sum / summed as f64);
+        facts.mean = (summed > 0).then_some(sum / summed as f64);
         // When all are different, none is the most common. Of those that are there as many
         // times, always the same one.
         let common = times
