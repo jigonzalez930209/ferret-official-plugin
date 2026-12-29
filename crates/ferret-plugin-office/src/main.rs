@@ -11,7 +11,7 @@ use craft_pdf::interpret::InterpreterSettings;
 use craft_pdf::raster::{Options as RasterOptions, RenderCache, render as render_pdf_page};
 use ferret_plugin_sdk::{
     Control, ControlKind, ControlOption, GridColumn, GridData, GridQuery, OptionValue, Params,
-    PreviewBlock, Response, draw_pages, paged_text, run_plugin, tr,
+    PreviewBlock, Response, draw_pages, free_name, paged_text, run_plugin, save_new, tr,
 };
 use gridcraft_core::{CellRef, Region, Value, region};
 use gridcraft_engine::cmd::print::{
@@ -39,7 +39,14 @@ struct CachedBook {
 
 fn main() {
     let mut cached: Option<CachedBook> = None;
-    run_plugin(&["preview/render", "data/query"], move |method, params| {
+    let methods = ["preview/render", "data/query", "action/run"];
+    run_plugin(&methods, move |method, params| {
+        if method == "action/run" {
+            return match (params.action.as_str(), params.paths.as_slice()) {
+                ("pdf", [path]) => pdf(path, &params.ferret.language),
+                (other, _) => Err(format!("Unknown action: {other}")),
+            };
+        }
         let path = params.path.as_deref().ok_or("Missing params.path")?;
         if method == "data/query" {
             let query = params.query.as_ref().ok_or("Missing params.query")?;
@@ -54,29 +61,82 @@ fn render(
     params: &Params,
     cached: &mut Option<CachedBook>,
 ) -> Result<Response, String> {
-    let ext = path
-        .extension()
-        .unwrap_or_default()
-        .to_string_lossy()
-        .to_ascii_lowercase();
-    match ext.as_str() {
-        "xlsx" | "xlsm" | "xls" | "ods" => render_workbook(path, params, cached),
-        "pptx" | "ppt" => {
-            let bytes =
-                std::fs::read(path).map_err(|e| format!("Cannot read {}: {e}", path.display()))?;
-            let name = path.file_name().unwrap_or_default().to_string_lossy();
-            let show = deckcraft_engine::cmd::file::open_presentation(&name, &bytes)
-                .map_err(|e| e.to_string())?;
-            render_presentation(&show)
-        }
-        "odp" => {
-            let bytes =
-                std::fs::read(path).map_err(|e| format!("Cannot read {}: {e}", path.display()))?;
-            let show = odp::open_odp(&bytes)?;
-            render_presentation(&show)
-        }
-        _ => Err(format!("Unsupported Office extension: .{ext}")),
+    if is_workbook(path) {
+        render_workbook(path, params, cached)
+    } else {
+        render_presentation(&open_slides(path)?)
     }
+}
+
+fn extension(path: &Path) -> String {
+    let ext = path.extension().unwrap_or_default().to_string_lossy();
+    ext.to_ascii_lowercase()
+}
+
+fn is_workbook(path: &Path) -> bool {
+    matches!(extension(path).as_str(), "xlsx" | "xlsm" | "xls" | "ods")
+}
+
+fn read(path: &Path) -> Result<Vec<u8>, String> {
+    std::fs::read(path).map_err(|e| format!("Cannot read {}: {e}", path.display()))
+}
+
+fn open_slides(path: &Path) -> Result<deckcraft_model::Presentation, String> {
+    match extension(path).as_str() {
+        "pptx" | "ppt" => {
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            deckcraft_engine::cmd::file::open_presentation(&name, &read(path)?)
+                .map_err(|e| e.to_string())
+        }
+        "odp" => odp::open_odp(&read(path)?),
+        ext => Err(format!("Unsupported Office extension: .{ext}")),
+    }
+}
+
+fn open_book(path: &Path, lang: &str) -> Result<Workbook, String> {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let (mut book, _) =
+        gridcraft_engine::io::open_bytes(&name, &read(path)?).map_err(|e| e.to_string())?;
+    // Its pages have the figures and dates as the person writes them, like the table.
+    book.region = region::lookup(if lang == "es" { "es-ES" } else { "en-US" });
+    Ok(book)
+}
+
+fn visible_sheets(book: &Workbook) -> Vec<usize> {
+    let seen = |s: &Sheet| s.visibility == Visibility::Visible;
+    (0..book.sheets.len())
+        .filter(|&i| book.sheet(i).is_some_and(seen))
+        .collect()
+}
+
+/// A PDF next to the file: a page for each slide, or the sheets as they would be printed.
+fn pdf(path: &Path, lang: &str) -> Result<Response, String> {
+    let empty = || tr(lang, "There is nothing in it", "No tiene nada").to_owned();
+    let bytes = if is_workbook(path) {
+        let book = open_book(path, lang)?;
+        let pages = visual_layouts(&book, &visible_sheets(&book), usize::MAX);
+        if pages.is_empty() {
+            return Err(empty());
+        }
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        let made = render_pdf(&book, &pages, &name, &path.to_string_lossy());
+        made.map_err(|e| e.to_string())?.bytes
+    } else {
+        let show = open_slides(path)?;
+        if show.slides.is_empty() {
+            return Err(empty());
+        }
+        let options = serde_json::Value::Null;
+        deckcraft_engine::cmd::file::pdf_bytes(&show, &options).map_err(|e| e.to_string())?
+    };
+    let file = free_name(&path.with_extension("pdf"));
+    save_new(&file, &bytes)?;
+    let name = file.file_name().unwrap_or_default().to_string_lossy();
+    Ok(Response {
+        message: Some(format!("{} {name}", tr(lang, "Saved as", "Guardado como"))),
+        refresh: true,
+        ..Default::default()
+    })
 }
 
 fn load_workbook<'a>(
@@ -92,17 +152,11 @@ fn load_workbook<'a>(
         c.path == path && c.size == size && c.modified == modified && modified.is_some()
     });
     if !hit {
-        let bytes =
-            std::fs::read(path).map_err(|e| format!("Cannot read {}: {e}", path.display()))?;
-        let name = path.file_name().unwrap_or_default().to_string_lossy();
-        let (mut book, _) =
-            gridcraft_engine::io::open_bytes(&name, &bytes).map_err(|e| e.to_string())?;
+        let mut book = open_book(path, lang)?;
         // Show subtle gridlines on sheets so cell boundaries stay clear on white paper.
         for sheet in &mut book.sheets {
             Arc::make_mut(sheet).print.gridlines = true;
         }
-        // Its pages have the figures and dates as the person writes them, like the table.
-        book.region = region::lookup(if lang == "es" { "es-ES" } else { "en-US" });
         *cached = Some(CachedBook {
             path: path.to_path_buf(),
             modified,
@@ -132,12 +186,7 @@ fn render_workbook(
     let chosen_sheet = params.options.get("sheet").and_then(OptionValue::as_str);
 
     let book = load_workbook(path, lang, cached)?;
-    let visible: Vec<usize> = (0..book.sheets.len())
-        .filter(|&i| {
-            book.sheet(i)
-                .is_some_and(|s| s.visibility == Visibility::Visible)
-        })
-        .collect();
+    let visible = visible_sheets(book);
     let controls = if can_controls {
         build_controls(book, &visible, view == "table")
     } else {
@@ -168,7 +217,7 @@ fn render_workbook(
     }
 
     // Visual Page Layout rendering via GridCraft's PDF layout & craft-pdf rasterization.
-    let sheet_layouts = visual_layouts(book, &selected_indices);
+    let sheet_layouts = visual_layouts(book, &selected_indices, MAX_SHEET_PAGES * 10);
     if !sheet_layouts.is_empty() {
         let total_pages: usize = sheet_layouts.iter().map(|l| l.pages.len()).sum();
         let shown = total_pages.min(MAX_SHEET_PAGES);
@@ -270,12 +319,12 @@ fn cap_layouts(layouts: &[SheetLayout], max_pages: usize) -> Vec<SheetLayout> {
     out
 }
 
-fn visual_layouts(book: &Workbook, indices: &[usize]) -> Vec<SheetLayout> {
+fn visual_layouts(book: &Workbook, indices: &[usize], most: usize) -> Vec<SheetLayout> {
     let opts = PrintOptions::default();
     let mut out = Vec::new();
     let mut total = 0usize;
     for &si in indices {
-        if total >= MAX_SHEET_PAGES * 10 {
+        if total >= most {
             break;
         }
         let Some(sheet) = book.sheet(si) else {
@@ -825,6 +874,21 @@ mod tests {
         assert_eq!(ask(by_price(true), None), (2, "kiwi".into()));
         assert_eq!(ask(None, having("APPL")), (1, "apple".into()));
         assert_eq!(ask(by_price(true), having("nothing")), (0, String::new()));
+    }
+
+    #[test]
+    fn a_pdf_next_to_it() {
+        let dir = tempfile::tempdir().unwrap();
+        for ext in ["xlsx", "xlsm", "xls", "ods", "pptx", "ppt", "odp"] {
+            let file = dir.path().join(format!("{ext}.{ext}"));
+            let sample = format!("../../e2e/fixtures/sample.{ext}");
+            std::fs::copy(sample, &file).unwrap();
+            pdf(&file, "en").unwrap();
+            let made = std::fs::read(file.with_extension("pdf")).unwrap();
+            let pages = craft_pdf::open(Arc::new(made), None).unwrap().pages().len();
+            let slides = !is_workbook(&file);
+            assert!(pages >= if slides { 2 } else { 1 }, "{ext}: {pages}");
+        }
     }
 
     #[test]

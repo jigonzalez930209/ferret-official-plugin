@@ -1,7 +1,7 @@
 api = 2
 id = "official-cad"
 name = "CAD Plans"
-version = "0.11.0"
+version = "0.13.0"
 description = "Shows DXF and DWG plans: the drawing with its layers, each of its sheets, and as PDF or SVG."
 command = ["ferret-plugin-cad"]
 requires = ["previewers", "frames", "pages", "actions"]

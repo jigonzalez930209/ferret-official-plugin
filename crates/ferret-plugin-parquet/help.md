@@ -5,6 +5,7 @@ See what a file of data holds without writing code.
 ## What you see
 
 - The **rows**. Click the name of a column to sort by it, and write in the search to leave only the rows that have a text.
+- **View › About its columns**: how many cells have a value, how many are different, from which to which they go, the mean and the most common one.
 - In a Parquet file, also its **columns** with the type of each one, and how it was made.
 
 | File | From |

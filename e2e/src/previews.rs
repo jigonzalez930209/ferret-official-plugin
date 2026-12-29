@@ -118,7 +118,7 @@ fn options(control: &str, value: &str) -> ferret_plugins::Options {
 /// A large table is asked for its rows, sorted and searched, as when it is seen. They are left
 /// in the text of the answer.
 #[cfg(feature = "forms")]
-fn table(b: &mut Bench, path: &Path, ext: &str, mut answer: Response) -> Response {
+pub fn table(b: &mut Bench, path: &Path, ext: &str, mut answer: Response) -> Response {
     use ferret_plugins::{GridFilter, GridQuery, GridSort, PreviewBlock};
     let grids: Vec<_> = answer
         .blocks

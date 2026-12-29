@@ -1,5 +1,6 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+mod develop;
 mod jpegs;
 mod taken;
 #[cfg(test)]
@@ -13,7 +14,7 @@ use ferret_plugin_sdk::{
     Host, PreviewBlock, Response, free_name, image_frame, read_limited, run_plugin, save_new, tr,
     trn,
 };
-use image::codecs::jpeg::JpegDecoder;
+use image::codecs::jpeg::{JpegDecoder, JpegEncoder};
 use image::metadata::Orientation;
 use image::{DynamicImage, ImageDecoder, Rgb, RgbImage};
 
@@ -34,9 +35,14 @@ fn main() {
     });
 }
 
-/// The largest picture of the file, and how the photo was taken.
+/// The picture of a camera with a longer side than this is good enough to look at.
+const SMALL: usize = 1000;
+
+/// The largest picture of the file, or one made from what the sensor saw, and how the photo
+/// was taken.
 struct Photo {
-    jpeg: Vec<u8>,
+    /// As it is in the file, if it was there.
+    jpeg: Option<Vec<u8>>,
     image: DynamicImage,
     /// The one of the picture itself. Many have none, and then the file says it.
     own_orientation: Option<Orientation>,
@@ -45,23 +51,48 @@ struct Photo {
 }
 
 impl Photo {
-    fn open(path: &Path) -> Result<Self, String> {
+    fn open(path: &Path, preview: bool) -> Result<Self, String> {
         let file = File::open(path).map_err(|e| format!("Cannot read {}: {e}", path.display()))?;
         let bytes = read_limited(file, MAX_BYTES, "This photo")?;
         let mut candidates = jpegs::jpegs(&bytes);
         candidates.sort_by_key(|j| std::cmp::Reverse(j.pixels));
-        let (jpeg, (image, own_orientation, own_data)) = candidates
-            .iter()
-            .find_map(|j| {
-                let jpeg = &bytes[j.start..j.end];
-                Some((jpeg.to_vec(), decode(jpeg)?))
-            })
-            .ok_or("No embedded JPEG preview found in this RAW file")?;
+        let inside = candidates.iter().find_map(|j| {
+            let jpeg = &bytes[j.start..j.end];
+            Some((jpeg.to_vec(), decode(jpeg)?))
+        });
+        let longest = inside
+            .as_ref()
+            .map(|(_, (i, ..))| i.width().max(i.height()) as usize);
+        // One of a camera that is only for its own screen is not enough.
+        let good = longest.is_some_and(|has| {
+            has >= SMALL || develop::longest(&bytes).is_none_or(|all| all <= has * 2)
+        });
+        let developed = if good {
+            None
+        } else {
+            match develop::develop(&bytes, preview) {
+                Ok(done) => Some(done),
+                Err(_) if inside.is_some() => None,
+                Err(why) => {
+                    return Err(format!(
+                        "This file has no picture of the camera, and it cannot be developed: {why}"
+                    ));
+                }
+            }
+        };
+        let own_data = inside.as_ref().and_then(|(_, (_, _, data))| data.clone());
+        let (jpeg, image, own_orientation, file_orientation) = match (developed, inside) {
+            (Some((image, turned)), _) => (None, image, None, Some(turned)),
+            (None, Some((jpeg, (image, own, _)))) => {
+                (Some(jpeg), image, own, file_orientation(&bytes))
+            }
+            (None, None) => return Err("No picture found in this RAW file".into()),
+        };
         Ok(Self {
             jpeg,
             image,
             own_orientation,
-            file_orientation: file_orientation(&bytes),
+            file_orientation,
             taken: Taken::read(bytes, own_data),
         })
     }
@@ -69,17 +100,23 @@ impl Photo {
 
 fn render(path: &Path, host: &Host) -> Result<Response, String> {
     let lang = host.language.as_str();
-    let photo = Photo::open(path)?;
+    let photo = Photo::open(path, true)?;
     let mut image = photo.image;
     if let Some(orientation) = photo.own_orientation.or(photo.file_orientation) {
         image.apply_orientation(orientation);
     }
     let size = format!("{} × {} px", image.width(), image.height());
     let mut blocks = photo.taken.blocks(lang);
-    blocks.push(PreviewBlock::field(
-        tr(lang, "Picture of the camera", "Imagen de la cámara"),
-        size,
-    ));
+    let what = if photo.jpeg.is_some() {
+        tr(lang, "Picture of the camera", "Imagen de la cámara")
+    } else {
+        tr(
+            lang,
+            "Developed from the sensor",
+            "Revelada desde el sensor",
+        )
+    };
+    blocks.push(PreviewBlock::field(what, size));
     let colors = histogram(&image);
     let mut frames = vec![image_frame("raw", 0, image, None)?];
     // An older Ferret would show it as one more photo.
@@ -142,16 +179,16 @@ fn histogram(image: &DynamicImage) -> DynamicImage {
 }
 
 /// The picture of the camera as it is, byte by byte, with the data of the photo when it had
-/// none of its own.
+/// none of its own. Without one, the photo is developed.
 fn save(paths: &[std::path::PathBuf], host: &Host) -> Result<Response, String> {
     let lang = host.language.as_str();
     let (mut done, mut failed) = (Vec::new(), Vec::new());
     for (i, path) in paths.iter().enumerate() {
         let name = path.file_name().unwrap_or_default().to_string_lossy();
         host.progress(Some(i as f32 / paths.len() as f32), &name);
-        let saved = Photo::open(path).and_then(|photo| {
+        let saved = Photo::open(path, false).and_then(|photo| {
             let to = free_name(&path.with_extension("jpg"));
-            save_new(&to, &with_data(photo))?;
+            save_new(&to, &with_data(photo)?)?;
             Ok(to)
         });
         match saved {
@@ -182,21 +219,28 @@ fn save(paths: &[std::path::PathBuf], host: &Host) -> Result<Response, String> {
     })
 }
 
-fn with_data(photo: Photo) -> Vec<u8> {
-    if photo.own_orientation.is_some() {
-        return photo.jpeg;
-    }
-    let data = photo.taken.exif(photo.file_orientation);
-    let Some(len) = data.and_then(|d| Some((u16::try_from(d.len() + 8).ok()?, d))) else {
-        return photo.jpeg;
+fn with_data(photo: Photo) -> Result<Vec<u8>, String> {
+    let jpeg = match photo.jpeg {
+        Some(jpeg) if photo.own_orientation.is_some() => return Ok(jpeg),
+        Some(jpeg) => jpeg,
+        None => {
+            let mut out = Vec::new();
+            JpegEncoder::new_with_quality(&mut out, 92)
+                .encode_image(&photo.image)
+                .map_err(|e| e.to_string())?;
+            out
+        }
     };
-    let (len, data) = len;
-    let mut out = Vec::with_capacity(photo.jpeg.len() + data.len() + 10);
-    out.extend_from_slice(&photo.jpeg[..2]);
+    let data = photo.taken.exif(photo.file_orientation);
+    let Some((len, data)) = data.and_then(|d| Some((u16::try_from(d.len() + 8).ok()?, d))) else {
+        return Ok(jpeg);
+    };
+    let mut out = Vec::with_capacity(jpeg.len() + data.len() + 10);
+    out.extend_from_slice(&jpeg[..2]);
     out.extend_from_slice(&[0xFF, 0xE1]);
     out.extend_from_slice(&len.to_be_bytes());
     out.extend_from_slice(b"Exif\0\0");
     out.extend_from_slice(&data);
-    out.extend_from_slice(&photo.jpeg[2..]);
-    out
+    out.extend_from_slice(&jpeg[2..]);
+    Ok(out)
 }

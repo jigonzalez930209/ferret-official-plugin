@@ -17,12 +17,15 @@ fn main() {
     let methods = ["preview/render", "data/query", "action/run"];
     run_plugin(&methods, |method, params| {
         if method == "action/run" {
-            return whole::save(params);
+            return match params.action.as_str() {
+                "query" => whole::run_query(params),
+                _ => whole::save(params),
+            };
         }
         let path = params.path.as_deref().ok_or("Missing params.path")?;
         if method == "data/query" {
             let query = params.query.as_ref().ok_or("Missing params.query")?;
-            return whole::query(path, query);
+            return whole::query(path, query, &params.ferret.language);
         }
         if params.ferret.can("datagrid") && params.ferret.can("controls") {
             return whole::show(path, params);

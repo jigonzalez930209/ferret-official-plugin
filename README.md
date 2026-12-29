@@ -11,15 +11,15 @@ Official native plugins for [Ferret](https://github.com/jigonzalez930209/ferret)
 | Routes and Maps | `official-geo` | `.gpx`, `.kml`, `.kmz`, `.geojson`, `.tcx`, `.fit`: the route, its heights and its pace, and one kind to another |
 | Music and Sound | `official-audio` | `.mp3`, `.flac`, `.ogg`, `.opus`, `.m4a`, `.aac`, `.wav`, `.aiff`, `.lrc`: cover, tags to edit, lyrics, loudness and tones |
 | SVG & Animated SVG | `official-svg` | `.svg`, `.svgz` (static & SMIL/CSS animated), also as PNG or PDF |
-| Office & Spreadsheets | `official-office` | `.xlsx`, `.xlsm`, `.xls`, `.ods` as visual pages and sortable tables; `.pptx`, `.ppt`, `.odp` as rendered slides |
+| Office & Spreadsheets | `official-office` | `.xlsx`, `.xlsm`, `.xls`, `.ods` as visual pages and sortable tables; `.pptx`, `.ppt`, `.odp` as rendered slides; also as PDF |
 | PDF | `official-pdf` | `.pdf`: its pages, forms and signatures, and tools to merge, extract, split, turn, shrink, protect and make one from images |
-| Text in Images | `official-ocr` | The text of images and scanned PDFs, read on the computer; PDFs that can be searched, and tables as Excel |
-| Electronic Invoices | `official-bills` | `.xml`, `.xsig` and PDFs with one inside: Facturae, Peppol BIS 3.0, UBL, CII / Factur-X, CFDI, FatturaPA, KSeF, with offline digital signature check and Excel tax summary |
+| Text in Images | `official-ocr` | The text of images and scanned PDFs, read on the computer, also in Cyrillic, Chinese, Japanese, Korean and Arabic; PDFs that can be searched, and tables as Excel |
+| Electronic Invoices | `official-bills` | `.xml`, `.xsig` and PDFs with one inside: Facturae, Peppol BIS 3.0, UBL, CII / Factur-X, CFDI, FatturaPA, KSeF, with offline check of the digital signature, also of the seal of a CFDI, and Excel tax summary |
 | Calendars & Contacts | `official-pim` | `.ics`, `.ical`, `.vcs` calendars and `.vcf`, `.vcard` contacts, with export to Excel and CSV |
 | QR & Barcodes | `official-qr` | Read QR, Aztec, Data Matrix and barcodes from images and PDFs offline, and generate PNG, SVG or Wi-Fi QR codes |
 | CAD Plans | `official-cad` | `.dxf`, `.dwg`: the drawing and its sheets |
 | Video and Audio | `official-media` | Make smaller, convert to MP4, cut, join, even out the volume, subtitles, take out or remove the sound, GIF, picture. Needs FFmpeg |
-| Docker | `official-docker` | The services of a Compose project: state, start, stop, restart, logs, of all or of one, and what they use. Needs Docker or Podman |
+| Docker | `official-docker` | The services of a Compose project: state, start, stop, restart, logs, of all or of one, and what they use, with a card in My PC. Needs Docker or Podman |
 | Origin of a Picture | `official-origin` | Content Credentials (C2PA) of pictures, videos, sounds and PDFs, and labels of AI generators, checked offline, one by one or a whole folder |
 | Encrypt with a Password | `official-encrypt` | Files and folders, in the open [`age`](https://age-encryption.org) format, with a password or for the SSH or age key of somebody |
 | Compare Files | `official-compare` | Two texts, documents, PDFs or sheets, line by line, and two pictures or the pages of two PDFs by how they look |
@@ -30,9 +30,9 @@ Official native plugins for [Ferret](https://github.com/jigonzalez930209/ferret)
 | Markdown Preview | `official-markdown` | `.md`, `.markdown`, `.mdx` |
 | HTML Preview | `official-html` | `.html`, `.htm`, `.xhtml`, with their pictures and tables; tables as CSV or Excel |
 | Code Syntax Highlighting | `official-code` | Rust, Python, JS/TS, Go, C/C++, Java, Kotlin, C#, Ruby, PHP, Shell, TOML, YAML, JSON, CSS, SQL, Zig, Swift, and more; where JSON, TOML, YAML and XML are wrong; JSON and XML in order |
-| CSV & Tables | `official-csv` | `.csv`, `.tsv`, `.jsonl`: every row, to sort, to search and to save as Excel or JSON |
+| CSV & Tables | `official-csv` | `.csv`, `.tsv`, `.jsonl`: every row, to sort, to search and to save as Excel or JSON, and what each column has |
 | EPUB Books | `official-epub` | `.epub`, `.fb2` |
-| SQLite Databases | `official-sqlite` | `.sqlite`, `.sqlite3`, `.db`: every row of each table, also as Excel or CSV |
+| SQLite Databases | `official-sqlite` | `.sqlite`, `.sqlite3`, `.db`: every row of each table, also as Excel or CSV, and SQL queries that only read |
 | Jupyter Notebooks | `official-notebook` | `.ipynb` with its plots and tables, also as HTML, Markdown or code |
 | Package Metadata | `official-package` | `.msi`, `.deb`, `.rpm`, `.appimage`, `.snap`, `.flatpak`, `.apk`, `.jar`, `.whl`, `.vsix`, `.nupkg`, `.crate`: name, version, permissions and files |
 | Disk Images | `official-diskimg` | `.iso`, `.img`, `.vhd`, `.vhdx`, `.qcow2`, `.vmdk`: their partitions and files, to take them out without mounting; `.wim`: what it installs |
@@ -42,11 +42,11 @@ Official native plugins for [Ferret](https://github.com/jigonzalez930209/ferret)
 | Torrent Info | `official-torrent` | `.torrent`: what it brings, its magnet link, and whether what was downloaded is whole |
 | Comic Books | `official-comic` | `.cbz`, `.cbr`, `.cb7` |
 | Microscope Images | `official-micro` | `.tif`, `.tiff` of 8 to 64 bits, stacks and channels (OME-TIFF, ImageJ), `.lsm`, and Bruker and Veeco atomic force scans (`.spm`, `.000` to `.999`) |
-| Camera RAW | `official-raw` | `.cr2`, `.cr3`, `.nef`, `.arw`, `.dng`, `.orf`, `.rw2`, `.raf`: the picture of the camera, how it was taken and its histogram; saved as JPEG |
-| Parquet, Arrow & Avro | `official-parquet` | `.parquet`, `.arrow`, `.feather`, `.avro`: rows and columns, also as Excel, CSV or JSON |
+| Camera RAW | `official-raw` | `.cr2`, `.cr3`, `.nef`, `.arw`, `.dng`, `.orf`, `.rw2`, `.raf`: the picture of the camera, or the photo developed from the sensor, how it was taken and its histogram; saved as JPEG |
+| Parquet, Arrow & Avro | `official-parquet` | `.parquet`, `.arrow`, `.feather`, `.avro`: rows and columns, what each one has, also as Excel, CSV or JSON |
 | Layered Images | `official-psd` | `.psd`, `.psb`, `.xcf`, `.kra`, `.ora` and their layers, also as PNG |
 | Certificates | `official-cert` | `.pem`, `.crt`, `.cer`, `.der`, `.csr`, `.crl`, `.p12`, `.pfx`, and the public keys of SSH (`.pub`) and OpenPGP (`.asc`, `.gpg`, `.pgp`). Private keys are never shown |
-| Git | `official-git` | Branches as a graph, the state of each file, commit, pull, push, branches, merges, stash, history, changes and blame. See [below](#git) |
+| Git | `official-git` | Branches as a graph, the state of each file, commit, pull, push, branches, merges and their conflicts, stash, history, changes and blame. See [below](#git) |
 
 Install directly from Ferret via **Settings -> Plugins -> Official Plugins -> Refresh catalog**.
 

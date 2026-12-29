@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use ferret_plugin_sdk::{Params, Response};
 
+use crate::conflict;
 use crate::repo::{Repo, UNTRUSTED, root_above, run, trust};
 use crate::view::{self, Lang, Status, commit_id, short_ref};
 
@@ -87,6 +88,16 @@ pub fn act(p: &Params, l: Lang, trusted: &Path) -> Result<Response, String> {
         }
         "stashes" => return view::pick_stash(&Repo::open(root)?, l),
         "show" => return shown(view::show(&Repo::open(root)?, target, l)?),
+        "conflicts" => return Ok(conflict::list(&Repo::open(root)?, l)),
+        "conflict" => return conflict::both(&Repo::open(root)?, target, l),
+        "changes"
+            if paths.len() == 1 && p.ferret.can("choices") && {
+                let looking = Repo::open(root.clone())?;
+                conflict::all(&looking).iter().any(|c| c.path == paths[0])
+            } =>
+        {
+            return conflict::both(&Repo::open(root)?, paths[0], l);
+        }
         "changes" => return shown(view::changes(&Repo::open(root)?, &paths, l)?),
         "history" => return shown(view::file_history(&Repo::open(root)?, paths[0], l)?),
         "blame" => return shown(view::blame(&Repo::open(root)?, paths[0])?),
@@ -289,6 +300,18 @@ fn change(
                 .ok_or_else(|| l.t("It is not there any more", "Ya no está").to_owned())?;
             git(&["stash", "pop", &format!("stash@{{{at}}}")])?;
             done(l.t("Changes are back", "Cambios recuperados"))
+        }
+        "keep-mine" | "keep-theirs" | "solved" => conflict::solve(repo, action, target, l),
+        "continue" => {
+            let (command, _) = view::operation(repo)
+                .ok_or_else(|| l.t("Nothing to finish", "Nada que terminar").to_owned())?;
+            if !conflict::all(repo).is_empty() {
+                return Err(l
+                    .t("There are conflicts left", "Todavía quedan conflictos")
+                    .into());
+            }
+            git(&[command, "--continue"])?;
+            done(l.t("Finished", "Terminado"))
         }
         "abort" => {
             let (command, _) = view::operation(repo)

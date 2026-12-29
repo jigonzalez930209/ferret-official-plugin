@@ -7,7 +7,7 @@ use std::io::Read;
 use std::path::Path;
 
 use ferret_plugin_sdk::{PreviewBlock, Response, run_plugin, tr};
-use ferret_plugin_table::{Kept, beside};
+use ferret_plugin_table::{Kept, beside, shows_columns, view_control};
 use serde_json::Value;
 
 /// Bytes read: far more than the rows shown need.
@@ -43,7 +43,12 @@ fn main() {
             });
         }
         if params.ferret.can("datagrid") {
-            return whole::show(kept.of(path, whole::read)?, lang);
+            let data = kept.of(path, whole::read)?;
+            let mut shown = whole::show(data, shows_columns(params), lang)?;
+            if params.ferret.can("controls") && !data.table.headers.is_empty() {
+                shown.controls = vec![view_control(params, lang)];
+            }
+            return Ok(shown);
         }
         render(path)
     });

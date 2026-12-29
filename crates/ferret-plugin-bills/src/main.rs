@@ -5,6 +5,7 @@
 //! plugins that show `.xml` in that order.
 
 mod bill;
+mod original;
 mod sheet;
 mod sign;
 

@@ -132,7 +132,7 @@ fn choose(task: Option<Task>, folder: &Path, lang: &str) -> Response {
                 format!(
                     "{} {}",
                     tr(lang, "downloads", "descarga"),
-                    human_size(m.size)
+                    human_size(m.size())
                 )
             };
             Choice {

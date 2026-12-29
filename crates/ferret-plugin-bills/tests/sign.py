@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Signs the samples of this folder again: python3 sign.py
+"""Signs the samples of this folder again: python3 sign.py, or only that of Mexico: python3 sign.py cfdi
 
 It needs `cryptography` and `xmllint`: the canonical text comes from libxml2, so that the
 tests do not check the plugin against itself. The key is made here and thrown away.
 """
-import base64, datetime, hashlib, pathlib, re, subprocess
+import base64, datetime, hashlib, pathlib, re, subprocess, sys
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
@@ -58,6 +58,32 @@ def sign(xml, spaces, transforms, exclusive=False, whole=True):
         f'<ds:KeyInfo><ds:X509Data><ds:X509Certificate>{b64(cert)}</ds:X509Certificate></ds:X509Data></ds:KeyInfo>'
         f'<ds:Object><xades:QualifyingProperties xmlns:xades="http://uri.etsi.org/01903/v1.3.2#" Target="#sig">{props}'
         '</xades:QualifyingProperties></ds:Object></ds:Signature>')
+
+def cfdi():
+    """Mexico: the seal signs a string with the data in the order of the SAT, written here by hand."""
+    xml = ('<?xml version="1.0" encoding="UTF-8"?>\n<cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" '
+        'xmlns:leyendasFisc="http://www.sat.gob.mx/leyendasFiscales" Total="116.00" Version="4.0" Serie="F" Folio="7" '
+        'Fecha="2026-03-01T10:00:00" SubTotal="100.00" Moneda="MXN" TipoDeComprobante="I" Exportacion="01" '
+        'LugarExpedicion="06000" NoCertificado="00001000000500000001" Certificado="{cert}" Sello="{seal}">\n'
+        '  <cfdi:Emisor Rfc="AAA010101AAA" Nombre="Muebles   Kiwi" RegimenFiscal="601"/>\n'
+        '  <cfdi:Receptor Rfc="XAXX010101000" Nombre="Público en general" DomicilioFiscalReceptor="06000" '
+        'RegimenFiscalReceptor="616" UsoCFDI="S01"/>\n'
+        '  <cfdi:Conceptos><cfdi:Concepto ClaveProdServ="56101504" Cantidad="1" ClaveUnidad="H87" Descripcion="Silla &amp; mesa" '
+        'ValorUnitario="100.00" Importe="100.00" ObjetoImp="02"><cfdi:Impuestos><cfdi:Traslados><cfdi:Traslado Base="100.00" '
+        'Impuesto="002" TipoFactor="Tasa" TasaOCuota="0.160000" Importe="16.00"/></cfdi:Traslados></cfdi:Impuestos></cfdi:Concepto></cfdi:Conceptos>\n'
+        '  <cfdi:Impuestos TotalImpuestosTrasladados="16.00"><cfdi:Traslados><cfdi:Traslado Base="100.00" Impuesto="002" '
+        'TipoFactor="Tasa" TasaOCuota="0.160000" Importe="16.00"/></cfdi:Traslados></cfdi:Impuestos>\n'
+        '  <cfdi:Complemento><leyendasFisc:LeyendasFiscales version="1.0"><leyendasFisc:Leyenda norma="Art. 1" '
+        'textoLeyenda="Calle Fierro 1"/></leyendasFisc:LeyendasFiscales></cfdi:Complemento>\n</cfdi:Comprobante>\n')
+    text = ("||4.0|F|7|2026-03-01T10:00:00|00001000000500000001|100.00|MXN|116.00|I|01|06000|AAA010101AAA|Muebles Kiwi|601"
+        "|XAXX010101000|Público en general|06000|616|S01|56101504|1|H87|Silla & mesa|100.00|100.00|02|100.00|002|Tasa|0.160000|16.00"
+        "|100.00|002|Tasa|0.160000|16.00|16.00|1.0|Art. 1|Calle Fierro 1||")
+    seal = b64(key.sign(text.encode(), padding.PKCS1v15(), hashes.SHA256()))
+    (HERE / "signed-cfdi.xml").write_text(xml.replace("{cert}", b64(cert)).replace("{seal}", seal))
+
+cfdi()
+if "cfdi" in sys.argv:
+    sys.exit()
 
 ENVELOPED = (DS + "enveloped-signature", "")
 # Spain: the usual one, with what a canonical form has to put in order.

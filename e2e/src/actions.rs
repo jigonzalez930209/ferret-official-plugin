@@ -18,6 +18,12 @@ pub fn run(b: &mut Bench) {
         "official-docker" => docker(b),
         "official-docs" => docs(b),
         "official-geo" => geo(b),
+        "official-office" => {
+            for ext in ["xlsx", "xlsm", "xls", "ods", "pptx", "ppt", "odp"] {
+                let file = b.sample(&format!("sample.{ext}"), &format!("Cuentas ñ {ext}.{ext}"));
+                b.makes("pdf", &[&file], "", PDF);
+            }
+        }
         "official-cad" => cad(b),
         "official-notebook" => {
             let file = b.sample("sample.ipynb", "Cuaderno ñ.ipynb");
@@ -296,6 +302,19 @@ fn data(b: &mut Bench, from: &[&str]) {
             if !extensions.iter().any(|e| e == ext) {
                 continue;
             }
+            if kind == "query" {
+                let shown = b.act(kind, &[&file], "SELECT 'ki' || 'wi' AS fruit");
+                #[cfg(feature = "forms")]
+                {
+                    let shown = crate::previews::table(b, &file, ext, shown);
+                    b.says("query", &shown, "kiwi");
+                }
+                #[cfg(not(feature = "forms"))]
+                b.says("query", &shown, "fruit");
+                let no = b.try_act(kind, &[&file], "", "CREATE TABLE x (y)");
+                b.check(no.is_err(), "a query changes the database");
+                continue;
+            }
             let start: &[u8] = match kind.as_str() {
                 "xlsx" => b"PK",
                 "json" => b"[",
@@ -543,6 +562,22 @@ fn ocr(b: &mut Bench) {
     // Its letters are there, and it is not done twice.
     let again = b.try_act("pdf", &[&pdf], "", "");
     b.check(again.is_err(), "the new PDF has no text");
+    // The others are downloaded, and only when they are chosen.
+    let shown = b.act("alphabets", &[&path], "");
+    b.says("alphabets", &shown, "Korean");
+    for (id, word) in [
+        ("cyrillic", "Булочная"),
+        ("arabic", "الكيوي"),
+        ("korean", "가격"),
+        ("chinese", "猕猴桃"),
+    ] {
+        let picture = b.sample(&format!("ocr-{id}.png"), &format!("{id}.png"));
+        let shown = b.act_on("show-with", &[&picture], id, "");
+        b.says(id, &shown, word);
+    }
+    // The last one chosen does not spoil those with Latin letters.
+    let shown = b.act("show", &[&path], "");
+    b.says("Latin letters again", &shown, "PANADERÍA");
 }
 
 fn origin(b: &mut Bench) {
@@ -847,6 +882,13 @@ fn docker(b: &mut Bench) {
     );
     let state = b.act("start", &[&folder], "");
     b.says("start", &state, "Running");
+    let card = b
+        .plugin
+        .render_widget("projects", true, std::time::Duration::from_secs(15));
+    match card {
+        Ok(card) => b.says("the card of My PC", &card, "ferret-e2e-"),
+        Err(e) => b.check(false, format!("the card of My PC: {e}")),
+    }
     // What it writes takes a moment.
     let mut logs = b.act("logs", &[&folder], "");
     for _ in 0..20 {
@@ -1104,11 +1146,39 @@ fn git(b: &mut Bench) {
         ours.join(".git/MERGE_HEAD").exists(),
         "there is no conflict to leave",
     );
+    let shown = b.act("conflicts", &[&ours], "");
+    b.says("conflicts", &shown, "fruta.txt");
+    let shown = b.act_on("conflict", &[&ours], "fruta.txt", "");
+    b.says("conflict", &shown, "otro kiwi");
+    let early = b.try_act("solved", &[&ours], "fruta.txt", "");
+    b.check(early.is_err(), "a file with its marks is taken as solved");
     b.act("abort", &[&ours], "");
     b.check(
         !ours.join(".git/MERGE_HEAD").exists(),
         "abort leaves the merge there",
     );
+
+    // Again, and now to the end.
+    let _ = b.try_act("merge", &[&ours], "refs/heads/vieja", "");
+    b.act_on("keep-theirs", &[&ours], "fruta.txt", "");
+    b.check(
+        std::fs::read_to_string(&file).is_ok_and(|t| t.trim() == "otro kiwi"),
+        "keep-theirs leaves another text",
+    );
+    b.act("continue", &[&ours], "");
+    b.check(
+        run(&ours, &["log", "-1", "--format=%p"]).contains(' '),
+        "continue makes no merge",
+    );
+    let _ = run(&ours, &["reset", "-q", "--hard", "HEAD~1"]);
+    let _ = b.try_act("merge", &[&ours], "refs/heads/vieja", "");
+    b.act_on("keep-mine", &[&ours], "fruta.txt", "");
+    b.act("continue", &[&ours], "");
+    let _ = run(&ours, &["reset", "-q", "--hard", "HEAD~1"]);
+    let _ = b.try_act("merge", &[&ours], "refs/heads/vieja", "");
+    edit("los dos kiwis\n");
+    b.act_on("solved", &[&ours], "fruta.txt", "");
+    b.act("continue", &[&ours], "");
 
     let folder: PathBuf = ours.clone();
     let shown = b

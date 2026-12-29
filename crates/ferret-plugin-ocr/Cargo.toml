@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+ferret-plugin-download.workspace = true
 ferret-plugin-sdk.workspace = true
 ferret-plugin-table.workspace = true
 image = { workspace = true, features = ["jpeg", "webp", "bmp", "tiff", "gif"] }

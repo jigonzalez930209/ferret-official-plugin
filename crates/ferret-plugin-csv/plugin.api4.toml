@@ -2,7 +2,7 @@
 api = 4
 id = "official-csv"
 name = "CSV & Tables"
-version = "0.11.0"
+version = "0.13.0"
 description = "Shows CSV, TSV and JSON Lines files as a table of any size, to sort, to filter and to save as Excel or JSON."
 command = ["ferret-plugin-csv"]
 requires = ["previewers", "blocks", "actions", "session", "datagrid"]

@@ -8,6 +8,7 @@ Todas las filas y todas las columnas, también en archivos con millones.
 
 - **Haz clic en el nombre de una columna** para ordenar por ella; otro clic la pone al revés. Los números se ordenan como números.
 - **Escribe en el buscador** para dejar solo las filas que tienen un texto.
+- **Vista › Sobre sus columnas**: cuántas celdas tienen valor, cuántos son distintos, desde cuál hasta cuál van, la media y el más repetido.
 
 | Archivo | Cómo se lee |
 |---|---|

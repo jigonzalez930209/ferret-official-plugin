@@ -31,5 +31,5 @@ Si la factura va dentro de un PDF (Factur-X / ZUGFeRD), haz clic derecho y elige
 - Las firmas **XMLDSig y XAdES** (RSA y ECDSA) y la huella del documento se verifican sin conexión frente al certificado X.509 incrustado: si se alteró un importe o un carácter después de firmar, Ferret avisa al instante.
 - Una firma correcta dice que nada cambió desde que se firmó, no quién firmó: cualquiera puede hacer un certificado con cualquier nombre. Ferret no comprueba que el certificado sea de confianza ni si está revocado, ni el estado de la factura en Hacienda, porque el complemento no usa internet.
 - **Firmada, sin comprobar** significa que la firma es de un tipo que este complemento no conoce, o que no cubre toda la factura.
-- De un **CFDI** mexicano se comprueba que el sello, el timbre y el certificado van juntos, pero no el sello en sí.
+- De un **CFDI** mexicano 3.3 o 4.0 se comprueba el sello del emisor, también con los complementos del SAT. De uno más antiguo, o con un complemento de terceros, solo que el sello, el timbre y el certificado van juntos.
 - Cualquier otro XML que no sea una factura pasa al siguiente visor de XML.

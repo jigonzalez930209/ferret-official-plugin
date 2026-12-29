@@ -39,7 +39,7 @@ Haz clic derecho en un archivo para **Git: ver cambios**, **Git: historial** y *
 ## Si algo va mal
 
 - **Tienes cambios y no puedes cambiar de rama**: haz un commit, o usa **Guardar cambios aparte** y después **Recuperar lo guardado**. Si has guardado varias cosas, **Elegir qué recuperar** las enseña con sus archivos.
-- **Una fusión tiene conflictos**: arregla los archivos marcados con `!`, prepáralos y haz el commit. **Abortar** lo deja como estaba antes.
+- **Una fusión tiene conflictos**: elige **Resolver los conflictos** sobre el grafo. Cada archivo marcado con `!` muestra lo que cambió cada lado, y te quedas con uno, o lo abres, lo corriges y eliges **Ya lo he corregido**. Cuando no quede ninguno, **Terminar** hace el commit. **Abortar** lo deja como estaba antes.
 - **No puede iniciar sesión**: nunca pide contraseñas. Usa una clave SSH en el agente, o el gestor de credenciales de Git.
 
 ## Tu trabajo está seguro

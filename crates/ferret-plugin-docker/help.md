@@ -22,6 +22,10 @@ The buttons **start**, **stop** and **restart** the whole project, and **Logs** 
 
 With several services, each one is below with its button **Only This One**, to start it, stop it, restart it or read what it writes without touching the others.
 
+## In My PC
+
+The **Docker** card says which projects have something running, in any folder, and how many of their services: `●` all of them, `…` only some, `×` one is not well. It looks again every minute.
+
 ## Good to know
 
 - It needs Docker with Compose, and your user must be allowed to use it. If not, the plugin tells you what to do.

@@ -219,9 +219,19 @@ pub fn page(
     if changed > 0 {
         actions.push("commit");
     }
+    // Also without anything half done: what was put aside can clash when it comes back.
+    let conflicts = crate::conflict::all(repo).len();
+    if pick && conflicts > 0 {
+        actions.insert(0, "conflicts");
+    }
     let stashes = stashes(repo);
     match busy {
-        Some(_) => actions.push("abort"),
+        Some(_) => {
+            if pick && conflicts == 0 {
+                actions.push("continue");
+            }
+            actions.push("abort");
+        }
         None => {
             let remotes = repo.git(&["remote"]).unwrap_or_default();
             if !remotes.trim().is_empty() {
@@ -702,7 +712,7 @@ pub fn changes(repo: &Repo, paths: &[&str], l: Lang) -> Result<Vec<PreviewBlock>
     Ok(blocks)
 }
 
-fn diff_blocks(diff: &str, l: Lang) -> Vec<PreviewBlock> {
+pub fn diff_blocks(diff: &str, l: Lang) -> Vec<PreviewBlock> {
     // Readable on a light and on a dark background.
     let color = |line: &str| match line.as_bytes().first() {
         Some(b'+') => Some("#2ea043"),

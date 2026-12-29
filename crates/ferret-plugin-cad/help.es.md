@@ -10,7 +10,7 @@ Primero el **dibujo** y después cada una de sus **láminas**, como se imprimir�
 - Sobre blanco, los colores más pálidos se dibujan más oscuros, para que se lean.
 - Los textos del plano se pueden buscar con el buscador de la vista previa.
 - **Capas**, encima del plano, enciende o apaga cada una. Solo cambia lo que ves.
-- **Para medir**, ábrelo a ventana completa y usa la regla: da la distancia en las unidades del plano. Si el plano no dice cuáles son, pone `u`. En los planos con varias láminas no hay regla, porque cada una tiene su escala.
+- **Para medir**, ábrelo a ventana completa y usa la regla: da la distancia en las unidades del plano. Con tres puntos o más, da también el **área** que encierran. Si el plano no dice cuáles son, pone `u`. En los planos con varias láminas no hay regla, porque cada una tiene su escala.
 
 ## Guardarlo como otra cosa
 

@@ -1,7 +1,7 @@
 api = 2
 id = "official-html"
 name = "HTML Preview"
-version = "0.12.0"
+version = "0.13.0"
 description = "Shows web pages with their pictures, their tables and who wrote them, and saves their tables as CSV or Excel. Scripts are dropped."
 command = ["ferret-plugin-html"]
 requires = ["previewers", "blocks", "frames", "actions"]

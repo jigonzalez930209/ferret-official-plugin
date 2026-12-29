@@ -11,6 +11,7 @@
 //!   1. Parses `Certificado` (SAT X.509 certificate) and `TimbreFiscalDigital`.
 //!   2. Checks seal consistency (`Sello` vs `SelloCFD`), certificate validity on `Fecha`, and
 //!      RSA seal byte length against the certificate public key.
+//!   3. Verifies the RSA seal over the original string (3.3 and 4.0 with their complements).
 
 use std::collections::BTreeMap;
 
@@ -31,7 +32,8 @@ const OID_ORG_IDENTIFIER: &[u64] = &[2, 5, 4, 97];
 pub enum SignatureState {
     /// Cryptographic signature and document digest verified against the embedded certificate.
     Verified,
-    /// CFDI digital seal + SAT fiscal stamp metadata inspected and consistent.
+    /// CFDI seal and stamp that agree, of a version or with a complement whose original string
+    /// is not known here.
     Sealed,
     /// Signature or digest did not match, or the certificate/seal is malformed.
     Invalid,
@@ -169,8 +171,25 @@ fn inspect_cfdi(root: Node<'_, '_>, bill_date: &str) -> Option<SignatureReport> 
         &signed_at
     };
     let cert_valid_on_date = check_date_window(ref_date, &cert.valid_from, &cert.valid_until);
+    // The seal signs the data of the invoice in the order of the SAT.
+    let state = match crate::original::string(root) {
+        Some(text) => {
+            let how = &signature::RSA_PKCS1_1024_8192_SHA256_FOR_LEGACY_USE_ONLY;
+            let key = UnparsedPublicKey::new(how, &cert.public_key);
+            if key.verify(text.as_bytes(), &seal_bytes).is_err() {
+                return Some(cert_invalid(
+                    cert,
+                    signed_at,
+                    "RSA-SHA256 (CFDI)",
+                    "digest-mismatch",
+                ));
+            }
+            SignatureState::Verified
+        }
+        None => SignatureState::Sealed,
+    };
     Some(SignatureReport {
-        state: SignatureState::Sealed,
+        state,
         signer: cert.signer,
         signer_id: cert.signer_id,
         issuer: cert.issuer,

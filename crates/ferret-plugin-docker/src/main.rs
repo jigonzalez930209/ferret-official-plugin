@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 mod podman;
+mod projects;
 
 use ferret_plugin_sdk::{Choice, Params, PreviewBlock, Response, run_plugin, tr};
 use serde::Deserialize;
@@ -19,7 +20,12 @@ const NAMES: [&str; 4] = [
 const LOG_LINES: &str = "300";
 
 fn main() {
-    run_plugin(&["action/run"], |_, params| run(params));
+    run_plugin(&["action/run", "widget/render"], |method, params| {
+        if method == "widget/render" {
+            return Ok(projects::card(&params.ferret.language));
+        }
+        run(params)
+    });
 }
 
 fn run(params: &Params) -> Result<Response, String> {
@@ -56,6 +62,40 @@ struct Project<'a> {
     /// There is no Docker, but there is Podman, which does the same.
     podman: bool,
     lang: &'a str,
+}
+
+/// What Docker, or Podman, answers to `args`.
+fn ask(args: &[&str], folder: Option<&Path>, podman: bool, lang: &str) -> Result<String, String> {
+    let mut program = if podman {
+        podman::program()
+    } else {
+        Command::new("docker")
+    };
+    if let Some(folder) = folder {
+        program.current_dir(folder);
+    }
+    let out = program
+            .args(args)
+            .stdin(Stdio::null())
+            // The personal folder can only be read from here.
+            .env("BUILDX_CONFIG", std::env::temp_dir().join("ferret-buildx"))
+            .output()
+            .map_err(|_| {
+                tr(
+                    lang,
+                    "Neither Docker nor Podman is installed. You can get Docker at docs.docker.com/get-docker",
+                    "No está instalado ni Docker ni Podman. Docker lo tienes en docs.docker.com/get-docker",
+                )
+                .to_owned()
+            })?;
+    if out.status.success() {
+        return Ok(String::from_utf8_lossy(&out.stdout).into_owned());
+    }
+    let said = String::from_utf8_lossy(&out.stderr);
+    if let Some(known) = podman::explain(&said, lang).filter(|_| podman) {
+        return Err(known);
+    }
+    Err(explain(&said, lang))
 }
 
 /// One container, as `docker compose ps` tells it.
@@ -110,35 +150,7 @@ impl<'a> Project<'a> {
     }
 
     fn docker(&self, args: &[&str]) -> Result<String, String> {
-        let lang = self.lang;
-        let mut program = if self.podman {
-            podman::program()
-        } else {
-            Command::new("docker")
-        };
-        let out = program
-            .args(args)
-            .current_dir(&self.folder)
-            .stdin(Stdio::null())
-            // The personal folder can only be read from here.
-            .env("BUILDX_CONFIG", std::env::temp_dir().join("ferret-buildx"))
-            .output()
-            .map_err(|_| {
-                tr(
-                    lang,
-                    "Neither Docker nor Podman is installed. You can get Docker at docs.docker.com/get-docker",
-                    "No está instalado ni Docker ni Podman. Docker lo tienes en docs.docker.com/get-docker",
-                )
-                .to_owned()
-            })?;
-        if out.status.success() {
-            return Ok(String::from_utf8_lossy(&out.stdout).into_owned());
-        }
-        let said = String::from_utf8_lossy(&out.stderr);
-        if let Some(known) = podman::explain(&said, lang).filter(|_| self.podman) {
-            return Err(known);
-        }
-        Err(explain(&said, lang))
+        ask(args, Some(&self.folder), self.podman, self.lang)
     }
 
     fn state(&self) -> Result<Response, String> {

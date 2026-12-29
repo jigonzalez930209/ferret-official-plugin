@@ -5,7 +5,7 @@ use std::io::{BufRead, BufReader, Cursor, Read};
 use std::path::Path;
 
 use ferret_plugin_sdk::{PreviewBlock, Response, tr};
-use ferret_plugin_table::Table;
+use ferret_plugin_table::{Facts, Table};
 use serde_json::{Map, Value};
 
 use crate::{read_text, sniff_delimiter};
@@ -148,7 +148,7 @@ fn lines(open: impl Fn() -> std::io::Result<Box<dyn BufRead>>) -> std::io::Resul
     })
 }
 
-pub fn show(data: &Data, lang: &str) -> Result<Response, String> {
+pub fn show(data: &Data, columns: bool, lang: &str) -> Result<Response, String> {
     let table = &data.table;
     if table.headers.is_empty() {
         let empty = tr(
@@ -184,7 +184,11 @@ pub fn show(data: &Data, lang: &str) -> Result<Response, String> {
             data.uneven
         )));
     }
-    blocks.push(table.grid("table"));
+    blocks.push(if columns {
+        Facts::block(&table.facts(), lang)
+    } else {
+        table.grid("table")
+    });
     Ok(Response {
         blocks,
         ..Default::default()
@@ -221,7 +225,7 @@ mod tests {
         };
         let last = d.table.query(&query);
         assert_eq!(last.rows, [[Some("n4999".to_owned()), Some("1,5".into())]]);
-        let shown = show(&d, "es").unwrap().blocks;
+        let shown = show(&d, false, "es").unwrap().blocks;
         assert!(
             matches!(&shown[0], PreviewBlock::Datagrid { rows: 5000, columns, .. } if columns[1].number)
         );
@@ -241,7 +245,7 @@ mod tests {
             data("a.csv", b"\xef\xbb\xbfa,b\n1,2\n").table.headers,
             ["a", "b"]
         );
-        assert!(show(&data("a.csv", b""), "es").is_ok());
+        assert!(show(&data("a.csv", b""), true, "es").is_ok());
     }
 
     #[test]

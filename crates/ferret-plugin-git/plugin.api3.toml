@@ -2,7 +2,7 @@
 api = 3
 id = "official-git"
 name = "Git"
-version = "0.12.0"
+version = "0.13.0"
 description = "The branches of a repository as a graph, the state of each file, and commit, pull, push, branches, merges, history and changes."
 command = ["ferret-plugin-git"]
 requires = ["previewers", "blocks", "directories", "actions", "graph", "marks", "repository", "input", "result-actions"]
@@ -181,6 +181,61 @@ titles = { es = "Recuperar" }
 when = "result"
 repository = "inside"
 icon = "archive"
+
+[[actions]]
+id = "conflicts"
+title = "Solve the Conflicts"
+titles = { es = "Resolver los conflictos" }
+when = "result"
+repository = "inside"
+icon = "git-merge"
+reads = true
+
+[[actions]]
+id = "conflict"
+title = "See Both Sides"
+titles = { es = "Ver los dos lados" }
+when = "result"
+repository = "inside"
+icon = "file-diff"
+reads = true
+
+[[actions]]
+id = "keep-mine"
+title = "Keep This Side"
+titles = { es = "Quedarse con este lado" }
+when = "result"
+repository = "inside"
+icon = "check"
+confirm = "The whole file is left as it was on this side. What you have fixed in it by hand is lost."
+confirms = { es = "El archivo entero queda como estaba en este lado. Se pierde lo que hayas corregido en él a mano." }
+
+[[actions]]
+id = "keep-theirs"
+title = "Keep the Other Side"
+titles = { es = "Quedarse con el otro lado" }
+when = "result"
+repository = "inside"
+icon = "check"
+confirm = "The whole file is left as it comes from the other side. What you have fixed in it by hand is lost."
+confirms = { es = "El archivo entero queda como viene del otro lado. Se pierde lo que hayas corregido en él a mano." }
+
+[[actions]]
+id = "solved"
+title = "I Have Fixed It"
+titles = { es = "Ya lo he corregido" }
+when = "result"
+repository = "inside"
+icon = "check"
+
+[[actions]]
+id = "continue"
+title = "Finish"
+titles = { es = "Terminar" }
+when = "result"
+repository = "inside"
+icon = "check"
+timeout_secs = 300
 
 [[actions]]
 id = "abort"

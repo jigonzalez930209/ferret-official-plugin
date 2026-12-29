@@ -6,6 +6,8 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+craft-develop.workspace = true
+craft-raw.workspace = true
 ferret-plugin-sdk.workspace = true
 kamadak-exif.workspace = true
 image = { workspace = true, features = ["jpeg"] }
