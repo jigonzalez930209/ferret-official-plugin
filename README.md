@@ -11,7 +11,7 @@ Official native plugins for [Ferret](https://github.com/jigonzalez930209/ferret)
 | Routes and Maps | `official-geo` | `.gpx`, `.kml`, `.kmz`, `.geojson`, `.tcx`, `.fit`: the route, its heights and its pace, and one kind to another |
 | Music and Sound | `official-audio` | `.mp3`, `.flac`, `.ogg`, `.opus`, `.m4a`, `.aac`, `.wav`, `.aiff`, `.lrc`: cover, tags to edit, lyrics, loudness and tones |
 | SVG & Animated SVG | `official-svg` | `.svg`, `.svgz` (static & SMIL/CSS animated), also as PNG or PDF |
-| Office & Spreadsheets | `official-office` | `.xlsx`, `.xlsm`, `.xls`, `.ods` as visual pages and sortable tables; `.pptx`, `.ppt`, `.odp` as rendered slides |
+| Office & Spreadsheets | `official-office` | `.xlsx`, `.xlsm`, `.xls`, `.ods` as visual pages and sortable tables; `.pptx`, `.ppt`, `.odp` as rendered slides; also as PDF |
 | PDF | `official-pdf` | `.pdf`: its pages, forms and signatures, and tools to merge, extract, split, turn, shrink, protect and make one from images |
 | Text in Images | `official-ocr` | The text of images and scanned PDFs, read on the computer; PDFs that can be searched, and tables as Excel |
 | Electronic Invoices | `official-bills` | `.xml`, `.xsig` and PDFs with one inside: Facturae, Peppol BIS 3.0, UBL, CII / Factur-X, CFDI, FatturaPA, KSeF, with offline digital signature check and Excel tax summary |

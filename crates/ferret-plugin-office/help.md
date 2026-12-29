@@ -9,6 +9,10 @@ Look inside a spreadsheet or a presentation without starting Office.
 | `.xlsx`, `.xlsm`, `.xls`, `.ods` | Visual pages with cell fills, borders, merged cells, number formats and charts, plus a fast sortable Table view and a sheet switcher on Ferret 0.33 or newer |
 | `.pptx`, `.ppt`, `.odp` | Up to 40 rendered slides with their layout, colours, shapes, pictures and searchable speaker notes |
 
+## Create PDF
+
+Right-click the file and choose **Create PDF**. A presentation has a page for each slide, all of them; a spreadsheet comes out as it would be printed, without its hidden sheets. The PDF is next to it, and yours does not change.
+
 ## Good to know
 
 - **Macros never run**, not even those of an `.xlsm`.

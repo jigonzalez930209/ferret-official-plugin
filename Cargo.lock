@@ -4565,6 +4565,7 @@ dependencies = [
  "image",
  "resvg 0.51.0",
  "roxmltree 0.21.3",
+ "serde_json",
  "svgtypes 0.16.2",
  "tempfile",
  "tiny-skia 0.12.0",

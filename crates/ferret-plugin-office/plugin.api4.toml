@@ -3,10 +3,11 @@ api = 4
 id = "official-office"
 name = "Office & Spreadsheets"
 version = "0.8.1"
-description = "Visual preview for spreadsheets (.xlsx, .xlsm, .xls, .ods) and presentations (.pptx, .ppt, .odp)."
+description = "Visual preview for spreadsheets (.xlsx, .xlsm, .xls, .ods) and presentations (.pptx, .ppt, .odp), and PDFs of them."
 command = ["ferret-plugin-office"]
-requires = ["previewers", "blocks", "frames", "pages", "session", "controls", "datagrid"]
+requires = ["previewers", "blocks", "frames", "pages", "actions", "session", "controls", "datagrid"]
 session = true
+permissions = ["write"]
 
 [[previewers]]
 extensions = ["xlsx", "xlsm", "xls", "ods"]
@@ -24,3 +25,13 @@ options = [
 
 [[previewers]]
 extensions = ["pptx", "ppt", "odp"]
+
+[[actions]]
+id = "pdf"
+title = "Create PDF"
+titles = { es = "Crear PDF" }
+when = "file"
+extensions = ["xlsx", "xlsm", "xls", "ods", "pptx", "ppt", "odp"]
+icon = "file-output"
+batch = true
+timeout_secs = 180

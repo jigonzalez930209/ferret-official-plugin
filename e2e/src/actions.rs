@@ -18,6 +18,12 @@ pub fn run(b: &mut Bench) {
         "official-docker" => docker(b),
         "official-docs" => docs(b),
         "official-geo" => geo(b),
+        "official-office" => {
+            for ext in ["xlsx", "xlsm", "xls", "ods", "pptx", "ppt", "odp"] {
+                let file = b.sample(&format!("sample.{ext}"), &format!("Cuentas ñ {ext}.{ext}"));
+                b.makes("pdf", &[&file], "", PDF);
+            }
+        }
         "official-cad" => cad(b),
         "official-notebook" => {
             let file = b.sample("sample.ipynb", "Cuaderno ñ.ipynb");
