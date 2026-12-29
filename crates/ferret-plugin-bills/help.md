@@ -31,5 +31,5 @@ For an invoice inside a PDF (Factur-X / ZUGFeRD), right-click it and choose **El
 - **XMLDSig and XAdES** signatures (RSA and ECDSA) and document digests are verified offline against the embedded X.509 certificate: if a single amount or character was changed after signing, Ferret warns you immediately.
 - A good signature says that nothing changed since it was signed, not who signed it: anybody can make a certificate with any name. Ferret does not check that the certificate is trusted or revoked, nor the state of the invoice at the tax office, because the plugin has no network access.
 - **Signed, not checked** means that the signature is of a kind this plugin does not know, or that it does not cover the whole invoice.
-- Of a Mexican **CFDI**, Ferret checks that its seal, its stamp and its certificate belong together, but not the seal itself.
+- Of a Mexican **CFDI** 3.3 or 4.0 the seal of who sends it is checked, also with the complements of the SAT. Of an older one, or with a complement of others, only that its seal, its stamp and its certificate belong together.
 - Any other XML that is not an invoice is handed to the next XML previewer.
