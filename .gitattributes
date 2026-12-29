@@ -1,0 +1,2 @@
+# Read by the program as they are, also on Windows.
+crates/ferret-plugin-ocr/models/*.txt text eol=lf

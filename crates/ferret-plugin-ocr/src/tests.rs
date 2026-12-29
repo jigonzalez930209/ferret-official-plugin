@@ -136,6 +136,12 @@ fn other_alphabets_can_be_searched_too() {
     let pdf = searchable::write_in(&mut sheets.document(), &BTreeMap::from([(1, told)])).unwrap();
     let path = dir.path().join("a.pdf");
     std::fs::write(&path, pdf).unwrap();
+    // The one that Git brings to Windows is another, that writes only Latin letters.
+    let version = std::process::Command::new("pdftotext").arg("-v").output();
+    if !version.is_ok_and(|v| String::from_utf8_lossy(&v.stderr).contains("Poppler")) {
+        eprintln!("skipped: there is no pdftotext of Poppler");
+        return;
+    }
     let out = std::process::Command::new("pdftotext")
         .arg(&path)
         .arg("-")
