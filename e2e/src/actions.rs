@@ -304,7 +304,13 @@ fn data(b: &mut Bench, from: &[&str]) {
             }
             if kind == "query" {
                 let shown = b.act(kind, &[&file], "SELECT 'ki' || 'wi' AS fruit");
-                b.says("query", &shown, "kiwi");
+                #[cfg(feature = "forms")]
+                {
+                    let shown = crate::previews::table(b, &file, ext, shown);
+                    b.says("query", &shown, "kiwi");
+                }
+                #[cfg(not(feature = "forms"))]
+                b.says("query", &shown, "fruit");
                 let no = b.try_act(kind, &[&file], "", "CREATE TABLE x (y)");
                 b.check(no.is_err(), "a query changes the database");
                 continue;
