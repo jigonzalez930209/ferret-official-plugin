@@ -1,6 +1,8 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
 mod actions;
+mod conflict;
+mod fresh;
 mod lanes;
 mod repo;
 mod view;
@@ -22,7 +24,14 @@ fn main() {
         "folder/marks",
         "action/run",
     ];
+    let mut marks = fresh::Marks::default();
     run_plugin(&methods, |method, params| {
+        if let ("folder/marks", Some(folder)) = (method, &params.path) {
+            return Ok(Response {
+                marks: marks.of(folder, Lang(params.ferret.language == "es"))?,
+                ..Default::default()
+            });
+        }
         // The working folder of a plugin is its own.
         answer(method, params, Path::new("trusted.txt"))
     });
@@ -79,7 +88,7 @@ mod tests {
 
     use ferret_plugin_sdk::{GraphRow, PreviewBlock};
 
-    fn run(dir: &Path, args: &[&str]) {
+    pub(crate) fn run(dir: &Path, args: &[&str]) {
         let out = Command::new("git")
             .args([
                 "-c",
@@ -100,7 +109,7 @@ mod tests {
         );
     }
 
-    fn repo() -> tempfile::TempDir {
+    pub(crate) fn repo() -> tempfile::TempDir {
         let dir = tempfile::tempdir().unwrap();
         run(dir.path(), &["init", "-q", "-b", "main"]);
         for (key, value) in [("name", "T"), ("email", "t@example.com")] {
@@ -110,7 +119,7 @@ mod tests {
         dir
     }
 
-    fn commit(dir: &Path, file: &str, text: &str, message: &str) {
+    pub(crate) fn commit(dir: &Path, file: &str, text: &str, message: &str) {
         fs::write(dir.join(file), text).unwrap();
         run(dir, &["add", "."]);
         run(dir, &["commit", "-q", "-m", message]);
@@ -152,13 +161,14 @@ mod tests {
 
     /// Runs an action as Ferret would. The trusted list is next to the repository.
     fn act(paths: &[&Path], action: &str, target: &str, input: &str) -> Result<Response, String> {
-        let p = Params {
+        let mut p = Params {
             action: action.into(),
             paths: paths.iter().map(|p| p.to_path_buf()).collect(),
             target: (!target.is_empty()).then(|| target.into()),
             input: (!input.is_empty()).then(|| input.into()),
             ..Default::default()
         };
+        p.ferret.capabilities = vec!["choices".into()];
         let trusted = repo::root_above(paths[0]).map(|r| r.with_extension("trusted"));
         let trusted = trusted.unwrap_or_else(|| "none".into());
         let answer = answer("action/run", &p, &trusted);
@@ -381,6 +391,124 @@ mod tests {
     }
 
     #[test]
+    fn conflicts_are_solved_one_by_one() {
+        let dir = repo();
+        let root = dir.path();
+        for name in ["año.txt", "b.txt", "c.txt", "gone.txt"] {
+            commit(root, name, "one\n", name);
+        }
+        run(root, &["switch", "-q", "-c", "other"]);
+        for name in ["año.txt", "b.txt", "c.txt", "gone.txt"] {
+            fs::write(root.join(name), "theirs\n").unwrap();
+        }
+        commit(root, "both", "theirs\n", "theirs");
+        run(root, &["switch", "-q", "main"]);
+        for name in ["año.txt", "b.txt", "c.txt"] {
+            fs::write(root.join(name), "mine\n").unwrap();
+        }
+        fs::remove_file(root.join("gone.txt")).unwrap();
+        commit(root, "both", "mine\n", "mine");
+        act(&[root], "merge", "refs/heads/other", "").unwrap_err();
+
+        let seen = page(root, &["graph", "choices"], "en").unwrap();
+        assert!(
+            seen.actions.contains(&"conflicts".into())
+                && !seen.actions.contains(&"continue".into())
+        );
+        // One that cannot show them is not told.
+        let old = page(root, &["graph"], "en").unwrap();
+        assert!(!old.actions.contains(&"conflicts".into()));
+
+        let choices = |r: &Response| -> Vec<(String, String)> {
+            let of = |b: &PreviewBlock| match b {
+                PreviewBlock::Choices { items } => Some(
+                    items
+                        .iter()
+                        .map(|i| (i.id.clone(), i.detail.clone()))
+                        .collect(),
+                ),
+                _ => None,
+            };
+            r.blocks.iter().find_map(of).unwrap_or_default()
+        };
+        let all = act(&[root], "conflicts", "", "").unwrap();
+        assert!(format!("{all:?}").contains("main · "), "{all:?}");
+        let all = choices(&all);
+        assert_eq!(all.len(), 5, "{all:?}");
+        assert!(all.contains(&("gone.txt".into(), "Deleted on this side".into())));
+
+        let both = format!("{:?}", act(&[root], "conflict", "año.txt", "").unwrap());
+        for part in ["-one", "+mine", "+theirs"] {
+            assert!(both.contains(part), "{part}: {both}");
+        }
+        // The menu of the file goes there too.
+        assert!(
+            format!(
+                "{:?}",
+                act(&[&root.join("año.txt")], "changes", "", "").unwrap()
+            )
+            .contains("+theirs")
+        );
+        assert!(format!("{:?}", act(&[root], "conflict", "both", "").unwrap()).contains("mine"));
+        assert!(act(&[root], "conflict", "../x", "").is_err());
+
+        let read = |name: &str| fs::read_to_string(root.join(name)).unwrap();
+        act(&[root], "keep-mine", "año.txt", "").unwrap();
+        act(&[root], "keep-theirs", "b.txt", "").unwrap();
+        assert_eq!(
+            (
+                &*read("año.txt").replace('\r', ""),
+                &*read("b.txt").replace('\r', "")
+            ),
+            ("mine\n", "theirs\n")
+        );
+        act(&[root], "keep-mine", "gone.txt", "").unwrap();
+        assert!(!root.join("gone.txt").exists());
+        assert!(
+            act(&[root], "solved", "c.txt", "")
+                .unwrap_err()
+                .contains("<<<<<<<")
+        );
+        assert!(act(&[root], "continue", "", "").is_err());
+        fs::write(root.join("c.txt"), "mine and theirs\n").unwrap();
+        act(&[root], "solved", "c.txt", "").unwrap();
+        let last = act(&[root], "keep-theirs", "both", "").unwrap();
+        assert_eq!(last.actions, ["continue", "abort"]);
+        assert!(
+            page(root, &["graph", "choices"], "en")
+                .unwrap()
+                .actions
+                .contains(&"continue".into())
+        );
+        act(&[root], "continue", "", "").unwrap();
+        assert!(rows(root)[0].hollow && read("c.txt").contains("and"));
+        assert!(act(&[root], "continue", "", "").is_err());
+    }
+
+    /// One that a commit does not finish.
+    #[test]
+    fn a_rebase_goes_on() {
+        let dir = repo();
+        let root = dir.path();
+        commit(root, "a", "1\n", "one");
+        run(root, &["switch", "-q", "-c", "other"]);
+        commit(root, "a", "2\n", "two");
+        commit(root, "b", "2\n", "three");
+        run(root, &["switch", "-q", "main"]);
+        commit(root, "a", "3\n", "four");
+        run(root, &["switch", "-q", "other"]);
+        let out = Command::new("git")
+            .args(["rebase", "main"])
+            .current_dir(root)
+            .output();
+        assert!(!out.unwrap().status.success());
+        act(&[root], "keep-theirs", "a", "").unwrap();
+        act(&[root], "continue", "", "").unwrap();
+        assert_eq!(git(root, &["log", "--format=%s"]), "three\ntwo\nfour\none");
+        assert_eq!(git(root, &["rev-parse", "--abbrev-ref", "HEAD"]), "other");
+    }
+
+    #[test]
     fn stash_and_back() {
         let dir = repo();
         let root = dir.path();
@@ -541,9 +669,13 @@ mod tests {
             let found = text.lines().find(|l| l.starts_with(start));
             found.unwrap().to_owned()
         };
+        let ready = include_str!("../plugin.api4.toml");
         for key in ["id =", "version =", "command ="] {
             assert_eq!(line(old, key), line(new, key));
+            assert_eq!(line(ready, key), line(new, key));
         }
+        let rest = |text: &'static str| text.split_once("[[previewers]]").unwrap().1;
+        assert_eq!(rest(ready), rest(new));
         let dir = repo();
         commit(dir.path(), "a", "1", "one");
         for id in new.split("[[actions]]\nid = \"").skip(1) {

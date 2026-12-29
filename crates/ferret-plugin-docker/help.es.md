@@ -22,6 +22,10 @@ Los botones **inician**, **detienen** y **reinician** todo el proyecto, y **Regi
 
 Si hay varios servicios, debajo sale cada uno con su botón **Solo este**, para iniciarlo, detenerlo, reiniciarlo o leer lo que escribe sin tocar los demás.
 
+## En Mi PC
+
+La tarjeta **Docker** dice qué proyectos tienen algo en marcha, en cualquier carpeta, y cuántos de sus servicios: `●` todos, `…` solo algunos, `×` alguno no está bien. Se actualiza cada minuto.
+
 ## Conviene saber
 
 - Necesita Docker con Compose, y que tu usuario pueda usarlo. Si no, el plugin te dice qué hacer.

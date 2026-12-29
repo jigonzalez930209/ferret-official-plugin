@@ -39,7 +39,7 @@ Right-click a file for **Git: Show Changes**, **Git: History** and **Git: Who Ch
 ## If something goes wrong
 
 - **You have changes and cannot switch branch**: commit them, or use **Put Changes Aside** and later **Bring Changes Back**. With several things put aside, **Choose What to Bring Back** shows them with their files.
-- **A merge has conflicts**: fix the files marked with `!`, stage them and commit. **Abort** goes back to how it was before.
+- **A merge has conflicts**: choose **Solve the Conflicts** over the graph. Each file marked with `!` shows what each side changed, and you keep one, or open it, fix it and choose **I Have Fixed It**. When none is left, **Finish** makes the commit. **Abort** goes back to how it was before.
 - **It cannot sign in**: it never asks for passwords. Use an SSH key in the agent, or the credential helper of Git.
 
 ## Your work is safe
