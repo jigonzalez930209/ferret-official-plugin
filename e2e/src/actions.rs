@@ -1144,10 +1144,8 @@ fn git(b: &mut Bench) {
     b.says("conflicts", &shown, "fruta.txt");
     let shown = b.act_on("conflict", &[&ours], "fruta.txt", "");
     b.says("conflict", &shown, "otro kiwi");
-    b.check(
-        b.try_act("solved", &[&ours], "fruta.txt", "").is_err(),
-        "a file with its marks is taken as solved",
-    );
+    let early = b.try_act("solved", &[&ours], "fruta.txt", "");
+    b.check(early.is_err(), "a file with its marks is taken as solved");
     b.act("abort", &[&ours], "");
     b.check(
         !ours.join(".git/MERGE_HEAD").exists(),
