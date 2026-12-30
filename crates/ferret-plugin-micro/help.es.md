@@ -14,5 +14,5 @@ Mira las imágenes de un microscopio sin abrir su programa.
 - En una imagen de altura se quitan la inclinación de la muestra y los saltos entre líneas. La escala es la que se eligió en el microscopio; si deja fuera gran parte de la muestra, se usa una más amplia.
 - La rugosidad es la de toda la imagen mostrada, con sus partículas.
 - De un archivo con muchas imágenes se muestran 24, repartidas por todo el archivo.
-- Las curvas de fuerza y los archivos de otros fabricantes (`.lif`, `.nd2`) todavía no se pueden mostrar. De un `.czi` se leen las imágenes sin comprimir o comprimidas con zstd, no las de JPEG XR, y la primera escena.
+- Las curvas de fuerza y los archivos de otros fabricantes (`.lif`, `.nd2`) todavía no se pueden mostrar. De un `.czi` se leen las imágenes sin comprimir, con zstd y en JPEG XR. Si tiene varias escenas se muestra cada una, con los detalles de la primera.
 - Tus archivos solo se leen, nunca se cambian.

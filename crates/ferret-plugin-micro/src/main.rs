@@ -297,7 +297,7 @@ fn about(xml: &str) -> About {
 }
 
 fn zeiss(file: &mut File, lang: &str) -> Result<Response, String> {
-    let czi = czi::Czi::read(file)?;
+    let mut czi = czi::Czi::read(file)?;
     let about = about(&czi.xml);
     let distinct = |of: fn(&czi::Part) -> i32| {
         let mut all: Vec<i32> = czi.parts.iter().map(of).collect();
@@ -378,8 +378,13 @@ fn zeiss(file: &mut File, lang: &str) -> Result<Response, String> {
         );
         add(draw(&brightest(&read, layers)), Some(label.into()))?;
     }
+    let scenes = czi.scenes;
+    let scene = |n: usize| format!("{} {n}/{scenes}", tr(lang, "Scene", "Escena"));
     for (i, (at, planes)) in picked.iter().zip(&read).enumerate() {
         let mut parts = Vec::new();
+        if scenes > 1 {
+            parts.push(scene(1));
+        }
         if several {
             parts.push(tr(lang, "Merge", "Combinada").to_owned());
         }
@@ -405,6 +410,20 @@ fn zeiss(file: &mut File, lang: &str) -> Result<Response, String> {
             add(merge(&[layer]), Some(name(c)))?;
         }
     }
+    // One picture of each of the other scenes, with the same light as the first.
+    let first = picked.first().copied().unwrap_or(0);
+    let z = heights.get(first % heights.len()).copied().unwrap_or(0);
+    let t = moments.get(first / heights.len()).copied().unwrap_or(0);
+    for n in 1..scenes.min(MOST) {
+        czi.show(n);
+        let step = step_of(czi.width, czi.height);
+        let mut planes = Vec::new();
+        for channel in channels.iter().take(if camera { 1 } else { count }) {
+            planes.extend(czi.planes(file, (*channel, z, t), step)?);
+        }
+        add(draw(&planes), Some(scene(n + 1)))?;
+    }
+    czi.show(0);
     let mut blocks = Vec::new();
     let size = format!("{} × {} px", czi.width, czi.height);
     blocks.push(PreviewBlock::field(tr(lang, "Size", "Tamaño"), size));
@@ -444,10 +463,15 @@ fn zeiss(file: &mut File, lang: &str) -> Result<Response, String> {
             blocks.push(PreviewBlock::field(label, value.as_str()));
         }
     }
-    if czi.scenes > 1 {
+    if scenes > 1 {
+        let label = tr(lang, "Scenes", "Escenas");
+        blocks.push(PreviewBlock::field(label, scenes.to_string()));
+        let shown = scenes.min(MOST);
         let text = match lang {
-            "es" => format!("Se muestra la primera de {} escenas.", czi.scenes),
-            _ => format!("The first of {} scenes is shown.", czi.scenes),
+            "es" => {
+                format!("Los datos y los detalles son de la primera escena; se muestran {shown}.")
+            }
+            _ => format!("The facts and the details are of the first scene; {shown} are shown."),
         };
         blocks.push(PreviewBlock::note(text));
     }
@@ -1013,13 +1037,19 @@ mod tests {
     #[test]
     fn a_czi_has_its_channels_and_colors() {
         let answer = render(&sample("sample.czi"), "en").unwrap();
-        assert_eq!(labels(&answer), ["Merge", "Kiwi green", "Kiwi red"]);
+        assert_eq!(
+            labels(&answer),
+            ["Scene 1/2 · Merge", "Kiwi green", "Kiwi red", "Scene 2/2"]
+        );
+        // The red one is in JPEG XR: its spot is where it was put.
+        let red = open(&answer.frames[2]);
+        assert!(red.get_pixel(40, 30)[0] > 200 && red.get_pixel(8, 8)[0] < 20);
         let green = open(&answer.frames[1]);
         assert!(green.pixels().all(|p| p[0] == 0 && p[2] == 0));
         assert!(green.pixels().any(|p| p[1] > 200));
         let said = format!("{:?}", answer.blocks);
         assert!(
-            said.contains("32 µm") && said.contains("Kiwi 63x"),
+            said.contains("32 µm") && said.contains("Kiwi 63x") && said.contains("Scenes"),
             "{said}"
         );
         // Half of it, and a head that lies about its sizes: an answer, never a fall.

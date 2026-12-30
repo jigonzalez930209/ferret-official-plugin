@@ -11,9 +11,11 @@ flate2.workspace = true
 image = { workspace = true, features = ["tiff"] }
 roxmltree.workspace = true
 ruzstd.workspace = true
+openreadout-jpegxr.workspace = true
 weezl = "0.2"
 
 [dev-dependencies]
+base64.workspace = true
 tempfile.workspace = true
 
 [lints]
