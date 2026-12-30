@@ -3,6 +3,7 @@
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+mod czi;
 mod nanoscope;
 mod paint;
 mod series;
@@ -59,14 +60,17 @@ fn render(path: &Path, lang: &str) -> Result<Response, String> {
     if nanoscope::is_one(&head) {
         return scan(&mut file, lang);
     }
+    if czi::is_one(&head) {
+        return zeiss(&mut file, lang);
+    }
     file.seek(SeekFrom::Start(0)).map_err(open)?;
     match Tiff::open(file)? {
         Some(tiff) => picture(path, tiff, lang),
         // `.001` is also the first part of a split archive: not for this plugin.
         None if is_picture(path) => Err(tr(
             lang,
-            "This file is not a TIFF picture, or it is damaged",
-            "Este archivo no es una imagen TIFF, o está dañado",
+            "This file is not a picture of a microscope, or it is damaged",
+            "Este archivo no es una imagen de microscopio, o está dañado",
         )
         .into()),
         None => Ok(Response::default()),
@@ -75,7 +79,7 @@ fn render(path: &Path, lang: &str) -> Result<Response, String> {
 
 fn is_picture(path: &Path) -> bool {
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-    ["tif", "tiff", "lsm"].contains(&ext.to_ascii_lowercase().as_str())
+    ["tif", "tiff", "lsm", "czi"].contains(&ext.to_ascii_lowercase().as_str())
 }
 
 /// A number with three figures that count.
@@ -214,6 +218,243 @@ fn scan(file: &mut File, lang: &str) -> Result<Response, String> {
             "Los colores van del valor más bajo al más alto.",
         )
     }));
+    Ok(Response {
+        blocks,
+        frames,
+        ..Default::default()
+    })
+}
+
+// --- Zeiss ----------------------------------------------------------------------------------
+
+/// The names and colors of the channels, and the side of a pixel in µm.
+struct About {
+    names: Vec<String>,
+    colors: Vec<Option<[u8; 3]>>,
+    pixel: Option<(f64, f64)>,
+    objective: String,
+    date: String,
+}
+
+/// `#AARRGGBB`, as they are written.
+fn color_of(text: &str) -> Option<[u8; 3]> {
+    let hex = text.strip_prefix('#')?;
+    let hex = hex.get(hex.len().checked_sub(6)?..)?;
+    let value = u32::from_str_radix(hex, 16).ok()?;
+    let [_, r, g, b] = value.to_be_bytes();
+    Some([r, g, b])
+}
+
+fn about(xml: &str) -> About {
+    let mut about = About {
+        names: Vec::new(),
+        colors: Vec::new(),
+        pixel: None,
+        objective: String::new(),
+        date: String::new(),
+    };
+    let Ok(doc) = roxmltree::Document::parse(xml.trim_start_matches('\u{feff}')) else {
+        return about;
+    };
+    let all = |name: &'static str| doc.descendants().filter(move |n| n.has_tag_name(name));
+    let inside = |node: roxmltree::Node<'_, '_>, name: &str| {
+        let found = node.children().find(|c| c.has_tag_name(name));
+        found.and_then(|c| c.text()).unwrap_or_default().to_owned()
+    };
+    let channels = |parent: &'static str| {
+        all("Channel").filter(move |c| {
+            let list = c.parent().and_then(|p| p.parent());
+            list.is_some_and(|p| p.has_tag_name(parent))
+        })
+    };
+    let image: Vec<_> = channels("Dimensions").collect();
+    // Those chosen to look at it go before those of the camera.
+    let shown: Vec<_> = channels("DisplaySetting").collect();
+    for (i, channel) in image.iter().enumerate() {
+        about
+            .names
+            .push(channel.attribute("Name").unwrap_or_default().to_owned());
+        let chosen = shown.get(i).and_then(|c| color_of(&inside(*c, "Color")));
+        about
+            .colors
+            .push(chosen.or_else(|| color_of(&inside(*channel, "Color"))));
+    }
+    let side = |id: &str| {
+        let item = all("Distance").find(|d| d.attribute("Id") == Some(id))?;
+        let metres: f64 = inside(item, "Value").parse().ok()?;
+        (metres > 0.0 && metres.is_finite()).then_some(metres * 1e6)
+    };
+    about.pixel = side("X").zip(side("Y"));
+    let first = |name: &'static str| {
+        all(name)
+            .find_map(|n| n.text())
+            .unwrap_or_default()
+            .to_owned()
+    };
+    about.objective = first("ObjectiveName");
+    about.date = first("AcquisitionDateAndTime").chars().take(10).collect();
+    about
+}
+
+fn zeiss(file: &mut File, lang: &str) -> Result<Response, String> {
+    let czi = czi::Czi::read(file)?;
+    let about = about(&czi.xml);
+    let distinct = |of: fn(&czi::Part) -> i32| {
+        let mut all: Vec<i32> = czi.parts.iter().map(of).collect();
+        all.sort_unstable();
+        all.dedup();
+        all
+    };
+    let channels = distinct(|p| p.channel);
+    let heights = distinct(|p| p.z);
+    let moments = distinct(|p| p.t);
+    let step = step_of(czi.width, czi.height);
+    let camera = czi.samples() == 3;
+    let count = channels.len().min(COLORS.len());
+    let several = count > 1 && !camera;
+    let total = heights.len() * moments.len();
+    let pixels = czi.width.div_ceil(step) * czi.height.div_ceil(step) * count * czi.samples();
+    let room = (100_000_000 / pixels.max(1)).clamp(1, MOST);
+    let picked = spread(total, room);
+    // The planes of each picture: the channels, or the three colors of a camera.
+    let mut read: Vec<Vec<Plane>> = Vec::new();
+    for at in &picked {
+        let z = heights.get(at % heights.len()).copied().unwrap_or(0);
+        let t = moments.get(at / heights.len()).copied().unwrap_or(0);
+        let mut planes = Vec::new();
+        for channel in channels.iter().take(if camera { 1 } else { count }) {
+            planes.extend(czi.planes(file, (*channel, z, t), step)?);
+        }
+        read.push(planes);
+    }
+    let layers = if camera { 3 } else { count };
+    // The colors of a camera share their brightness, so that white stays white.
+    let ranges: Vec<Range> = (0..layers)
+        .map(|c| {
+            let (from, n) = if camera { (0, 3) } else { (c, 1) };
+            fit(read.iter().flat_map(|p| p.iter().skip(from).take(n)), CUT)
+        })
+        .collect();
+    let channel_color = |c: usize| {
+        let own = channels.get(c).and_then(|i| usize::try_from(*i).ok());
+        own.and_then(|i| about.colors.get(i).copied().flatten())
+            .unwrap_or(COLORS[c % COLORS.len()])
+    };
+    let color = |c: usize| match () {
+        () if camera => COLORS[c % 3],
+        () if several => channel_color(c),
+        () => WHITE,
+    };
+    let draw = |planes: &[Plane]| {
+        let layers: Vec<Layer> = planes
+            .iter()
+            .enumerate()
+            .zip(&ranges)
+            .map(|((c, plane), range)| Layer {
+                plane,
+                range: *range,
+                color: color(c),
+            })
+            .collect();
+        merge(&layers)
+    };
+    let name = |c: usize| {
+        let own = channels.get(c).and_then(|i| usize::try_from(*i).ok());
+        let own = own
+            .and_then(|i| about.names.get(i))
+            .filter(|n| !n.is_empty());
+        own.cloned()
+            .unwrap_or_else(|| format!("{} {}", tr(lang, "Channel", "Canal"), c + 1))
+    };
+    let mut frames = Vec::new();
+    let mut add = |img: DynamicImage, label: Option<String>| {
+        image_frame("micro", frames.len(), img, label).map(|f| frames.push(f))
+    };
+    if heights.len() > 1 && moments.len() == 1 && picked.len() == total {
+        let label = tr(
+            lang,
+            "All the heights (maximum)",
+            "Todas las alturas (máximo)",
+        );
+        add(draw(&brightest(&read, layers)), Some(label.into()))?;
+    }
+    for (i, (at, planes)) in picked.iter().zip(&read).enumerate() {
+        let mut parts = Vec::new();
+        if several {
+            parts.push(tr(lang, "Merge", "Combinada").to_owned());
+        }
+        if heights.len() > 1 {
+            parts.push(format!("Z {}/{}", at % heights.len() + 1, heights.len()));
+        }
+        if moments.len() > 1 {
+            parts.push(format!("T {}/{}", at / heights.len() + 1, moments.len()));
+        }
+        add(
+            draw(planes),
+            Some(parts.join(" · ")).filter(|p| !p.is_empty()),
+        )?;
+        if i > 0 || !several {
+            continue;
+        }
+        for (c, (plane, range)) in planes.iter().zip(&ranges).enumerate() {
+            let layer = Layer {
+                plane,
+                range: *range,
+                color: channel_color(c),
+            };
+            add(merge(&[layer]), Some(name(c)))?;
+        }
+    }
+    let mut blocks = Vec::new();
+    let size = format!("{} × {} px", czi.width, czi.height);
+    blocks.push(PreviewBlock::field(tr(lang, "Size", "Tamaño"), size));
+    let depth = format!("{} bits", czi.bits());
+    blocks.push(PreviewBlock::field(tr(lang, "Depth", "Profundidad"), depth));
+    if let Some((x, y)) = about.pixel {
+        let real = format!(
+            "{} × {} µm",
+            short(x * czi.width as f64),
+            short(y * czi.height as f64)
+        );
+        blocks.push(PreviewBlock::field(
+            tr(lang, "Real size", "Tamaño real"),
+            real,
+        ));
+        let pixel = format!("{} µm", short(x));
+        blocks.push(PreviewBlock::field(tr(lang, "Pixel", "Píxel"), pixel));
+    }
+    if !camera {
+        let names: Vec<String> = (0..count).map(name).collect();
+        let label = tr(lang, "Channels", "Canales");
+        blocks.push(PreviewBlock::field(label, names.join(", ")));
+    }
+    for (label, n) in [
+        (tr(lang, "Heights", "Alturas"), heights.len()),
+        (tr(lang, "Moments", "Momentos"), moments.len()),
+    ] {
+        if n > 1 {
+            blocks.push(PreviewBlock::field(label, n.to_string()));
+        }
+    }
+    for (label, value) in [
+        (tr(lang, "Objective", "Objetivo"), &about.objective),
+        (tr(lang, "Date", "Fecha"), &about.date),
+    ] {
+        if !value.is_empty() {
+            blocks.push(PreviewBlock::field(label, value.as_str()));
+        }
+    }
+    if czi.scenes > 1 {
+        let text = match lang {
+            "es" => format!("Se muestra la primera de {} escenas.", czi.scenes),
+            _ => format!("The first of {} scenes is shown.", czi.scenes),
+        };
+        blocks.push(PreviewBlock::note(text));
+    }
+    if picked.len() < total {
+        blocks.push(PreviewBlock::note(some_of(lang, picked.len(), total)));
+    }
+    blocks.push(PreviewBlock::note(fitted(lang)));
     Ok(Response {
         blocks,
         frames,
@@ -767,6 +1008,34 @@ mod tests {
         assert_eq!(answer.frames.len(), 2);
         assert_eq!(labels(&answer)[0], "Height (trace) · 20 nm");
         assert!(labels(&answer)[1].ends_with('°'));
+    }
+
+    #[test]
+    fn a_czi_has_its_channels_and_colors() {
+        let answer = render(&sample("sample.czi"), "en").unwrap();
+        assert_eq!(labels(&answer), ["Merge", "Kiwi green", "Kiwi red"]);
+        let green = open(&answer.frames[1]);
+        assert!(green.pixels().all(|p| p[0] == 0 && p[2] == 0));
+        assert!(green.pixels().any(|p| p[1] > 200));
+        let said = format!("{:?}", answer.blocks);
+        assert!(
+            said.contains("32 µm") && said.contains("Kiwi 63x"),
+            "{said}"
+        );
+        // Half of it, and a head that lies about its sizes: an answer, never a fall.
+        let bytes = std::fs::read(sample("sample.czi")).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.czi");
+        for end in [10, 40, bytes.len() / 2, bytes.len() - 1] {
+            std::fs::write(&path, &bytes[..end]).unwrap();
+            let _ = render(&path, "en");
+        }
+        for at in (16..bytes.len()).step_by(61) {
+            let mut wrong = bytes.clone();
+            wrong[at] = 0xff;
+            std::fs::write(&path, wrong).unwrap();
+            let _ = render(&path, "en");
+        }
     }
 
     #[test]

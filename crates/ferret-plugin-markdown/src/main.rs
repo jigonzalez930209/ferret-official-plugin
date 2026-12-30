@@ -1,10 +1,13 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+mod drawn;
+mod formula;
+
 use std::fs;
 use std::path::Path;
 use std::sync::OnceLock;
 
-use ferret_plugin_sdk::{PreviewBlock, Response, StyledSpan, run_preview_plugin};
+use ferret_plugin_sdk::{Host, PreviewBlock, Response, StyledSpan, run_plugin, tr};
 use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 use syntect::easy::HighlightLines;
 use syntect::highlighting::{FontStyle, ThemeSet};
@@ -15,10 +18,13 @@ const MAX_BYTES: usize = 512 * 1024;
 const MAX_BLOCKS: usize = 400;
 
 fn main() {
-    run_preview_plugin(render);
+    run_plugin(&["preview/render"], |_, params| {
+        let path = params.path.as_deref().ok_or("Missing params.path")?;
+        render(path, params.dark, &params.ferret)
+    });
 }
 
-fn render(path: &Path, dark: bool) -> Result<Response, String> {
+fn render(path: &Path, dark: bool, ferret: &Host) -> Result<Response, String> {
     let raw = fs::read(path).map_err(|e| format!("Cannot read {}: {e}", path.display()))?;
     let slice = if raw.len() > MAX_BYTES {
         &raw[..MAX_BYTES]
@@ -27,10 +33,15 @@ fn render(path: &Path, dark: bool) -> Result<Response, String> {
     };
     let text = String::from_utf8_lossy(slice);
     let mut resp = parse_markdown(&text, dark);
+    if ferret.can("picture") {
+        drawn::draw(&mut resp, dark, &ferret.language);
+    }
     if raw.len() > MAX_BYTES || resp.blocks.len() >= MAX_BLOCKS {
-        resp.blocks.push(PreviewBlock::note(
+        resp.blocks.push(PreviewBlock::note(tr(
+            &ferret.language,
             "Preview truncated: show the source to read the rest.",
-        ));
+            "Vista previa cortada: muestra el texto original para leer el resto.",
+        )));
     }
     Ok(resp)
 }
@@ -112,7 +123,8 @@ fn parse_markdown(input: &str, dark: bool) -> Response {
     let opts = Options::ENABLE_TABLES
         | Options::ENABLE_TASKLISTS
         | Options::ENABLE_STRIKETHROUGH
-        | Options::ENABLE_FOOTNOTES;
+        | Options::ENABLE_FOOTNOTES
+        | Options::ENABLE_MATH;
     let parser = Parser::new_ext(input, opts);
 
     let mut blocks: Vec<PreviewBlock> = Vec::new();
@@ -281,6 +293,40 @@ fn parse_markdown(input: &str, dark: bool) -> Response {
             }
             Event::End(TagEnd::Link) => link_url = None,
             Event::Rule => blocks.push(PreviewBlock::Rule),
+            // Alone in its line where it can be; inside of a table or a title it is read.
+            Event::DisplayMath(tex) if !in_cell && in_heading.is_none() && !in_quote => {
+                if in_para {
+                    let spans = finalize_spans(std::mem::take(&mut para_spans));
+                    if spans.iter().any(|s| !s.text.trim().is_empty()) {
+                        blocks.push(PreviewBlock::Paragraph { spans });
+                    }
+                }
+                flush_item(&mut items, &mut blocks);
+                blocks.push(PreviewBlock::code(Some(drawn::FORMULA), tex.trim().lines()));
+            }
+            Event::InlineMath(tex) | Event::DisplayMath(tex) => {
+                let s = formula::read(&tex);
+                if in_cell {
+                    current_cell.push_str(&s);
+                } else if in_heading.is_some() {
+                    heading_text.push_str(&s);
+                } else if in_quote {
+                    quote_text.push_str(&s);
+                } else {
+                    let span = StyledSpan {
+                        text: s,
+                        bold,
+                        italic: true,
+                        url: link_url.clone(),
+                        ..Default::default()
+                    };
+                    if let Some(item) = items.last_mut() {
+                        item.spans.push(span);
+                    } else if in_para {
+                        para_spans.push(span);
+                    }
+                }
+            }
             Event::Code(text) => {
                 let s = text.as_ref();
                 if in_cell {
@@ -562,6 +608,45 @@ fn main() {}
         );
         assert!(spans.iter().any(|s| s.text == "important" && s.highlight));
         assert!(spans.iter().any(|s| s.text == "bold" && s.bold));
+    }
+
+    #[test]
+    fn formulas_are_read_in_a_line_and_drawn_alone() {
+        let md = "It is $E = mc^2$, for $5 or 6 dollars.\n\n$$\\frac{a}{b}$$\n\n| a |\n|---|\n| $x_1$ |\n";
+        let mut resp = parse_markdown(md, true);
+        let PreviewBlock::Paragraph { spans } = &resp.blocks[0] else {
+            panic!("{:?}", resp.blocks);
+        };
+        let text: String = spans.iter().map(|s| s.text.as_str()).collect();
+        assert_eq!(text, "It is E = mc², for $5 or 6 dollars.");
+        drawn::draw(&mut resp, true, "en");
+        assert!(
+            matches!(&resp.blocks[1], PreviewBlock::Picture { frame: 0, text } if text == "\\frac{a}{b}")
+        );
+        assert!(matches!(&resp.blocks[2], PreviewBlock::Table { rows, .. } if rows[0][0] == "x₁"));
+        let picture = image::open(&resp.frames[0].path).unwrap().to_rgba8();
+        std::fs::remove_file(&resp.frames[0].path).unwrap();
+        assert!(
+            picture.pixels().any(|p| p[3] > 200 && p[0] > 200),
+            "light letters"
+        );
+        assert_eq!(picture.get_pixel(0, 0)[3], 0, "on the color of the window");
+    }
+
+    #[test]
+    fn diagrams_are_drawn_and_a_wrong_one_is_left_as_it_is_written() {
+        let md = "```mermaid\nflowchart TD\n  A --> B\n```\n\n```mermaid\nflowchart TD\n  A[kiwi\n```\n\n$$\\nothing$$\n";
+        let mut resp = parse_markdown(md, false);
+        drawn::draw(&mut resp, false, "en");
+        assert!(
+            matches!(&resp.blocks[0], PreviewBlock::Picture { .. }),
+            "{:?}",
+            resp.blocks
+        );
+        assert!(matches!(&resp.blocks[1], PreviewBlock::Code { .. }));
+        assert!(matches!(&resp.blocks[2], PreviewBlock::Code { .. }));
+        assert_eq!(resp.frames.len(), 1);
+        std::fs::remove_file(&resp.frames[0].path).unwrap();
     }
 
     #[test]

@@ -39,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS is paused, as in Ferret: add macos-15 to resume it.
+        # macOS comes back in v0.20.0 (see ROADMAP.md): add macos-15 to resume it.
         os: [ubuntu-latest, windows-2025]
     steps:
       - uses: actions/checkout@v7

@@ -261,7 +261,7 @@ fn area(
 }
 
 /// The part of the page that is seen.
-fn paper(doc: &Document, page: ObjectId) -> [f32; 4] {
+pub fn paper(doc: &Document, page: ObjectId) -> [f32; 4] {
     let of = |key: &[u8]| inherited(doc, page, key).and_then(|o| rect_of(doc, Some(&o)));
     let media = of(b"MediaBox").unwrap_or([0.0, 0.0, 612.0, 792.0]);
     let Some(crop) = of(b"CropBox") else {

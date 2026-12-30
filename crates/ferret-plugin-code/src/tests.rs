@@ -196,3 +196,36 @@ fn copies_have_their_own_name() {
             .starts_with("Línea 1, columna 4")
     );
 }
+
+/// A format that is said to be shown has its colors.
+#[test]
+fn every_format_has_its_language() {
+    #[derive(serde::Deserialize)]
+    struct Manifest {
+        previewers: Vec<Formats>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Formats {
+        extensions: Vec<String>,
+    }
+    let manifest: Manifest = toml::from_str(include_str!("../plugin.toml")).unwrap();
+    let set = two_face::syntax::extra_newlines();
+    let plain = &set.find_syntax_plain_text().name;
+    let without: Vec<_> = manifest.previewers[0]
+        .extensions
+        .iter()
+        // Logs have the colors of their levels. The set has no PowerShell nor Visual Basic:
+        // they are shown as plain text.
+        .filter(|e| !matches!(e.as_str(), "log" | "ps1" | "psm1" | "psd1" | "vb"))
+        .filter(|e| {
+            let named = matches!(e.as_str(), "dockerfile" | "makefile");
+            let name = if named {
+                e.to_string()
+            } else {
+                format!("a.{e}")
+            };
+            &syntax(&set, Path::new(&name), "").name == plain
+        })
+        .collect();
+    assert!(without.is_empty(), "shown without colors: {without:?}");
+}

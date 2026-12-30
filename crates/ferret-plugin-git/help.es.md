@@ -30,6 +30,7 @@ La historia de tu proyecto, sus ramas y lo que has cambiado, sin la terminal.
 - Cada rama conserva su **carril y su color**.
 - Haz **clic** en un commit para ver sus archivos, y **clic derecho** para lo que puedes hacer con él.
 - Haz **doble clic** en el nombre de una rama para cambiar a ella.
+- **Clic derecho en el nombre de una rama** y **Comparar** para ver qué tiene que no tengas en la actual.
 - La búsqueda encuentra commits por su texto.
 
 ## Preguntar por un archivo

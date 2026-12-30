@@ -1,8 +1,8 @@
 api = 2
 id = "official-code"
 name = "Code Syntax Highlighting"
-version = "0.12.0"
-description = "Code with the colors of its language, in parts of any size. Says where JSON, TOML, YAML and XML are wrong, and puts JSON and XML in order."
+version = "0.14.0"
+description = "Code with the colors of its language, in parts of any size. Says where JSON, TOML, YAML and XML are wrong, and puts JSON and XML in order. Logs with the color of each level."
 command = ["ferret-plugin-code"]
 requires = ["previewers", "blocks", "actions"]
 permissions = ["write"]
@@ -17,7 +17,12 @@ extensions = [
     "css", "scss", "sass", "less",
     "sql", "lua", "zig", "swift", "dart", "ex", "exs", "hs", "ml", "mli",
     "r", "scala", "vue", "svelte", "dockerfile", "makefile", "cmake",
-    "ini", "cfg", "conf", "diff", "patch", "proto", "graphql", "tf", "nix"
+    "ini", "cfg", "conf", "diff", "patch", "proto", "graphql", "tf", "nix",
+    "log", "rst", "adoc", "asciidoc", "org", "tex", "sty", "cls", "bib", "plist",
+    "bat", "cmd", "ps1", "psm1", "psd1", "asm", "pl", "pm", "erl", "hrl", "clj", "cljs", "edn", "elm",
+    "jl", "nim", "cr", "d", "f90", "f95", "pas", "groovy", "gradle", "properties", "env",
+    "lisp", "el", "tcl", "awk", "vim", "fs", "fsx", "vb", "tfvars", "hcl", "sol", "glsl", "vert", "frag",
+    "ino", "json5", "webmanifest", "csproj", "xaml", "astro", "vhdl", "sv"
 ]
 
 [[actions]]

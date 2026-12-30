@@ -682,6 +682,68 @@ pub fn show(repo: &Repo, id: &str, l: Lang) -> Result<Vec<PreviewBlock>, String>
 }
 
 /// The changes of these paths that are not in a commit yet.
+/// What a branch or a tag has and the current one does not: the other way round is counted.
+pub fn compare(repo: &Repo, name: &str, l: Lang) -> Result<Vec<PreviewBlock>, String> {
+    // The whole name of a branch, a remote one or a tag, and never an option.
+    if short_ref(name) == name {
+        return Err("Not a branch".into());
+    }
+    let tip = repo.git(&["rev-parse", "--verify", "-q", &format!("{name}^{{commit}}")])?;
+    let tip = commit_id(tip.trim())?;
+    let count = repo.git(&[
+        "rev-list",
+        "--left-right",
+        "--count",
+        &format!("HEAD...{tip}"),
+    ])?;
+    let mut count = count.split_whitespace().map(str::to_owned);
+    let (here, there) = (
+        count.next().unwrap_or_default(),
+        count.next().unwrap_or_default(),
+    );
+    let short = short_ref(name);
+    let mut blocks = vec![
+        PreviewBlock::heading(2, short),
+        PreviewBlock::field(
+            l.t("Commits only there", "Commits solo allí"),
+            there.as_str(),
+        ),
+        PreviewBlock::field(l.t("Commits only here", "Commits solo aquí"), here.as_str()),
+    ];
+    let mut args = vec!["log", "-200", "--decorate=full", "--no-color"];
+    args.extend(["--no-show-signature", FORMAT]);
+    let only = format!("HEAD..{tip}");
+    args.push(&only);
+    let rows: Vec<GraphRow> = commits_of(&repo.git(&args)?, l)
+        .into_iter()
+        .map(|(_, row)| row)
+        .collect();
+    if !rows.is_empty() {
+        blocks.push(graph_block(rows, l));
+    }
+    // From where they parted: what is new here is not shown as taken away there.
+    let base = repo.git(&["merge-base", "HEAD", tip]).ok();
+    let from = base.as_deref().map_or("HEAD", str::trim);
+    let diff = repo.git(&[
+        "diff",
+        "-M",
+        "--no-color",
+        "--no-ext-diff",
+        "--no-textconv",
+        from,
+        tip,
+    ])?;
+    if diff.is_empty() {
+        blocks.push(PreviewBlock::text(l.t(
+            "Its files have nothing that is not here",
+            "Sus archivos no tienen nada que no esté aquí",
+        )));
+    } else {
+        blocks.extend(diff_blocks(&diff, l));
+    }
+    Ok(blocks)
+}
+
 pub fn changes(repo: &Repo, paths: &[&str], l: Lang) -> Result<Vec<PreviewBlock>, String> {
     let has_commits = repo.git(&["rev-parse", "--verify", "-q", "HEAD"]).is_ok();
     let mut args = vec!["diff", "-M", "--no-color", "--no-ext-diff", "--no-textconv"];

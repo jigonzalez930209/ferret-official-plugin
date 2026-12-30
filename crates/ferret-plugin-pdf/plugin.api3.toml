@@ -2,7 +2,7 @@
 api = 3
 id = "official-pdf"
 name = "PDF"
-version = "0.10.0"
+version = "0.14.0"
 description = "Shows the pages of a PDF, and merges, splits, turns, shrinks and protects PDFs."
 command = ["ferret-plugin-pdf"]
 requires = ["previewers", "blocks", "frames", "pages", "actions", "input", "result-actions"]
@@ -59,6 +59,34 @@ icon = "file-minus"
 input = "Pages to take away, for example 2, 7-9"
 inputs = { es = "Páginas que sobran, por ejemplo 2, 7-9" }
 timeout_secs = 300
+
+[[actions]]
+id = "comments"
+title = "See the Comments"
+titles = { es = "Ver los comentarios" }
+when = "result"
+icon = "message-square"
+timeout_secs = 120
+
+[[actions]]
+id = "highlight"
+title = "Highlight Words…"
+titles = { es = "Subrayar palabras…" }
+when = "result"
+icon = "highlighter"
+input = "Words to highlight in all the pages"
+inputs = { es = "Palabras que se subrayan en todas las páginas" }
+timeout_secs = 300
+
+[[actions]]
+id = "comment"
+title = "Add a Comment…"
+titles = { es = "Añadir un comentario…" }
+when = "result"
+icon = "message-square-plus"
+input = "Page and comment, for example 2: check this date"
+inputs = { es = "Página y comentario, por ejemplo 2: revisar esta fecha" }
+timeout_secs = 120
 
 [[actions]]
 id = "signatures"

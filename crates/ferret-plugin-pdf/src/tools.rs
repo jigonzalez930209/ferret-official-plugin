@@ -18,6 +18,9 @@ use crate::shrink;
 /// The buttons, as they are in the manifest.
 const FOR_ONE: &[&str] = &[
     "signatures",
+    "comments",
+    "highlight",
+    "comment",
     "extract",
     "remove",
     "split",
@@ -49,6 +52,27 @@ pub fn run(params: &Params) -> Result<Response, String> {
         "remove" => take(one()?, input, false, lang),
         "arrange" => arrange(one()?, input, lang),
         "signatures" => signatures(one()?, lang),
+        "comments" => {
+            let doc = load(one()?, lang)?;
+            Ok(Response {
+                blocks: crate::comments::list(&doc, lang),
+                ..Default::default()
+            })
+        }
+        "highlight" | "comment" => {
+            let path = one()?;
+            let mut doc = load(path, lang)?;
+            let what = if params.action == "comment" {
+                crate::comments::note(&mut doc, input, lang)?;
+                tr(lang, "with a comment", "con un comentario")
+            } else {
+                crate::comments::highlight(path, &mut doc, input, lang)?;
+                tr(lang, "highlighted", "subrayado")
+            };
+            let file = beside(path, what);
+            write(&mut doc, &file)?;
+            Ok(saved(&file, lang))
+        }
         "pictures" => pictures(one()?, params),
         "fill" => fill_in(one()?, &params.form, lang),
         "split" => split(one()?, lang),
@@ -64,12 +88,13 @@ pub fn run(params: &Params) -> Result<Response, String> {
 
 /// The documents chosen, in the order they would be merged, and what can be done.
 fn tools(paths: &[PathBuf], forms: bool, lang: &str) -> Response {
-    let (mut locked, mut signed) = (false, false);
+    let (mut locked, mut signed, mut commented) = (false, false, false);
     let rows = paths.iter().map(|p| {
         let size = std::fs::metadata(p).map_or(0, |m| m.len());
         let pages = match load(p, lang) {
             Ok(doc) => {
                 signed = crate::fill::is_signed(&doc);
+                commented = crate::comments::any(&doc);
                 pages::pages(&doc).len().to_string()
             }
             Err(Failure::Locked(_)) => {
@@ -115,6 +140,7 @@ fn tools(paths: &[PathBuf], forms: bool, lang: &str) -> Response {
             .filter(|a| match *a {
                 "unlock" => false,
                 "signatures" => signed,
+                "comments" => commented,
                 // It asks with a form.
                 "pictures" => forms,
                 _ => true,

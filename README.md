@@ -83,6 +83,8 @@ come from is in [`models/README.md`](crates/ferret-plugin-ocr/models/README.md).
 `official-origin` includes the trust lists of the C2PA Conformance Program, under CC BY 4.0.
 Where they come from is in [`trust/README.md`](crates/ferret-plugin-origin/trust/README.md).
 
+What comes next is in the [roadmap](ROADMAP.md).
+
 ## Development
 
 ```sh

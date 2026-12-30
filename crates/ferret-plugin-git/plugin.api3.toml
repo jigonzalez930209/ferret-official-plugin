@@ -2,7 +2,7 @@
 api = 3
 id = "official-git"
 name = "Git"
-version = "0.13.0"
+version = "0.14.0"
 description = "The branches of a repository as a graph, the state of each file, and commit, pull, push, branches, merges, history and changes."
 command = ["ferret-plugin-git"]
 requires = ["previewers", "blocks", "directories", "actions", "graph", "marks", "repository", "input", "result-actions"]
@@ -276,6 +276,16 @@ when = "badge"
 badges = ["branch", "remote", "tag"]
 repository = "inside"
 icon = "git-merge"
+
+[[actions]]
+id = "compare"
+title = "Compare {name} with the Current Branch"
+titles = { es = "Comparar {name} con la rama actual" }
+when = "badge"
+badges = ["branch", "remote", "tag"]
+repository = "inside"
+icon = "git-compare"
+reads = true
 
 [[actions]]
 id = "delete-branch"

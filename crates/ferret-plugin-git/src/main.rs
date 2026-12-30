@@ -364,6 +364,31 @@ mod tests {
     }
 
     #[test]
+    fn a_branch_is_compared_and_a_folder_has_its_history() {
+        let dir = repo();
+        let root = dir.path();
+        commit(root, "a", "1\n", "one");
+        run(root, &["switch", "-q", "-c", "feature/ui"]);
+        fs::create_dir(root.join("src")).unwrap();
+        commit(root, "src/new", "there\n", "in the branch");
+        run(root, &["switch", "-q", "main"]);
+        commit(root, "b", "here\n", "here");
+        let seen = act(&[root], "compare", "refs/heads/feature/ui", "").unwrap();
+        let rows = graph(&seen.blocks);
+        assert_eq!((rows.len(), &*rows[0].text), (1, "in the branch"));
+        let text = format!("{:?}", seen.blocks);
+        assert!(text.contains("+there") && !text.contains("-here"), "{text}");
+        let same = act(&[root], "compare", "refs/heads/main", "").unwrap();
+        assert!(format!("{same:?}").contains("nothing that is not here"));
+        for bad in ["--output=x", "main", "refs/heads/none", "refs/heads/--x"] {
+            assert!(act(&[root], "compare", bad, "").is_err(), "{bad}");
+        }
+        run(root, &["merge", "-q", "--no-edit", "feature/ui"]);
+        let history = act(&[&root.join("src")], "history", "", "").unwrap();
+        assert_eq!(graph(&history.blocks)[0].text, "in the branch");
+    }
+
+    #[test]
     fn conflicts_are_told_and_can_be_aborted() {
         let dir = repo();
         let root = dir.path();

@@ -1,0 +1,14 @@
+[package]
+name = "ferret-plugin-letters"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+craft-pdf.workspace = true
+# The one that craft-pdf draws with.
+kurbo = "0.13"
+
+[lints]
+workspace = true

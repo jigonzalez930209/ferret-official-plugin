@@ -447,6 +447,31 @@ def lsm(at):
     return tiff(images)
 put("sample.lsm", lsm(len(lsm(0))) + colors)
 
+
+def czi():
+    """A Zeiss file of two channels of 16 bits, each a spot, with its names and colors."""
+    def segment(name, body):
+        body += bytes(-len(body) % 32)
+        return name.ljust(16, b"\0") + struct.pack("<QQ", len(body), len(body)) + body
+    out = segment(b"ZISRAWFILE", bytes(512))
+    for channel in range(2):
+        data = struct.pack("<4096H", *spot(20 + 20 * channel, 30))
+        sizes = [(b"X", 0, 64), (b"Y", 0, 64), (b"C", channel, 1)]
+        entry = b"DV" + struct.pack("<iqiiB5xi", 1, 0, 0, 0, 0, len(sizes))
+        entry += b"".join(struct.pack("<4siifi", d, start, size, 0, size) for d, start, size in sizes)
+        head = struct.pack("<iiq", 0, 0, len(data)) + entry
+        out += segment(b"ZISRAWSUBBLOCK", head.ljust(256, b"\0") + data)
+    names = [("Kiwi green", "#FF00FF00"), ("Kiwi red", "#FFFF0000")]
+    channels = "".join(f'<Channel Name="{n}"><Color>{c}</Color></Channel>' for n, c in names)
+    xml = ("<ImageDocument><Metadata><Information><Image><Dimensions><Channels>" + channels
+           + "</Channels></Dimensions></Image></Information><Scaling><ObjectiveName>Kiwi 63x</ObjectiveName><Items>"
+           + '<Distance Id="X"><Value>5E-07</Value></Distance><Distance Id="Y"><Value>5E-07</Value></Distance>'
+           + "</Items></Scaling></Metadata></ImageDocument>").encode()
+    return out + segment(b"ZISRAWMETADATA", struct.pack("<ii", len(xml), 0).ljust(256, b"\0") + xml)
+
+
+put("sample.czi", czi())
+
 # Programs and libraries ------------------------------------------------------
 WINDOWS = """#![no_std]
 #![no_main]

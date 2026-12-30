@@ -1,5 +1,6 @@
 //! Every format of every plugin: a good file, half of it, and nothing.
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use ferret_plugins::{PluginError, Response};
 
@@ -40,7 +41,11 @@ pub fn run(b: &mut Bench) {
             }
             Err(e) => b.check(false, format!(".{ext}: {e}")),
         }
+        in_time(b, &id, &ext, &path);
         damaged(b, &path, &ext);
+    }
+    if matches!(id.as_str(), "official-code" | "official-markdown") {
+        long(b, &id);
     }
     if id == "official-epub" {
         for ext in ["epub", "fb2"] {
@@ -278,6 +283,55 @@ fn painted(path: &Path) -> bool {
     picture.pixels().any(|p| p != first)
 }
 
+/// Of the plugins that are used the most, the first page of a usual file.
+const FIRST_PAGE: Duration = Duration::from_millis(300);
+
+/// The best of three: a busy computer is not a slow plugin.
+fn in_time(b: &mut Bench, id: &str, ext: &str, path: &Path) {
+    let most_used = matches!(
+        id,
+        "official-pdf"
+            | "official-docs"
+            | "official-office"
+            | "official-markdown"
+            | "official-code"
+            | "official-svg"
+    );
+    if !most_used {
+        return;
+    }
+    let mut best = Duration::MAX;
+    for _ in 0..3 {
+        let start = Instant::now();
+        let answer = b.preview(path);
+        best = best.min(start.elapsed());
+        for frame in answer.iter().flat_map(|r| &r.frames) {
+            let _ = std::fs::remove_file(&frame.path);
+        }
+        if best <= FIRST_PAGE {
+            break;
+        }
+    }
+    b.check(
+        best <= FIRST_PAGE,
+        format!(".{ext}: the first page takes {best:?}"),
+    );
+}
+
+/// The samples are tiny: text is also tried with a file of thousands of lines.
+fn long(b: &mut Bench, id: &str) {
+    let (ext, part) = if id == "official-code" {
+        ("rs", "// note\nfn kiwi() -> u32 {\n    42\n}\n")
+    } else {
+        (
+            "md",
+            "## Kiwi\n\nA **paragraph** with a [link](https://example.com).\n\n- one\n- two\n\n",
+        )
+    };
+    let path = b.write(&format!("Largo ñ.{ext}"), part.repeat(2000));
+    in_time(b, id, ext, &path);
+}
+
 /// Half a file and an empty one: any answer will do, except none.
 fn damaged(b: &mut Bench, path: &Path, ext: &str) {
     let bytes = std::fs::read(path).expect("the sample");
@@ -300,6 +354,9 @@ fn damaged(b: &mut Bench, path: &Path, ext: &str) {
 /// Some lines with a comment, a text and a number: each language paints some of them.
 fn code(ext: &str) -> String {
     match ext {
+        "log" => {
+            "2026-01-01 10:00:00 INFO kiwi started\n2026-01-01 10:00:01 ERROR kiwi fell\n".into()
+        }
         "json" | "jsonc" => "{\n  \"kiwi\": 1,\n  \"b\": [true, null]\n}\n".into(),
         "toml" | "ini" | "cfg" | "conf" => "[kiwi]\n# note\nname = \"x\"\nn = 1\n".into(),
         "yaml" | "yml" => "# note\nkiwi:\n  - \"a\"\n  - 1\n".into(),
