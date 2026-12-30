@@ -1,7 +1,7 @@
 api = 2
 id = "official-redact"
 name = "Private Data"
-version = "0.12.0"
+version = "0.14.0"
 description = "Finds emails, phones, cards, passwords and hidden details in files, and saves a copy without them, on the computer."
 command = ["ferret-plugin-redact"]
 requires = ["actions", "blocks"]

@@ -1,7 +1,7 @@
 api = 2
 id = "official-micro"
 name = "Microscope Images"
-version = "0.8.1"
+version = "0.14.0"
 description = "Shows the TIFF images of microscopes and cameras (16 and 32 bits, stacks, channels, OME-TIFF, ImageJ, LSM), the CZI files of Zeiss, and the scans of Bruker and Veeco atomic force microscopes."
 command = ["ferret-plugin-micro"]
 requires = ["previewers", "blocks", "frames", "pages"]

@@ -1,7 +1,7 @@
 api = 2
 id = "official-diagram"
 name = "Diagrams"
-version = "0.12.0"
+version = "0.14.0"
 description = "Shows diagrams of draw.io, Excalidraw, Mermaid and Graphviz, and saves them as pictures or PDF."
 command = ["ferret-plugin-diagram"]
 requires = ["previewers", "blocks", "frames", "actions"]

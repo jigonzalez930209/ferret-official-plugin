@@ -1,7 +1,7 @@
 api = 2
 id = "official-code"
 name = "Code Syntax Highlighting"
-version = "0.12.0"
+version = "0.14.0"
 description = "Code with the colors of its language, in parts of any size. Says where JSON, TOML, YAML and XML are wrong, and puts JSON and XML in order. Logs with the color of each level."
 command = ["ferret-plugin-code"]
 requires = ["previewers", "blocks", "actions"]
