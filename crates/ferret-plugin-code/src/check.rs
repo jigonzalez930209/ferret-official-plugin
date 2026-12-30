@@ -44,7 +44,7 @@ pub fn kind(path: &Path) -> Option<Kind> {
         "json" => Kind::Json,
         "toml" => Kind::Toml,
         "yaml" | "yml" => Kind::Yaml,
-        "xml" => Kind::Xml,
+        "xml" | "plist" | "csproj" => Kind::Xml,
         _ => return None,
     })
 }

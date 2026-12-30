@@ -621,6 +621,12 @@ fn pdf(b: &mut Bench) {
     let shown = b.act("tools", &[&ordered], "");
     b.says("the PDF in another order", &shown, "2");
     b.makes("split", &[&all], "", b"");
+    let noted = b.makes("comment", &[&one], "1: kiwi note", PDF);
+    let shown = b.act("comments", &[&noted], "");
+    b.says("the comments", &shown, "kiwi note");
+    let marked = b.makes("highlight", &[&one], "kiwi", PDF);
+    let shown = b.act("comments", &[&marked], "");
+    b.says("the highlighted words", &shown, "Highlighted");
     b.makes("rotate-right", &[&one], "", PDF);
     b.makes("rotate-left", &[&one], "", PDF);
     let photo = b.sample("sample.bmp", "foto.bmp");
@@ -1056,6 +1062,9 @@ fn git(b: &mut Bench) {
         format!("the graph has {} rows, not 2", rows.len()),
     );
     let first = run(&ours, &["rev-parse", "HEAD~1"]);
+    run(&ours, &["branch", "older", &first]);
+    let shown = b.act_on("compare", &[&ours], "refs/heads/older", "");
+    b.says("compare", &shown, "nothing that is not here");
     let shown = b.act_on("show", &[&ours], &first, "");
     b.says("show", &shown, "fruta.txt");
     b.act("trust", &[&ours], "");

@@ -6,19 +6,17 @@ mod canvas;
 mod drawio;
 mod excalidraw;
 mod pdf;
-mod text;
 
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use ferret_plugin_draw::{fonts, paint, tree, written};
 use ferret_plugin_sdk::{
     ImageFrame, OutlineItem, PageTextRange, Params, Part, PreviewBlock, Response, free_name,
     paged_text, run_plugin, save_new, tr, write_rgba_png,
 };
-use image::{ImageFormat, RgbaImage};
-use resvg::render;
-use tiny_skia::Pixmap;
-use usvg::{FontdbResolver, ImageHrefResolver, Options, Resolvers, Transform, Tree};
+use image::ImageFormat;
+use usvg::Tree;
 
 /// Of the file.
 const MOST: u64 = 64 * 1024 * 1024;
@@ -33,6 +31,11 @@ const LONGEST: f32 = 8000.0;
 pub struct Page {
     pub title: String,
     pub svg: String,
+}
+
+fn one(svg: Result<String, String>) -> Result<Vec<Page>, String> {
+    let title = String::new();
+    Ok(vec![Page { title, svg: svg? }])
 }
 
 fn main() {
@@ -81,8 +84,8 @@ fn read(path: &Path, lang: &str) -> Result<Vec<Page>, String> {
         .stack_size(64 * 1024 * 1024)
         .spawn(move || match ext.as_str() {
             "drawio" | "dio" => drawio::read(&source),
-            "dot" | "gv" => text::graphviz(&source),
-            _ => text::mermaid(&source),
+            "dot" | "gv" => one(written::graphviz(&source)),
+            _ => one(written::mermaid(&source)),
         });
     // The programs that place the shapes can give up on a strange one.
     let drawing = drawing.map_err(|e| e.to_string())?.join();
@@ -94,61 +97,6 @@ fn read(path: &Path, lang: &str) -> Result<Vec<Page>, String> {
         );
         Err(why.into())
     })
-}
-
-fn fonts() -> FontdbResolver {
-    FontdbResolver::new(|| {
-        let mut db = fontdb::Database::new();
-        db.load_system_fonts();
-        let has = |db: &fontdb::Database, name: &str| {
-            db.faces()
-                .any(|f| f.families.iter().any(|(n, _)| n == name))
-        };
-        let plain = [
-            "Arial",
-            "Liberation Sans",
-            "Noto Sans",
-            "DejaVu Sans",
-            "Segoe UI",
-        ];
-        if let Some(name) = plain.into_iter().find(|n| has(&db, n)) {
-            db.set_sans_serif_family(name);
-        }
-        let mono = [
-            "Consolas",
-            "Liberation Mono",
-            "Noto Sans Mono",
-            "DejaVu Sans Mono",
-            "Courier New",
-        ];
-        if let Some(name) = mono.into_iter().find(|n| has(&db, n)) {
-            db.set_monospace_family(name);
-        }
-        db
-    })
-}
-
-fn tree(svg: &str, fonts: &FontdbResolver) -> Result<Tree, String> {
-    let resolvers = Resolvers {
-        font: fonts,
-        // Only the pictures it has inside: never a file or an address.
-        image_href: ImageHrefResolver {
-            resolve_string: Box::new(|_, _, _| None),
-            ..Default::default()
-        },
-    };
-    Tree::from_str(svg, &Options::default(), &resolvers).map_err(|e| format!("Cannot draw it: {e}"))
-}
-
-/// A piece of a sheet. `by` is how much it is enlarged.
-fn paint(tree: &Tree, [x, y, w, h]: [u32; 4], by: f32) -> Result<RgbaImage, String> {
-    let mut out = Pixmap::new(w.max(1), h.max(1)).ok_or("The picture is too large")?;
-    out.fill(tiny_skia::Color::WHITE);
-    let place = Transform::from_scale(by, by).post_translate(-(x as f32), -(y as f32));
-    render(tree, place, &mut out.as_mut());
-    // On white paper nothing is seen through.
-    RgbaImage::from_raw(out.width(), out.height(), out.take())
-        .ok_or_else(|| "Cannot draw it".into())
 }
 
 fn export(action: &str, paths: &[PathBuf], lang: &str) -> Result<Response, String> {
@@ -195,7 +143,7 @@ fn export(action: &str, paths: &[PathBuf], lang: &str) -> Result<Response, Strin
                 let by = 2.0_f32.min(LONGEST / size.width().max(size.height()));
                 let [w, h] = [size.width(), size.height()].map(|v| (v * by).ceil().max(1.0) as u32);
                 let mut png = std::io::Cursor::new(Vec::new());
-                let picture = paint(&tree, [0, 0, w, h], by)?;
+                let picture = paint(&tree, [0, 0, w, h], by, false)?;
                 picture
                     .write_to(&mut png, ImageFormat::Png)
                     .map_err(|e| e.to_string())?;
@@ -391,7 +339,7 @@ impl Open {
             let by = part.width.max(1) as f32 / size.width();
             let height = (size.height() * by).round().max(1.0) as u32;
             let area = part.area.unwrap_or([0, 0, part.width.max(1), height]);
-            let picture = paint(&page.tree, area, by)?;
+            let picture = paint(&page.tree, area, by, false)?;
             let (width, height) = picture.dimensions();
             Ok(ImageFrame {
                 path: write_rgba_png(
@@ -432,6 +380,7 @@ impl Open {
 mod tests {
     use super::*;
     use base64::Engine;
+    use image::RgbaImage;
     use std::io::Write;
 
     const SHEET: &str = r##"<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>

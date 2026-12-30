@@ -25,7 +25,9 @@ unreachable = "deny"
 
 [workspace.dependencies]
 ferret-plugin-sdk = { path = "crates/ferret-plugin-sdk" }
+ferret-plugin-draw = { path = "crates/ferret-plugin-draw" }
 ferret-plugin-download = { path = "crates/ferret-plugin-download" }
+ferret-plugin-letters = { path = "crates/ferret-plugin-letters" }
 ferret-plugin-table = { path = "crates/ferret-plugin-table" }
 ferret-plugin-text = { path = "crates/ferret-plugin-text" }
 serde = { version = "1", features = ["derive"] }
@@ -38,6 +40,11 @@ resvg = "0.51"
 tiny-skia = "0.12"
 svgtypes = "0.16"
 fontdb = "0.24"
+# The same as the engine of the sheets.
+ratex-layout = "=0.1.14"
+ratex-parser = "=0.1.14"
+ratex-svg = { version = "=0.1.14", features = ["embed-fonts"] }
+ratex-types = "=0.1.14"
 pulldown-cmark = { version = "0.13", default-features = false }
 syntect = { version = "5.3", default-features = false, features = ["default-fancy"] }
 ext4-view = "1"

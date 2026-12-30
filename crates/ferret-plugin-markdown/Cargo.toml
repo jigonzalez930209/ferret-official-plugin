@@ -6,12 +6,18 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+ferret-plugin-draw.workspace = true
 ferret-plugin-sdk.workspace = true
 pulldown-cmark.workspace = true
+ratex-layout.workspace = true
+ratex-parser.workspace = true
+ratex-svg.workspace = true
+ratex-types.workspace = true
 syntect.workspace = true
 two-face.workspace = true
 
 [dev-dependencies]
+image.workspace = true
 tempfile.workspace = true
 
 [lints]

@@ -30,6 +30,7 @@ The history of your project, its branches and what you have changed, without the
 - Each branch keeps its **lane and its color**.
 - **Click** a commit to see its files; **right-click** it for what you can do with it.
 - **Double-click** the name of a branch to switch to it.
+- **Right-click the name of a branch** and **Compare** to see what it has that the current one does not.
 - The search finds commits by their text.
 
 ## Asking about a file

@@ -30,13 +30,13 @@ The reasons for this one are in [what users value](https://github.com/jigonzalez
 | `v0.20.0` | **macOS** | Ferret `v0.50.0` |
 
 ## `v0.14.0` — The seven most used, polished
-- [ ] **First page in under 300 ms** for `official-pdf`, `-docs`, `-office`, `-markdown`, `-code` and `-svg`, with usual files, and a check in CI that says when it gets worse.
+- [x] **First page in under 300 ms** for `official-pdf`, `-docs`, `-office`, `-markdown`, `-code` and `-svg`, with usual files, and a check in CI that says when it gets worse. *Checked by `e2e/`, best of three; code and Markdown also with a file of thousands of lines.*
 - [ ] **A set of real files** with free licences (long, with errors, with a password, in other alphabets): each opens or says why not. What is seen is compared with a picture.
-- [ ] `official-markdown`: formulas, links between files and the diagrams of `official-diagram`.
-- [ ] `official-code`: more languages, plain text with any extension, and very big logs with their levels in color. Also `.rst`, `.adoc`, `.org`, `.tex`, `.plist`.
-- [ ] `official-pdf`: comments and marks, seen and added in a copy.
-- [ ] `official-office`: formulas shown, comments, and the notes of the slides of PowerPoint too (those of `.odp` are already read).
-- [ ] `official-git`: what Git Herder does and is still missing here: compare branches and history of a folder.
+- [ ] `official-markdown`: formulas, links between files and the diagrams of `official-diagram`. *Formulas and diagrams are done. Links between files are missing: Ferret opens every link as a web address, so it needs a change there.*
+- [x] `official-code`: more languages, plain text with any extension, and very big logs with their levels in color. Also `.rst`, `.adoc`, `.org`, `.tex`, `.plist`. *Plain text of any other extension is already shown by Ferret itself.*
+- [x] `official-pdf`: comments and marks, seen and added in a copy.
+- [x] `official-office`: formulas shown, comments, and the notes of the slides of PowerPoint too (those of `.odp` are already read).
+- [x] `official-git`: what Git Herder does and is still missing here: compare branches and history of a folder.
 
 ## `v0.15.0` — ARM64, languages and smaller
 - [ ] Every plugin for **ARM64** on Windows and Linux, tried on machines of that kind.

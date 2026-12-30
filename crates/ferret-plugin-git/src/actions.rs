@@ -88,6 +88,7 @@ pub fn act(p: &Params, l: Lang, trusted: &Path) -> Result<Response, String> {
         }
         "stashes" => return view::pick_stash(&Repo::open(root)?, l),
         "show" => return shown(view::show(&Repo::open(root)?, target, l)?),
+        "compare" => return shown(view::compare(&Repo::open(root)?, target, l)?),
         "conflicts" => return Ok(conflict::list(&Repo::open(root)?, l)),
         "conflict" => return conflict::both(&Repo::open(root)?, target, l),
         "changes"

@@ -1,6 +1,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
 mod check;
+mod log;
 mod order;
 mod parts;
 #[cfg(test)]
@@ -45,6 +46,15 @@ fn render(params: &Params) -> Result<Response, String> {
     let parts = Parts::of(&mut file).map_err(|e| format!("Cannot read {}: {e}", path.display()))?;
     let chosen = params.options.get("part").and_then(OptionValue::as_str);
     let chosen = chosen.and_then(|id| id.parse().ok()).unwrap_or(0);
+    let is_log = log::is_log(path);
+    let least = match params.options.get("level").and_then(OptionValue::as_str) {
+        Some("errors") => Some(log::Level::Error),
+        Some("warnings") => Some(log::Level::Warning),
+        _ => None,
+    };
+    if let Some(least) = least.filter(|_| is_log) {
+        return only(path, &mut file, least, params);
+    }
     let part = parts.read(&mut file, chosen)?;
     let mistake = check::first(path, &mut file);
 
@@ -77,9 +87,92 @@ fn render(params: &Params) -> Result<Response, String> {
     }
     Ok(Response {
         blocks,
-        controls: list(&parts, chosen, lang).into_iter().collect(),
+        controls: is_log
+            .then(|| levels(None, lang))
+            .into_iter()
+            .chain(list(&parts, chosen, lang))
+            .collect(),
         ..Default::default()
     })
+}
+
+/// The lines of a level of a log, each with its number.
+fn only(
+    path: &Path,
+    file: &mut File,
+    least: log::Level,
+    params: &Params,
+) -> Result<Response, String> {
+    let lang = params.ferret.language.as_str();
+    let found =
+        log::only(file, least).map_err(|e| format!("Cannot read {}: {e}", path.display()))?;
+    let mut blocks = Vec::new();
+    if found.lines.is_empty() {
+        blocks.push(PreviewBlock::note(tr(
+            lang,
+            "There is none.",
+            "No hay ninguna.",
+        )));
+    } else if found.all > found.lines.len() {
+        let (last, of) = (found.lines.len(), found.all);
+        blocks.push(PreviewBlock::note(match lang {
+            "es" => format!("Las últimas {last} de {of}."),
+            _ => format!("The last {last} of {of}."),
+        }));
+    }
+    let width = found.lines.last().map_or(1, |l| l.0.to_string().len());
+    let lines = found.lines.iter().map(|(number, text, level)| {
+        vec![
+            log::paint(
+                &format!("{number:>width$}  "),
+                Some(log::Level::Debug),
+                params.dark,
+            ),
+            log::paint(text, Some(*level), params.dark),
+        ]
+    });
+    if !found.lines.is_empty() {
+        blocks.push(PreviewBlock::Code {
+            language: Some("Log".into()),
+            lines: lines.collect(),
+        });
+    }
+    Ok(Response {
+        blocks,
+        controls: vec![levels(Some(least), lang)],
+        ..Default::default()
+    })
+}
+
+fn levels(chosen: Option<log::Level>, lang: &str) -> Control {
+    let all = [
+        ("all", tr(lang, "Everything", "Todo")),
+        (
+            "warnings",
+            tr(lang, "Warnings and errors", "Avisos y errores"),
+        ),
+        ("errors", tr(lang, "Only errors", "Solo errores")),
+    ];
+    let value = match chosen {
+        Some(log::Level::Error) => "errors",
+        Some(_) => "warnings",
+        None => "all",
+    };
+    Control {
+        id: "level".into(),
+        kind: ControlKind::Choice,
+        label: tr(lang, "Show", "Mostrar").into(),
+        labels: Default::default(),
+        options: all
+            .into_iter()
+            .map(|(id, label)| ControlOption {
+                id: id.into(),
+                label: label.into(),
+                labels: Default::default(),
+            })
+            .collect(),
+        value: Some(OptionValue::Text(value.into())),
+    }
 }
 
 /// The list to go to another part, when there is more than one.
@@ -108,6 +201,21 @@ fn list(parts: &Parts, chosen: usize, lang: &str) -> Option<Control> {
 fn syntax<'a>(set: &'a SyntaxSet, path: &Path, source: &str) -> &'a SyntaxReference {
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    let ext = ext.to_ascii_lowercase();
+    // Those that are another language with another name.
+    let ext = match ext.as_str() {
+        "plist" | "csproj" | "vbproj" | "fsproj" | "props" | "targets" | "resx" | "xaml" => "xml",
+        "mjs" | "cjs" | "jsx" => "js",
+        "jsonc" | "json5" | "webmanifest" | "ipynb" => "json",
+        "gradle" => "groovy",
+        "tfvars" | "hcl" => "tf",
+        "ino" => "cpp",
+        "astro" => "html",
+        "cmd" => "bat",
+        "asciidoc" => "adoc",
+        "env" => "sh",
+        other => other,
+    };
     set.find_syntax_by_extension(ext)
         .or_else(|| set.find_syntax_by_extension(&name.to_ascii_lowercase()))
         .or_else(|| set.find_syntax_by_first_line(source.lines().next()?))
@@ -132,6 +240,7 @@ fn highlight(
         .get(name)
         .or_else(|| themes.themes.values().next());
     let syntax = syntax(&set, path, &part.text);
+    let is_log = log::is_log(path);
     let mut painter = theme.map(|t| HighlightLines::new(syntax, t));
     let mut long = false;
     let mut lines = Vec::new();
@@ -143,12 +252,18 @@ fn highlight(
         };
         let painted = painter
             .as_mut()
+            .filter(|_| !is_log)
             .and_then(|p| p.highlight_line(line, &set).ok());
         // The lines before only tell whether the part begins inside a comment.
         if i < part.before {
             continue;
         }
         long |= line.len() < whole.len();
+        if is_log {
+            let shown = line.trim_end_matches(['\r', '\n']);
+            lines.push(vec![log::paint(shown, log::level(shown), dark)]);
+            continue;
+        }
         let plain = line.trim_end_matches(['\r', '\n']);
         let mut spans: Vec<StyledSpan> = match painted {
             Some(ranges) => ranges.into_iter().filter_map(span).collect(),

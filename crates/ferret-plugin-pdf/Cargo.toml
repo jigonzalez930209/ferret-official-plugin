@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+ferret-plugin-letters.workspace = true
 ferret-plugin-sdk.workspace = true
 craft-pdf = { workspace = true, features = ["crypt", "fonts"] }
 craft-pkcs7.workspace = true

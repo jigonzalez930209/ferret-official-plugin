@@ -1,5 +1,6 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+mod notes;
 mod odp;
 
 use std::cmp::Ordering;
@@ -64,7 +65,23 @@ fn render(
     if is_workbook(path) {
         render_workbook(path, params, cached)
     } else {
-        render_presentation(&open_slides(path)?)
+        let show = open_slides(path)?;
+        let lang = params.ferret.language.as_str();
+        let controls = params.ferret.can("controls");
+        let mut answer = if controls
+            && params.options.get("view").and_then(OptionValue::as_str) == Some("notes")
+        {
+            Response {
+                blocks: notes::of_slides(&show, lang),
+                ..Default::default()
+            }
+        } else {
+            render_presentation(&show)?
+        };
+        if controls {
+            answer.controls.extend(notes::control(&show, params));
+        }
+        Ok(answer)
     }
 }
 
@@ -188,7 +205,7 @@ fn render_workbook(
     let book = load_workbook(path, lang, cached)?;
     let visible = visible_sheets(book);
     let controls = if can_controls {
-        build_controls(book, &visible, view == "table")
+        build_controls(book, &visible, view)
     } else {
         Vec::new()
     };
@@ -202,6 +219,14 @@ fn render_workbook(
         _ if view == "table" && can_datagrid => visible.first().copied().into_iter().collect(),
         _ => visible.clone(),
     };
+
+    if view == "notes" {
+        return Ok(Response {
+            blocks: notes::of_book(book, &selected_indices, lang),
+            controls,
+            ..Default::default()
+        });
+    }
 
     if view == "table" {
         let blocks = if can_datagrid {
@@ -247,15 +272,14 @@ fn render_workbook(
     })
 }
 
-fn build_controls(book: &Workbook, visible: &[usize], table_mode: bool) -> Vec<Control> {
+fn build_controls(book: &Workbook, visible: &[usize], view: &str) -> Vec<Control> {
+    let table_mode = view == "table";
     let mut controls = vec![Control {
         id: "view".into(),
         kind: ControlKind::Choice,
         label: "View".into(),
         labels: [("es".into(), "Vista".into())].into(),
-        value: Some(OptionValue::Text(
-            if table_mode { "table" } else { "pages" }.into(),
-        )),
+        value: Some(OptionValue::Text(view.into())),
         options: vec![
             ControlOption {
                 id: "pages".into(),
@@ -269,6 +293,13 @@ fn build_controls(book: &Workbook, visible: &[usize], table_mode: bool) -> Vec<C
             },
         ],
     }];
+    if notes::has(book, visible) {
+        controls[0].options.push(ControlOption {
+            id: "notes".into(),
+            label: "Formulas and comments".into(),
+            labels: [("es".into(), "Fórmulas y comentarios".into())].into(),
+        });
+    }
     if visible.len() > 1 || table_mode {
         let mut options = Vec::new();
         if !table_mode {
