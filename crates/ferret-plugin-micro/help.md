@@ -14,5 +14,5 @@ See the images of a microscope without opening its program.
 - In a height image, the tilt of the sample and the jumps between lines are taken away. The scale is the one chosen in the microscope; when it leaves out most of the sample, a wider one is used.
 - The roughness is that of the whole image shown, particles included.
 - Of a file with many images, 24 are shown, from all along the file.
-- Force curves and the files of other makers (`.lif`, `.nd2`) cannot be shown yet. Of a `.czi`, the pictures without compression or with zstd are read, not those in JPEG XR, and the first scene.
+- Force curves and the files of other makers (`.lif`, `.nd2`) cannot be shown yet. Of a `.czi`, the pictures without compression, with zstd and in JPEG XR are read. With several scenes, each one is shown, with the details of the first.
 - Your files are only read, never changed.

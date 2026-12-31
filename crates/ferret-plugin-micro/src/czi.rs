@@ -5,6 +5,16 @@ use std::io::{Read, Seek, SeekFrom};
 
 use crate::paint::Plane;
 
+/// A rectangle of the slide with its own pictures.
+#[derive(Clone, Copy)]
+struct Scene {
+    id: i32,
+    left: i64,
+    top: i64,
+    width: usize,
+    height: usize,
+}
+
 /// Parts listed of one file.
 const MOST_PARTS: usize = 100_000;
 /// Segments walked.
@@ -40,8 +50,11 @@ pub struct Czi {
     top: i64,
     pub width: usize,
     pub height: usize,
-    /// Scenes of the file: only the first is shown.
+    /// Scenes of the file.
     pub scenes: usize,
+    /// Every part of the file, and where each scene is. The fields above are of one of them.
+    all: Vec<Part>,
+    places: Vec<Scene>,
     pub xml: String,
 }
 
@@ -126,26 +139,51 @@ impl Czi {
                 _ => break,
             }
         }
-        let mut scenes: Vec<i32> = czi.parts.iter().map(|p| p.scene).collect();
-        scenes.sort_unstable();
-        scenes.dedup();
-        czi.scenes = scenes.len();
-        if let Some(first) = scenes.first() {
-            czi.parts.retain(|p| p.scene == *first);
-        }
         let none = "This CZI file has no picture, or it is damaged";
-        let left = czi.parts.iter().map(|p| p.x).min().ok_or(none)?;
-        let top = czi.parts.iter().map(|p| p.y).min().ok_or(none)?;
-        let right = czi.parts.iter().map(|p| p.x + p.width as i64).max();
-        let bottom = czi.parts.iter().map(|p| p.y + p.height as i64).max();
-        let width = right.ok_or(none)? - left;
-        let height = bottom.ok_or(none)? - top;
-        if width > MOST_SIDE || height > MOST_SIDE {
+        czi.all = std::mem::take(&mut czi.parts);
+        let mut ids: Vec<i32> = czi.all.iter().map(|p| p.scene).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        for id in ids {
+            let parts = || czi.all.iter().filter(|p| p.scene == id);
+            let left = parts().map(|p| p.x).min().ok_or(none)?;
+            let top = parts().map(|p| p.y).min().ok_or(none)?;
+            let right = parts().map(|p| p.x + p.width as i64).max();
+            let bottom = parts().map(|p| p.y + p.height as i64).max();
+            let width = right.ok_or(none)? - left;
+            let height = bottom.ok_or(none)? - top;
+            if width > MOST_SIDE || height > MOST_SIDE {
+                return Err(none.into());
+            }
+            czi.places.push(Scene {
+                id,
+                left,
+                top,
+                width: width as usize,
+                height: height as usize,
+            });
+        }
+        czi.scenes = czi.places.len();
+        if !czi.show(0) {
             return Err(none.into());
         }
-        (czi.left, czi.top) = (left, top);
-        (czi.width, czi.height) = (width as usize, height as usize);
         Ok(czi)
+    }
+
+    /// Takes the parts and the size of the scene at `at`, the first one being 0.
+    pub fn show(&mut self, at: usize) -> bool {
+        let Some(scene) = self.places.get(at).copied() else {
+            return false;
+        };
+        self.parts = self
+            .all
+            .iter()
+            .filter(|p| p.scene == scene.id)
+            .copied()
+            .collect();
+        (self.left, self.top) = (scene.left, scene.top);
+        (self.width, self.height) = (scene.width, scene.height);
+        true
     }
 
     /// Colors of each place: one, or three of a color camera.
@@ -183,14 +221,7 @@ impl Czi {
         let here = |p: &&Part| (p.channel, p.z, p.t) == (channel, z, t);
         for part in self.parts.iter().filter(here) {
             // Bytes of one value; the colors of a camera come blue first.
-            let (size, colors) = match part.pixel {
-                0 => (1, 1),
-                1 => (2, 1),
-                3 => (1, 3),
-                4 => (2, 3),
-                12 => (4, 1),
-                other => return Err(format!("This kind of CZI pixel is not read yet ({other})")),
-            };
+            let (colors, size) = shape(part)?;
             if colors != samples {
                 continue;
             }
@@ -233,6 +264,7 @@ fn opened(file: &mut (impl Read + Seek), part: &Part, each: usize) -> Result<Vec
     let stored = read_at(file, part.data, part.bytes.min(MOST_BYTES)).ok_or(cut)?;
     let raw = match part.compression {
         0 => stored,
+        4 => unjxr(&stored, part)?,
         5 => unzstd(&stored, wanted)?,
         6 => {
             // A short head says whether the low and the high bytes were put apart.
@@ -258,6 +290,39 @@ fn opened(file: &mut (impl Read + Seek), part: &Part, each: usize) -> Result<Vec
     Ok(raw)
 }
 
+/// A JPEG XR picture, with its values as those of the other parts: blue first.
+fn unjxr(bytes: &[u8], part: &Part) -> Result<Vec<u8>, String> {
+    let bad = "This CZI file is cut or damaged";
+    let image = openreadout_jpegxr::decode(bytes, MOST_BYTES as usize).map_err(|_| bad)?;
+    let (colors, size) = (image.channels as usize, image.sample.bytes());
+    if (image.width as usize, image.height as usize) != (part.width, part.height)
+        || (colors, size) != shape(part)?
+    {
+        return Err(bad.into());
+    }
+    let mut data = image.data;
+    if colors >= 3 && !image.bgr {
+        for place in data.chunks_exact_mut(colors * size) {
+            for byte in 0..size {
+                place.swap(byte, 2 * size + byte);
+            }
+        }
+    }
+    Ok(data)
+}
+
+/// The colors of each place of a part and the bytes of each.
+fn shape(part: &Part) -> Result<(usize, usize), String> {
+    match part.pixel {
+        0 => Ok((1, 1)),
+        1 => Ok((1, 2)),
+        3 => Ok((3, 1)),
+        4 => Ok((3, 2)),
+        12 => Ok((1, 4)),
+        other => Err(format!("This kind of CZI pixel is not read yet ({other})")),
+    }
+}
+
 fn unzstd(bytes: &[u8], wanted: u64) -> Result<Vec<u8>, String> {
     let bad = |_| "This CZI file is cut or damaged".to_owned();
     let decoder = ruzstd::decoding::StreamingDecoder::new(bytes)
@@ -265,4 +330,51 @@ fn unzstd(bytes: &[u8], wanted: u64) -> Result<Vec<u8>, String> {
     let mut out = Vec::new();
     decoder.take(wanted).read_to_end(&mut out).map_err(bad)?;
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use base64::Engine as _;
+
+    use super::*;
+
+    /// 32 × 32 in JPEG XR without losses, red first: the left half orange, the right one blue.
+    const COLORS: &[&str] = &[
+        "SUm8ASAAAAAkw91vA07+S7GFPXd2jckNAAAAAAAAAAAIAAG8AQAQAAAACAAAAAK8BAABAAAAAAAAAIC8BAABAAAAIAAA",
+        "AIG8BAABAAAAIAAAAIK8CwABAAAAAADAQoO8CwABAAAAAADAQsC8BAABAAAAhgAAAMG8BAABAAAADgMAAAAAAABXTVBI",
+        "T1RPABEBwHEAHwAfYADAAAAMAAAAwAAAAAAEb/8AAQAAAQB0xxzO94AAAAAAAAAAADAYDAAAYwBRFE0fnim55Ab5dHOO",
+        "SUSy2c798KyD444Hx2puJoOxtB2O1NxWpuJoP1jpamg+MNcQa4g1xBriDXF0aKsN3xtUS7aahcwX/zZt9pJWcKxL/G0K",
+        "hd8bQvRPKzhXonlZwqN++bNWM+X8KjftNTV0+957T/lz3P8+a5/lwrn+XCuCRIwkCIJvxJhEEYQ4YTXEEtoghe4OeYSN",
+        "3RBEBkLe3Bb24LIAAI7/QAAAAAAAAAgAAAAAAAMiKJEi8kFL3cBvmYko5JVvvNN95IfPiHz4m+9UCnefEePsy7lFcorl",
+        "Fd1XYnsmXdieyZYx5457GPPHPaxO38arE/7gqMeU8d6UV8+njixP+4+7M3JNHHal95+qX3n6pf8+ql/z9qX/P3t+zI9D",
+        "WP8HvZ7uaOHgkDAkTGBN+YIdECIRAlsQJrsGCGBDn7gM+DBI3IyGCIGfuNz3G1PtuCT3Gw91TmA5zAc5jc5jc5jYeanM",
+        "bDyUAAEAIAAAAAAAAAAAAAABEb8y3PADfwo5B+TVtjeaD0eKN5oPKIPR4g9HiDyiucRt5q5ajAXbJC3ctV3K7ZNFfbJo",
+        "rSerOFrH7z9pPVnC1j/B7WP3n7WL/l1rF8HWsXwe0nrXiNYvg9wniRd6NyrWiOHjtYvgrWL4K1a0Rw8dq1ojh47khAlh",
+        "dECWHhBMZJ3Lk7l4I/oSIrAhsCICBI+NghRhxgiEIIXAACAOLCTBRDKQYCGIYwGExuzqhNkK/hSTF+jdyg6uUHVy1XLV",
+        "coOj5o8dy1HzMdyiuUX2TRX9k0V3KI+br+yaK1s2zhRZff9rL7/tZfP2svn7WX368TSXj8hrL514mlkfoay+day+data",
+        "I4fQ1a0Rw+hrL514mlkfoataI4fQz4LJTSfk+aQJYekCWUAJjD5iZ8xM+YmfMTuSPmJ3JHzEz5ifBIGgkXcBDqCICBI3",
+        "4g4iECFgBEA8CPmJ3JDwKTuPUA==",
+    ];
+
+    #[test]
+    fn a_color_camera_in_jpeg_xr_keeps_its_colors() {
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(COLORS.concat())
+            .unwrap();
+        let part = Part {
+            width: 32,
+            height: 32,
+            pixel: 3,
+            compression: 4,
+            ..Part::default()
+        };
+        let raw = unjxr(&bytes, &part).unwrap();
+        // Blue first, as the other parts of a camera.
+        assert_eq!(&raw[..3], &[10, 30, 200]);
+        assert_eq!(&raw[31 * 3..32 * 3], &[200, 30, 10]);
+        // Cut, or of another size than the part says: said, never a fall.
+        assert!(unjxr(&bytes[..bytes.len() / 2], &part).is_err());
+        assert!(unjxr(&bytes, &Part { width: 16, ..part }).is_err());
+        assert!(unjxr(&bytes, &Part { pixel: 1, ..part }).is_err());
+    }
 }

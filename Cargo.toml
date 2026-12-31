@@ -5,7 +5,7 @@ members = ["crates/*"]
 exclude = ["e2e"]
 
 [workspace.package]
-version = "0.14.0"
+version = "0.15.0"
 edition = "2024"
 rust-version = "1.96"
 license = "MIT OR Apache-2.0"
@@ -78,6 +78,7 @@ ureq = { version = "3", default-features = false, features = ["rustls"] }
 tar = { version = "0.4", default-features = false }
 lzma-rust2 = { version = "0.27", default-features = false, features = ["std", "xz"] }
 ruzstd = "0.9"
+openreadout-jpegxr = "0.4"
 lopdf = { version = "0.48", default-features = false }
 rten = { version = "0.28", default-features = false, features = ["onnx_format"] }
 rten-tensor = "0.28"

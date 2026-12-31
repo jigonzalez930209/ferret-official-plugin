@@ -448,16 +448,44 @@ def lsm(at):
 put("sample.lsm", lsm(len(lsm(0))) + colors)
 
 
+# The second channel of the Zeiss file in JPEG XR without losses: spot(40, 30) of 16 bits.
+JXR = base64.b64decode(
+    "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"
+)
+
+
 def czi():
-    """A Zeiss file of two channels of 16 bits, each a spot, with its names and colors."""
+    """A Zeiss file of two scenes and two channels of 16 bits, each a spot, with its names and
+    colors. The second channel is in JPEG XR."""
     def segment(name, body):
         body += bytes(-len(body) % 32)
         return name.ljust(16, b"\0") + struct.pack("<QQ", len(body), len(body)) + body
     out = segment(b"ZISRAWFILE", bytes(512))
-    for channel in range(2):
-        data = struct.pack("<4096H", *spot(20 + 20 * channel, 30))
-        sizes = [(b"X", 0, 64), (b"Y", 0, 64), (b"C", channel, 1)]
-        entry = b"DV" + struct.pack("<iqiiB5xi", 1, 0, 0, 0, 0, len(sizes))
+    for scene, channel in ((0, 0), (0, 1), (1, 0), (1, 1)):
+        squeezed = channel == 1
+        data = JXR if squeezed else struct.pack("<4096H", *spot(20, 30))
+        sizes = [(b"X", 100 * scene, 64), (b"Y", 0, 64), (b"C", channel, 1), (b"S", scene, 1)]
+        entry = b"DV" + struct.pack("<iqiiB5xi", 1, 0, 0, 4 if squeezed else 0, 0, len(sizes))
         entry += b"".join(struct.pack("<4siifi", d, start, size, 0, size) for d, start, size in sizes)
         head = struct.pack("<iiq", 0, 0, len(data)) + entry
         out += segment(b"ZISRAWSUBBLOCK", head.ljust(256, b"\0") + data)
