@@ -248,6 +248,12 @@ pub struct GraphRow {
     pub pending: bool,
     pub badges: Vec<GraphBadge>,
     pub columns: Vec<String>,
+    /// The heading it goes under, as a day. Ferret 0.50 draws one where it changes.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub group: String,
+    /// What says when, under a heading, in place of the last column.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub time: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

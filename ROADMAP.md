@@ -45,8 +45,8 @@ The reasons for this one are in [what users value](https://github.com/jigonzalez
 - [ ] **Offer the plugin when it is needed**: the catalog says which formats each one opens, so that Ferret can offer it on a file that it cannot show.
 
 ## `v0.16.0` — Git and Docker, with Ferret `v0.50.0`
-- [ ] `official-git`: the history in groups by day that can be read at a glance, and its actions while inside a repository, not only with it selected.
-- [ ] `official-docker`: an error of connection says why (not installed, service stopped, no permission) and what to do.
+- [x] `official-git`: the history in groups by day that can be read at a glance, and its actions while inside a repository, not only with it selected.
+- [x] `official-docker`: an error of connection says why (not installed, service stopped, no permission) and what to do.
 
 ## `v0.17.0` — Design, games and maps of ideas
 - [ ] New **`official-design`**: `.ai` and `.eps` when they have a PDF or a picture inside, `.sketch`, `.fig` and `.indd` by the picture they carry, palettes `.ase` and `.aco`. It says when what is seen is only that picture.

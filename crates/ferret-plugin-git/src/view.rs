@@ -323,7 +323,7 @@ fn graph_block(rows: Vec<GraphRow>, l: Lang) -> PreviewBlock {
     }
 }
 
-const FORMAT: &str = "--format=%x1e%H%x1f%P%x1f%h%x1f%an%x1f%ct%x1f%D%x1f%s";
+const FORMAT: &str = "--format=%x1e%H%x1f%P%x1f%h%x1f%an%x1f%ct%x1f%D%x1f%cd%x1f%s";
 
 /// The commits of every branch, newest first, with their lanes; first of all, what is
 /// not in a commit yet.
@@ -335,6 +335,8 @@ fn history(repo: &Repo, commits: usize, changed: usize, l: Lang) -> Vec<GraphRow
         "log",
         &max,
         "--date-order",
+        // The day and the time where the user is, as Git knows them.
+        "--date=format-local:%Y-%m-%d %H:%M %z",
         "--decorate=full",
         "--no-color",
         "--no-show-signature",
@@ -380,22 +382,92 @@ fn commits_of(log: &str, l: Lang) -> Vec<(String, GraphRow)> {
         .map_or(0, |d| d.as_secs());
     log.split('\u{1e}')
         .filter_map(|record| {
-            let mut f = record.trim_end_matches('\n').splitn(7, '\u{1f}');
+            let mut f = record.trim_end_matches('\n').splitn(8, '\u{1f}');
             let id = f.next().filter(|id| !id.is_empty())?.to_owned();
             let parents = f.next()?.to_owned();
             let (short, author, time) = (f.next()?, f.next()?, f.next()?);
             let refs = f.next()?;
-            let age = now.saturating_sub(time.trim().parse().unwrap_or(now));
+            let time: u64 = time.trim().parse().unwrap_or(now);
+            let age = now.saturating_sub(time);
+            let (day, clock) = day_of(f.next()?, time, now, l);
             let row = GraphRow {
                 id,
                 badges: badges(refs),
                 text: f.next()?.to_owned(),
                 columns: vec![short.into(), author.into(), ago(age, l)],
+                group: day,
+                time: clock,
                 ..Default::default()
             };
             Some((parents, row))
         })
         .collect()
+}
+
+/// The heading of the day and the time of a commit, from its local date
+/// (`2026-12-31 14:05 -0300`) and its seconds.
+fn day_of(local: &str, time: u64, now: u64, l: Lang) -> (String, String) {
+    let mut parts = local.split(' ');
+    let (date, clock, zone) = (parts.next(), parts.next(), parts.next());
+    let (Some(date), Some(clock), Some(zone)) = (date, clock, zone) else {
+        return Default::default();
+    };
+    let number: i64 = zone.parse().unwrap_or(0);
+    let offset = (number / 100) * 3600 + (number % 100) * 60;
+    let days = |seconds: u64| (i64::try_from(seconds).unwrap_or(0) + offset).div_euclid(86_400);
+    let (day, today) = (days(time), days(now));
+    let mut ymd = date.split('-').filter_map(|n| n.parse::<usize>().ok());
+    let (Some(year), Some(month), Some(of_month)) = (ymd.next(), ymd.next(), ymd.next()) else {
+        return Default::default();
+    };
+    const WEEK: [(&str, &str); 7] = [
+        ("Sunday", "Domingo"),
+        ("Monday", "Lunes"),
+        ("Tuesday", "Martes"),
+        ("Wednesday", "Miércoles"),
+        ("Thursday", "Jueves"),
+        ("Friday", "Viernes"),
+        ("Saturday", "Sábado"),
+    ];
+    const MONTHS: [(&str, &str); 12] = [
+        ("January", "enero"),
+        ("February", "febrero"),
+        ("March", "marzo"),
+        ("April", "abril"),
+        ("May", "mayo"),
+        ("June", "junio"),
+        ("July", "julio"),
+        ("August", "agosto"),
+        ("September", "septiembre"),
+        ("October", "octubre"),
+        ("November", "noviembre"),
+        ("December", "diciembre"),
+    ];
+    let heading = match today - day {
+        0 => l.t("Today", "Hoy").to_owned(),
+        1 => l.t("Yesterday", "Ayer").to_owned(),
+        _ => {
+            // The first day of 1970 was a Thursday.
+            let week = usize::try_from((day + 4).rem_euclid(7)).unwrap_or(0);
+            let week = WEEK.get(week).map_or("", |w| l.t(w.0, w.1));
+            let month = MONTHS
+                .get(month.wrapping_sub(1))
+                .map_or("", |m| l.t(m.0, m.1));
+            let this_year = date.len() >= 4 && now.abs_diff(time) < 300 * 86_400;
+            let year = if this_year {
+                String::new()
+            } else {
+                format!(" {year}")
+            };
+            if l.0 {
+                let year = year.replace(' ', " de ");
+                format!("{week} {of_month} de {month}{year}")
+            } else {
+                format!("{week}, {of_month} {month}{year}")
+            }
+        }
+    };
+    (heading, clock.to_owned())
 }
 
 /// `HEAD -> refs/heads/main, tag: refs/tags/v1, refs/remotes/origin/main`, the branch in
@@ -933,4 +1005,31 @@ pub fn marks(folder: &Path, l: Lang) -> Result<BTreeMap<String, Mark>, String> {
         }
     }
     Ok(found.into_iter().map(|(n, (_, m))| (n, m)).collect())
+}
+
+#[cfg(test)]
+mod day_tests {
+    use super::*;
+
+    #[test]
+    fn commits_go_under_their_day() {
+        // 2026-12-31 15:00 UTC.
+        let now = 1_798_729_200;
+        let of = |date: &str, back: u64, es| day_of(date, now - back, now, Lang(es));
+        assert_eq!(
+            of("2026-12-31 12:00 -0300", 0, false),
+            ("Today".into(), "12:00".into())
+        );
+        assert_eq!(of("2026-12-30 09:05 +0000", 86_400, true).0, "Ayer");
+        assert_eq!(
+            of("2026-12-24 15:00 +0000", 7 * 86_400, false).0,
+            "Thursday, 24 December"
+        );
+        assert_eq!(
+            of("2025-12-31 15:00 +0000", 365 * 86_400, true).0,
+            "Miércoles 31 de diciembre de 2025"
+        );
+        // A log of another kind has no heading.
+        assert_eq!(of("3 days ago", 0, false), Default::default());
+    }
 }
