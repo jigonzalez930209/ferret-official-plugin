@@ -23,11 +23,11 @@ The reasons for this one are in [what users value](https://github.com/jigonzalez
 |---|---|---|
 | `v0.14.0` | The seven most used, polished | Ferret `v0.43.0` |
 | `v0.15.0` | ARM64, languages and smaller | Ferret `v0.44.0` |
-| `v0.16.0` | Design, games and maps of ideas | Ferret `v0.45.0` |
-| `v0.17.0` | Columns, small pictures and search (API 5) | Ferret `v0.47.0` |
-| `v0.18.0` | Places: storage on the internet | Ferret `v0.48.0` |
-| `v0.19.0` | Books, plans and certification | Ferret `v0.49.0` |
-| `v0.20.0` | **macOS** | Ferret `v0.50.0` |
+| `v0.16.0` | Git and Docker | Ferret `v0.50.0` |
+| `v0.17.0` | Design, games and maps of ideas | Ferret `v0.51.0` |
+| `v0.18.0` | Columns, search and places | Ferret `v0.52.0` |
+| `v0.19.0` | Books, plans and certification | Ferret `v0.53.0` |
+| `v0.20.0` | **macOS** | Ferret `v0.55.0` |
 
 ## `v0.14.0` — The seven most used, polished
 - [x] **First page in under 300 ms** for `official-pdf`, `-docs`, `-office`, `-markdown`, `-code` and `-svg`, with usual files, and a check in CI that says when it gets worse. *Checked by `e2e/`, best of three; code and Markdown also with a file of thousands of lines.*
@@ -44,21 +44,25 @@ The reasons for this one are in [what users value](https://github.com/jigonzalez
 - [ ] **Smaller downloads**: measure each one, take out what is repeated, and say the size in the catalog before installing.
 - [ ] **Offer the plugin when it is needed**: the catalog says which formats each one opens, so that Ferret can offer it on a file that it cannot show.
 
-## `v0.16.0` — Design, games and maps of ideas
+## `v0.16.0` — Git and Docker, with Ferret `v0.50.0`
+- [ ] `official-git`: the history in groups by day that can be read at a glance, and its actions while inside a repository, not only with it selected.
+- [ ] `official-docker`: an error of connection says why (not installed, service stopped, no permission) and what to do.
+
+## `v0.17.0` — Design, games and maps of ideas
 - [ ] New **`official-design`**: `.ai` and `.eps` when they have a PDF or a picture inside, `.sketch`, `.fig` and `.indd` by the picture they carry, palettes `.ase` and `.aco`. It says when what is seen is only that picture.
 - [ ] New **`official-texture`**: `.dds`, `.tga`, `.ktx2`, `.hdr`, `.exr`, `.aseprite` with its layers and its animation; saved as PNG.
 - [ ] `official-diagram`: `.xmind`, `.mm` (FreeMind) and `.opml`.
 - [ ] `official-micro`: `.fits`, of astronomy.
 
-## `v0.17.0` — Columns, small pictures and search (API 5)
+## `v0.18.0` — Columns, search and places
+*What Ferret already shows of these is to be ticked before starting.*
+
 The plugins already know these things; now they can be seen without opening each file.
 - [ ] **Columns**: camera and lens (`raw`), artist, album and length (`audio`), pages and author (`pdf`, `docs`), size (`cad`, `model`), total and date (`bills`), state and last change (`git`), expiry (`cert`).
 - [ ] **Small pictures in the grid**: PDF, Office, 3D, plans, PSD, RAW, books, comics, fonts and design.
 - [ ] **Text for the search**: PDF, documents, Office, books, notebooks and, if the user turns it on, what `ocr` reads.
 - [ ] **Convert to…**: one single menu with what `media`, `docs`, `office`, `svg`, `raw`, `model`, `csv` and `parquet` already do.
 - [ ] Everything can be turned off, plugin by plugin, and none slows down a folder of 10,000 files.
-
-## `v0.18.0` — Places: storage on the internet
 - [ ] New **`official-storage`**: S3 and those that work like it (MinIO, R2, B2), browsed as a folder. Keys are kept in the safe of the system.
 - [ ] Study Google Drive, OneDrive and Dropbox: they ask for a registered application, and Google for a review. Written with its cost before promising it.
 - [ ] `official-docker`: files of a container and of a volume, as a folder.
@@ -69,12 +73,12 @@ The plugins already know these things; now they can be seen without opening each
 - [ ] `official-epub`: `.mobi` and `.azw3` without protection; the page where you were.
 - [ ] `official-model`: `.gcode` with its layers and time, `.usdz`, and `.ifc` of buildings.
 - [ ] New **`official-logs`**: `.evtx` of Windows, `journal` of Linux and `.har`, with filters. Only if `v0.14.0` shows that `official-code` is not enough.
-- [ ] **All certified** with Ferret `v0.49.0`: speed, memory, damaged files, no internet, and permissions, each on its own.
+- [ ] **All certified** with Ferret `v0.53.0`: speed, memory, damaged files, no internet, and permissions, each on its own.
 - [ ] **What depends on the system** in each plugin written down: FFmpeg, Docker, Git, fonts, models. It is the list of work of `v0.20.0`.
 
 ## `v0.20.0` — macOS
 - [ ] `macos-15` and `macos-26` in the checks and in `e2e/`, with Apple silicon; Intel while there are machines for it.
-- [ ] **Three waves**, each published in the beta of Ferret `v0.50.0`:
+- [ ] **Three waves**, each published in the beta of Ferret `v0.55.0`:
   1. Those that only read: PDF, documents, Office, Markdown, code, SVG, data, books, pictures, plans and 3D.
   2. Those that use other programs or the network: Git, media, Docker, nearby, storage.
   3. Those with models: OCR, transcription and assistant, with the graphics of the Mac if it helps.
