@@ -4424,6 +4424,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "ferret-plugin-design"
+version = "0.17.0"
+dependencies = [
+ "base64 0.22.1",
+ "craft-pdf 0.1.0 (git+https://github.com/storytold/craft-libs?rev=c09cc994ba803972cbf7ae7f0c911035a6f43ce4)",
+ "ferret-plugin-sdk",
+ "image",
+ "tempfile",
+ "zip",
+]
+
+[[package]]
 name = "ferret-plugin-diagram"
 version = "0.17.0"
 dependencies = [

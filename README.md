@@ -43,6 +43,7 @@ Official native plugins for [Ferret](https://github.com/jigonzalez930209/ferret)
 | Comic Books | `official-comic` | `.cbz`, `.cbr`, `.cb7` |
 | Microscope Images | `official-micro` | `.tif`, `.tiff` of 8 to 64 bits, stacks and channels (OME-TIFF, ImageJ), `.lsm`, `.czi`, `.fits` of astronomy, and Bruker and Veeco atomic force scans (`.spm`, `.000` to `.999`) |
 | Textures and Sprites | `official-texture` | `.dds`, `.ktx2`, `.tga`, `.hdr`, `.exr` and `.aseprite` with its layers and animation, also as PNG |
+| Design Files and Palettes | `official-design` | `.ai`, `.eps`, `.sketch`, `.fig` and `.indd` by what they carry inside, and `.ase` and `.aco` palettes |
 | Camera RAW | `official-raw` | `.cr2`, `.cr3`, `.nef`, `.arw`, `.dng`, `.orf`, `.rw2`, `.raf`: the picture of the camera, or the photo developed from the sensor, how it was taken and its histogram; saved as JPEG |
 | Parquet, Arrow & Avro | `official-parquet` | `.parquet`, `.arrow`, `.feather`, `.avro`: rows and columns, what each one has, also as Excel, CSV or JSON |
 | Layered Images | `official-psd` | `.psd`, `.psb`, `.xcf`, `.kra`, `.ora` and their layers, also as PNG |

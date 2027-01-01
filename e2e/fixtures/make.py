@@ -600,6 +600,60 @@ tga = Image.new("RGB", (8, 8), (0, 160, 0))
 tga.paste((0, 0, 160), (0, 0, 8, 4))
 tga.save(HERE / "sample.tga")
 
+# Design files and palettes ----------------------------------------------------
+def pictured(kind, size=(64, 48)):
+    picture = Image.new("RGB", size, (0, 160, 0))
+    picture.paste((200, 0, 0), (0, 0, size[0], size[1] // 2))
+    out = io.BytesIO()
+    picture.save(out, kind)
+    return out.getvalue()
+
+
+def zipped(entry):
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        z.writestr(entry, pictured("PNG"))
+    return out.getvalue()
+
+
+def xmp():
+    return b"<x:xmpmeta><xmpGImg:image>" + base64.b64encode(pictured("JPEG")) + b"</xmpGImg:image></x:xmpmeta>"
+
+
+def ai():
+    """A PDF, as Illustrator saves it: one page with a red square."""
+    drawing = b"1 0 0 rg 10 10 80 80 re f"
+    objects = [b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R]/Count 1>>",
+               b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 100]/Contents 4 0 R>>",
+               b"<</Length %d>>stream\n" % len(drawing) + drawing + b"\nendstream"]
+    out, places = b"%PDF-1.6\n", []
+    for i, body in enumerate(objects, 1):
+        places.append(len(out))
+        out += b"%d 0 obj" % i + body + b"endobj\n"
+    table = b"xref\n0 5\n0000000000 65535 f \n" + b"".join(b"%010d 00000 n \n" % p for p in places)
+    return out + table + b"trailer<</Size 5/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF\n" % len(out)
+
+
+def palettes():
+    def name(text):
+        return (text + "\0").encode("utf-16-be")
+
+    body = struct.pack(">H", 5) + name("kiwi") + b"RGB " + struct.pack(">3fH", 0, 0.6, 0, 2)
+    ase = b"ASEF" + struct.pack(">2HIHI", 1, 0, 1, 1, len(body)) + body
+    red = struct.pack(">5H", 0, 65535, 0, 0, 0)
+    aco = struct.pack(">2H", 1, 1) + red + struct.pack(">2H", 2, 1) + red + struct.pack(">I", 5) + name("kiwi")
+    return ase, aco
+
+
+put("sample.ai", ai())
+put("sample.eps", b"%!PS-Adobe-3.0 EPSF-3.0\n" + xmp())
+put("sample.indd", b"\x06\x06\xed\xf5" + bytes(60) + xmp())
+put("sample.sketch", zipped("previews/preview.png"))
+put("sample.fig", zipped("thumbnail.png"))
+ase, aco = palettes()
+put("sample.ase", ase)
+put("sample.aco", aco)
+
 # Programs and libraries ------------------------------------------------------
 WINDOWS = """#![no_std]
 #![no_main]

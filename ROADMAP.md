@@ -49,7 +49,7 @@ The reasons for this one are in [what users value](https://github.com/jigonzalez
 - [x] `official-docker`: an error of connection says why (not installed, service stopped, no permission) and what to do.
 
 ## `v0.17.0` — Design, games and maps of ideas
-- [ ] New **`official-design`**: `.ai` and `.eps` when they have a PDF or a picture inside, `.sketch`, `.fig` and `.indd` by the picture they carry, palettes `.ase` and `.aco`. It says when what is seen is only that picture.
+- [x] New **`official-design`**: `.ai` and `.eps` when they have a PDF or a picture inside, `.sketch`, `.fig` and `.indd` by the picture they carry, palettes `.ase` and `.aco`. It says when what is seen is only that picture.
 - [x] New **`official-texture`**: `.dds`, `.tga`, `.ktx2`, `.hdr`, `.exr`, `.aseprite` with its layers and its animation; saved as PNG.
 - [x] `official-diagram`: `.xmind`, `.mm` (FreeMind) and `.opml`.
 - [x] `official-micro`: `.fits`, of astronomy.
