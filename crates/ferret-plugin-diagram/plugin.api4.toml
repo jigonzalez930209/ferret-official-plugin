@@ -2,15 +2,15 @@
 api = 4
 id = "official-diagram"
 name = "Diagrams"
-version = "0.14.0"
-description = "Shows diagrams of draw.io, Excalidraw, Mermaid and Graphviz, and saves them as pictures or PDF."
+version = "0.17.0"
+description = "Shows diagrams of draw.io, Excalidraw, Mermaid and Graphviz and maps of ideas, and saves them as pictures or PDF."
 command = ["ferret-plugin-diagram"]
 requires = ["previewers", "blocks", "frames", "actions", "pages", "session", "lazy-pages"]
 session = true
 permissions = ["write"]
 
 [[previewers]]
-extensions = ["drawio", "dio", "excalidraw", "mmd", "mermaid", "dot", "gv"]
+extensions = ["drawio", "dio", "excalidraw", "mmd", "mermaid", "dot", "gv", "xmind", "mm", "opml"]
 lazy_pages = true
 
 [[actions]]
@@ -18,7 +18,7 @@ id = "png"
 title = "Save as a Picture (PNG)"
 titles = { es = "Guardar como imagen (PNG)" }
 when = "file"
-extensions = ["drawio", "dio", "excalidraw", "mmd", "mermaid", "dot", "gv"]
+extensions = ["drawio", "dio", "excalidraw", "mmd", "mermaid", "dot", "gv", "xmind", "mm", "opml"]
 icon = "image-down"
 
 [[actions]]
@@ -26,7 +26,7 @@ id = "svg"
 title = "Save as SVG"
 titles = { es = "Guardar como SVG" }
 when = "file"
-extensions = ["drawio", "dio", "excalidraw", "mmd", "mermaid", "dot", "gv"]
+extensions = ["drawio", "dio", "excalidraw", "mmd", "mermaid", "dot", "gv", "xmind", "mm", "opml"]
 icon = "pen-tool"
 
 [[actions]]
@@ -34,5 +34,5 @@ id = "pdf"
 title = "Save as PDF"
 titles = { es = "Guardar como PDF" }
 when = "file"
-extensions = ["drawio", "dio", "excalidraw", "mmd", "mermaid", "dot", "gv"]
+extensions = ["drawio", "dio", "excalidraw", "mmd", "mermaid", "dot", "gv", "xmind", "mm", "opml"]
 icon = "file-down"

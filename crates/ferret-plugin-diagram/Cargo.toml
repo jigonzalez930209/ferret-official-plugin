@@ -19,6 +19,7 @@ serde_json.workspace = true
 svg2pdf = "0.13"
 tiny-skia.workspace = true
 usvg.workspace = true
+zip.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

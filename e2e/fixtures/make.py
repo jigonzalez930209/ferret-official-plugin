@@ -303,6 +303,11 @@ packed = base64.b64encode(squeeze.compress("".join(f"%{b:02X}" for b in sheet.en
 for ext in ("drawio", "dio"):
     put(f"sample.{ext}", f'<mxfile><diagram name="One">{sheet}</diagram><diagram name="Two">{packed}</diagram></mxfile>\n')
 shape = {"x": 0, "y": 0, "width": 200, "height": 90, "strokeColor": "#1e1e1e", "strokeWidth": 2, "roughness": 1, "seed": 3}
+ideas = [{"title": name, "rootTopic": {"title": "fruit", "children": {"attached": [{"title": "kiwi"}]}}} for name in ("One", "Two")]
+with zipfile.ZipFile(HERE / "sample.xmind", "w", zipfile.ZIP_DEFLATED) as z:
+    z.writestr(zipfile.ZipInfo("content.json", STAMP), json.dumps(ideas), zipfile.ZIP_DEFLATED)
+put("sample.mm", '<map version="1.0.1"><node TEXT="fruit"><node TEXT="kiwi"/></node></map>\n')
+put("sample.opml", '<opml version="2.0"><head><title>fruit</title></head><body><outline text="kiwi"/><outline text="pear"/></body></opml>\n')
 put("sample.excalidraw", json.dumps({"type": "excalidraw", "version": 2, "elements": [
     {**shape, "id": "a", "type": "rectangle", "backgroundColor": "#b2f2bb", "fillStyle": "hachure", "roundness": {"type": 3}},
     {**shape, "id": "b", "type": "text", "x": 70, "y": 32, "width": 60, "height": 25, "text": "kiwi", "fontSize": 20, "fontFamily": 5, "textAlign": "center"},
