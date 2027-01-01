@@ -505,6 +505,24 @@ def czi():
 
 put("sample.czi", czi())
 
+
+def fits():
+    def card(text):
+        return text.ljust(80).encode()
+
+    cards = [card("SIMPLE  =                    T"), card("BITPIX  =                   16"),
+             card("NAXIS   =                    2"), card("NAXIS1  =                   64"),
+             card("NAXIS2  =                   64"), card("OBJECT  = 'kiwi nebula'"),
+             card("END")]
+    head = b"".join(cards).ljust(2880, b" ")
+    data = b"".join(struct.pack(">h", x * y % 4000) for y in range(64) for x in range(64))
+    return head + data.ljust(2880 * 3, b"\0")
+
+
+put("sample.fits", fits())
+# The same with its short name.
+put("sample.fts", fits())
+
 # Programs and libraries ------------------------------------------------------
 WINDOWS = """#![no_std]
 #![no_main]
