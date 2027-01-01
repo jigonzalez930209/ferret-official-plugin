@@ -448,20 +448,39 @@ impl Container {
 /// What Docker says, in words that tell what to do.
 fn explain(said: &str, lang: &str) -> String {
     let low = said.to_lowercase();
-    let known = if low.contains("permission denied")
-        && low.contains("docker")
-        && low.contains("sock")
-    {
+    let has = |part: &str| low.contains(part);
+    // Each version of Docker says in its own way that there is nobody to talk to.
+    let unreachable = has("cannot connect to the docker daemon")
+        || has("failed to connect to the docker api")
+        || has("error during connect")
+        || has("is the docker daemon running")
+        || has("docker desktop is");
+    let known = if has("permission denied") && has("docker") && has("sock") {
         Some((
             "Your user may not use Docker. Run  sudo usermod -aG docker $USER  and log in again",
             "Tu usuario no puede usar Docker. Ejecuta  sudo usermod -aG docker $USER  y vuelve a iniciar sesión",
         ))
-    } else if low.contains("cannot connect to the docker daemon")
-        || low.contains("docker desktop is")
+    } else if has("pipe") && has("access is denied") {
+        Some((
+            "Your user may not use Docker. Add it to the docker-users group of Windows and sign in again",
+            "Tu usuario no puede usar Docker. Añádelo al grupo docker-users de Windows y vuelve a iniciar sesión",
+        ))
+    } else if unreachable
+        && (has("npipe") || has("//./pipe") || has("desktop") || has("/.docker/run/"))
     {
         Some((
-            "Docker is not running. Start it and try again",
-            "Docker no está en marcha. Inícialo y vuelve a probar",
+            "Docker Desktop is not running. Open it, wait until it says it is running and try again",
+            "Docker Desktop no está abierto. Ábrelo, espera a que diga que está en marcha y vuelve a probar",
+        ))
+    } else if unreachable && has("unix://") {
+        Some((
+            "The Docker service is stopped. Run  sudo systemctl start docker  and try again",
+            "El servicio de Docker está parado. Ejecuta  sudo systemctl start docker  y vuelve a probar",
+        ))
+    } else if unreachable {
+        Some((
+            "Docker cannot be reached. Check that it is running, and DOCKER_HOST if it is on another computer",
+            "No se llega a Docker. Comprueba que está en marcha, y DOCKER_HOST si está en otro equipo",
         ))
     } else if low.contains("'compose' is not a docker command")
         || low.contains("unknown flag: --ansi")
@@ -534,13 +553,13 @@ mod tests {
     fn what_docker_says_is_explained() {
         let no = "permission denied while trying to connect to the Docker daemon socket at unix:///var/run/docker.sock";
         assert!(explain(no, "es").contains("usermod"));
-        assert!(
-            explain(
-                "Cannot connect to the Docker daemon at unix:///x. Is it running?",
-                "en"
-            )
-            .contains("not running")
-        );
+        let stopped = "Cannot connect to the Docker daemon at unix:///x. Is it running?";
+        assert!(explain(stopped, "en").contains("systemctl start docker"));
+        // What Docker Desktop for Windows says when it is closed, as it was reported.
+        let closed = "failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine; check if the path is correct and if the daemon is running: open //./pipe/dockerDesktopLinuxEngine: El sistema no puede encontrar el archivo especificado.";
+        assert!(explain(closed, "es").starts_with("Docker Desktop no está abierto"));
+        let other_computer = "error during connect: Get http://10.0.0.2:2375: timeout";
+        assert!(explain(other_computer, "en").contains("DOCKER_HOST"));
         let other = "time=\"x\" level=warning msg=\"the attribute `version` is obsolete\"\nservices.web Additional property foo is not allowed\n";
         assert_eq!(
             explain(other, "en"),
