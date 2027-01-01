@@ -7,7 +7,7 @@ Official native plugins for [Ferret](https://github.com/jigonzalez930209/ferret)
 | Plugin | ID | Supported Formats |
 | --- | --- | --- |
 | Document Preview | `official-docs` | `.docx`, `.doc`, `.odt`, `.fodt`, `.rtf`, page by page, and PDFs of them and of Markdown |
-| Diagrams | `official-diagram` | `.drawio`, `.excalidraw`, `.mmd` (Mermaid), `.dot` (Graphviz), saved as PNG, SVG or PDF |
+| Diagrams | `official-diagram` | `.drawio`, `.excalidraw`, `.mmd` (Mermaid), `.dot` (Graphviz), `.xmind`, `.mm`, `.opml` (maps of ideas), saved as PNG, SVG or PDF |
 | Routes and Maps | `official-geo` | `.gpx`, `.kml`, `.kmz`, `.geojson`, `.tcx`, `.fit`: the route, its heights and its pace, and one kind to another |
 | Music and Sound | `official-audio` | `.mp3`, `.flac`, `.ogg`, `.opus`, `.m4a`, `.aac`, `.wav`, `.aiff`, `.lrc`: cover, tags to edit, lyrics, loudness and tones |
 | SVG & Animated SVG | `official-svg` | `.svg`, `.svgz` (static & SMIL/CSS animated), also as PNG or PDF |
@@ -41,7 +41,9 @@ Official native plugins for [Ferret](https://github.com/jigonzalez930209/ferret)
 | Font Preview | `official-font` | `.ttf`, `.otf`, `.woff`, `.woff2`, with your text, their characters and their styles |
 | Torrent Info | `official-torrent` | `.torrent`: what it brings, its magnet link, and whether what was downloaded is whole |
 | Comic Books | `official-comic` | `.cbz`, `.cbr`, `.cb7` |
-| Microscope Images | `official-micro` | `.tif`, `.tiff` of 8 to 64 bits, stacks and channels (OME-TIFF, ImageJ), `.lsm`, and Bruker and Veeco atomic force scans (`.spm`, `.000` to `.999`) |
+| Microscope Images | `official-micro` | `.tif`, `.tiff` of 8 to 64 bits, stacks and channels (OME-TIFF, ImageJ), `.lsm`, `.czi`, `.fits` of astronomy, and Bruker and Veeco atomic force scans (`.spm`, `.000` to `.999`) |
+| Textures and Sprites | `official-texture` | `.dds`, `.ktx2`, `.tga`, `.hdr`, `.exr` and `.aseprite` with its layers and animation, also as PNG |
+| Design Files and Palettes | `official-design` | `.ai`, `.eps`, `.sketch`, `.fig` and `.indd` by what they carry inside, and `.ase` and `.aco` palettes |
 | Camera RAW | `official-raw` | `.cr2`, `.cr3`, `.nef`, `.arw`, `.dng`, `.orf`, `.rw2`, `.raf`: the picture of the camera, or the photo developed from the sensor, how it was taken and its histogram; saved as JPEG |
 | Parquet, Arrow & Avro | `official-parquet` | `.parquet`, `.arrow`, `.feather`, `.avro`: rows and columns, what each one has, also as Excel, CSV or JSON |
 | Layered Images | `official-psd` | `.psd`, `.psb`, `.xcf`, `.kra`, `.ora` and their layers, also as PNG |

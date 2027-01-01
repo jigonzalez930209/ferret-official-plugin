@@ -303,6 +303,11 @@ packed = base64.b64encode(squeeze.compress("".join(f"%{b:02X}" for b in sheet.en
 for ext in ("drawio", "dio"):
     put(f"sample.{ext}", f'<mxfile><diagram name="One">{sheet}</diagram><diagram name="Two">{packed}</diagram></mxfile>\n')
 shape = {"x": 0, "y": 0, "width": 200, "height": 90, "strokeColor": "#1e1e1e", "strokeWidth": 2, "roughness": 1, "seed": 3}
+ideas = [{"title": name, "rootTopic": {"title": "fruit", "children": {"attached": [{"title": "kiwi"}]}}} for name in ("One", "Two")]
+with zipfile.ZipFile(HERE / "sample.xmind", "w", zipfile.ZIP_DEFLATED) as z:
+    z.writestr(zipfile.ZipInfo("content.json", STAMP), json.dumps(ideas), zipfile.ZIP_DEFLATED)
+put("sample.mm", '<map version="1.0.1"><node TEXT="fruit"><node TEXT="kiwi"/></node></map>\n')
+put("sample.opml", '<opml version="2.0"><head><title>fruit</title></head><body><outline text="kiwi"/><outline text="pear"/></body></opml>\n')
 put("sample.excalidraw", json.dumps({"type": "excalidraw", "version": 2, "elements": [
     {**shape, "id": "a", "type": "rectangle", "backgroundColor": "#b2f2bb", "fillStyle": "hachure", "roundness": {"type": 3}},
     {**shape, "id": "b", "type": "text", "x": 70, "y": 32, "width": 60, "height": 25, "text": "kiwi", "fontSize": 20, "fontFamily": 5, "textAlign": "center"},
@@ -499,6 +504,155 @@ def czi():
 
 
 put("sample.czi", czi())
+
+
+def fits():
+    def card(text):
+        return text.ljust(80).encode()
+
+    cards = [card("SIMPLE  =                    T"), card("BITPIX  =                   16"),
+             card("NAXIS   =                    2"), card("NAXIS1  =                   64"),
+             card("NAXIS2  =                   64"), card("OBJECT  = 'kiwi nebula'"),
+             card("END")]
+    head = b"".join(cards).ljust(2880, b" ")
+    data = b"".join(struct.pack(">h", x * y % 4000) for y in range(64) for x in range(64))
+    return head + data.ljust(2880 * 3, b"\0")
+
+
+put("sample.fits", fits())
+# The same with its short name.
+put("sample.fts", fits())
+
+# Games and 3D ----------------------------------------------------------------
+def dds():
+    """4 x 4 pixels, red above and blue below, in one DXT1 block."""
+    head = [124, 0x1007, 4, 4] + [0] * 14 + [32, 4] + [0] * 11
+    head[20] = struct.unpack("<I", b"DXT1")[0]
+    head[26] = 0x1000
+    return b"DDS " + struct.pack("<31I", *head) + bytes([0, 0xF8, 0x1F, 0, 0, 0, 0x55, 0x55])
+
+
+def ktx2():
+    """4 x 4 pixels of RGBA."""
+    identifier = b"\xabKTX 20\xbb\r\n\x1a\n"
+    header = struct.pack("<9I", 37, 1, 4, 4, 0, 0, 1, 1, 0)
+    # The description of the format: one basic block of four channels.
+    samples = b"".join(struct.pack("<HBBIII", i * 8, 7, c, 0, 0, 255) for i, c in enumerate((0, 1, 2, 15)))
+    block = struct.pack("<IHH4B4B8B", 0, 2, 24 + len(samples), 1, 1, 1, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0) + samples
+    dfd = struct.pack("<I", 4 + len(block)) + block
+    start = 12 + 36 + 32 + 24
+    index = struct.pack("<4I2Q", start, len(dfd), 0, 0, 0, 0)
+    pixels = bytes([0, 200, 0, 255]) * 8 + bytes([200, 0, 0, 255]) * 8
+    level = struct.pack("<3Q", start + len(dfd), len(pixels), len(pixels))
+    return identifier + header + index + level + dfd + pixels
+
+
+def hdr():
+    return b"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 4 +X 4\n" + bytes([128, 64, 32, 129]) * 8 + bytes([32, 64, 128, 129]) * 8
+
+
+def exr():
+    """4 x 4 pixels, without compression, as 32-bit real numbers."""
+    def attribute(name, kind, value):
+        return name + b"\0" + kind + b"\0" + struct.pack("<I", len(value)) + value
+
+    channels = b"".join(c + b"\0" + struct.pack("<iB3xii", 2, 0, 1, 1) for c in (b"B", b"G", b"R")) + b"\0"
+    window = struct.pack("<4i", 0, 0, 3, 3)
+    head = (struct.pack("<II", 20000630, 2)
+            + attribute(b"channels", b"chlist", channels)
+            + attribute(b"compression", b"compression", b"\0")
+            + attribute(b"dataWindow", b"box2i", window)
+            + attribute(b"displayWindow", b"box2i", window)
+            + attribute(b"lineOrder", b"lineOrder", b"\0")
+            + attribute(b"pixelAspectRatio", b"float", struct.pack("<f", 1))
+            + attribute(b"screenWindowCenter", b"v2f", struct.pack("<2f", 0, 0))
+            + attribute(b"screenWindowWidth", b"float", struct.pack("<f", 1))
+            + b"\0")
+    rows = [b"".join(struct.pack("<4f", *[v * (y + 1)] * 4) for v in (0.05, 0.1, 0.4)) for y in range(4)]
+    first = len(head) + 8 * 4
+    offsets = b"".join(struct.pack("<Q", first + y * (8 + len(rows[0]))) for y in range(4))
+    return head + offsets + b"".join(struct.pack("<iI", y, len(row)) + row for y, row in enumerate(rows))
+
+
+def aseprite():
+    """Two frames of 8 x 8, with one layer called kiwi."""
+    def chunk(kind, body):
+        return struct.pack("<IH", 6 + len(body), kind) + body
+
+    layer = chunk(0x2004, struct.pack("<6HB3xH", 1, 0, 0, 0, 0, 0, 255, 4) + b"kiwi")
+    def cel(color):
+        return chunk(0x2005, struct.pack("<HhhBHh5xHH", 0, 0, 0, 255, 2, 0, 8, 8) + zlib.compress(bytes(color) * 32 + bytes((255, 255, 255, 255)) * 32))
+
+    frames = b""
+    for chunks in ([layer, cel((0, 160, 0, 255))], [cel((160, 0, 0, 255))]):
+        body = b"".join(chunks)
+        frames += struct.pack("<IHHH2xI", 16 + len(body), 0xF1FA, len(chunks), 100, 0) + body
+    head = struct.pack("<IHHHHHI", 128 + len(frames), 0xA5E0, 2, 8, 8, 32, 1)
+    return head.ljust(128, b"\0") + frames
+
+
+put("sample.dds", dds())
+put("sample.ktx2", ktx2())
+put("sample.hdr", hdr())
+put("sample.exr", exr())
+put("sample.aseprite", aseprite())
+tga = Image.new("RGB", (8, 8), (0, 160, 0))
+tga.paste((0, 0, 160), (0, 0, 8, 4))
+tga.save(HERE / "sample.tga")
+
+# Design files and palettes ----------------------------------------------------
+def pictured(kind, size=(64, 48)):
+    picture = Image.new("RGB", size, (0, 160, 0))
+    picture.paste((200, 0, 0), (0, 0, size[0], size[1] // 2))
+    out = io.BytesIO()
+    picture.save(out, kind)
+    return out.getvalue()
+
+
+def zipped(entry):
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        z.writestr(entry, pictured("PNG"))
+    return out.getvalue()
+
+
+def xmp():
+    return b"<x:xmpmeta><xmpGImg:image>" + base64.b64encode(pictured("JPEG")) + b"</xmpGImg:image></x:xmpmeta>"
+
+
+def ai():
+    """A PDF, as Illustrator saves it: one page with a red square."""
+    drawing = b"1 0 0 rg 10 10 80 80 re f"
+    objects = [b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R]/Count 1>>",
+               b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 100]/Contents 4 0 R>>",
+               b"<</Length %d>>stream\n" % len(drawing) + drawing + b"\nendstream"]
+    out, places = b"%PDF-1.6\n", []
+    for i, body in enumerate(objects, 1):
+        places.append(len(out))
+        out += b"%d 0 obj" % i + body + b"endobj\n"
+    table = b"xref\n0 5\n0000000000 65535 f \n" + b"".join(b"%010d 00000 n \n" % p for p in places)
+    return out + table + b"trailer<</Size 5/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF\n" % len(out)
+
+
+def palettes():
+    def name(text):
+        return (text + "\0").encode("utf-16-be")
+
+    body = struct.pack(">H", 5) + name("kiwi") + b"RGB " + struct.pack(">3fH", 0, 0.6, 0, 2)
+    ase = b"ASEF" + struct.pack(">2HIHI", 1, 0, 1, 1, len(body)) + body
+    red = struct.pack(">5H", 0, 65535, 0, 0, 0)
+    aco = struct.pack(">2H", 1, 1) + red + struct.pack(">2H", 2, 1) + red + struct.pack(">I", 5) + name("kiwi")
+    return ase, aco
+
+
+put("sample.ai", ai())
+put("sample.eps", b"%!PS-Adobe-3.0 EPSF-3.0\n" + xmp())
+put("sample.indd", b"\x06\x06\xed\xf5" + bytes(60) + xmp())
+put("sample.sketch", zipped("previews/preview.png"))
+put("sample.fig", zipped("thumbnail.png"))
+ase, aco = palettes()
+put("sample.ase", ase)
+put("sample.aco", aco)
 
 # Programs and libraries ------------------------------------------------------
 WINDOWS = """#![no_std]

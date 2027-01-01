@@ -1,0 +1,10 @@
+api = 2
+id = "official-design"
+name = "Design Files and Palettes"
+version = "0.17.0"
+description = "Shows Illustrator, EPS, Sketch, Figma and InDesign files, by what they carry inside, and the color palettes of Adobe."
+command = ["ferret-plugin-design"]
+requires = ["previewers", "frames", "blocks"]
+
+[[previewers]]
+extensions = ["ai", "eps", "sketch", "fig", "indd", "ase", "aco"]

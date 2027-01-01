@@ -183,10 +183,16 @@ fn good(b: &mut Bench, id: &str, ext: &str, answer: &Response) {
         "official-geo" if ext == "fit" => None,
         "official-audio" if ext == "aac" => None,
         "official-micro" => match ext {
-            "003" | "spm" => Some("kiwi"),
+            "003" | "spm" | "fits" | "fts" => Some("kiwi"),
             "lsm" => Some("Kiwi green"),
             _ => None,
         },
+        "official-texture" if ext != "aseprite" => None,
+        "official-design" if ext == "ai" => None,
+        "official-design" if ext == "eps" => Some("Encapsulated"),
+        "official-design" if ext == "indd" => Some("InDesign"),
+        "official-design" if ext == "sketch" => Some("Sketch"),
+        "official-design" if ext == "fig" => Some("Figma"),
         "official-parquet" if ext == "parquet" => Some("bool_col"),
         "official-cert" if ext == "p12" => Some("password"),
         "official-cert" => Some("ferret-test"),
@@ -204,10 +210,14 @@ fn good(b: &mut Bench, id: &str, ext: &str, answer: &Response) {
         "official-svg" | "official-font" | "official-raw" | "official-psd" | "official-pdf"
         | "official-docs" | "official-cad" | "official-diagram" => 1,
         "official-comic" | "official-geo" => 2,
+        "official-texture" if ext == "aseprite" => 2,
+        "official-texture" => 1,
+        "official-design" => 1,
         "official-audio" if ext == "mp3" => 2,
         // The words have no picture, and nothing free reads the Opus sound.
         "official-audio" if !matches!(ext, "lrc" | "opus") => 1,
         "official-micro" if ext.starts_with("tif") => 3,
+        "official-micro" if matches!(ext, "fits" | "fts") => 1,
         "official-micro" => 2,
         // A Ferret that draws the model itself does not ask for the pictures of a turn.
         "official-model" if solid(b, ext, answer) => 0,

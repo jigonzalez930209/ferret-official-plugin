@@ -1,10 +1,11 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
-//! Diagrams: draw.io, Excalidraw, Mermaid and Graphviz. All of them become SVG, which is
-//! drawn as sharp as it is looked at.
+//! Diagrams: draw.io, Excalidraw, Mermaid, Graphviz and maps of ideas. All of them become
+//! SVG, which is drawn as sharp as it is looked at.
 
 mod canvas;
 mod drawio;
 mod excalidraw;
+mod mindmap;
 mod pdf;
 
 use std::path::{Path, PathBuf};
@@ -69,6 +70,16 @@ fn read(path: &Path, lang: &str) -> Result<Vec<Page>, String> {
     if ext == "excalidraw" {
         return excalidraw::read(&bytes);
     }
+    let not_a_map = || {
+        String::from(tr(
+            lang,
+            "This is not a map of ideas",
+            "Esto no es un mapa de ideas",
+        ))
+    };
+    if ext == "xmind" {
+        return mindmap::xmind(&bytes, MOST).ok_or_else(not_a_map);
+    }
     // Word called its templates in the same way.
     if bytes.starts_with(&[0xd0, 0xcf, 0x11, 0xe0]) {
         let why = tr(
@@ -80,12 +91,23 @@ fn read(path: &Path, lang: &str) -> Result<Vec<Page>, String> {
     }
     let source = String::from_utf8_lossy(&bytes).into_owned();
     let source = source.trim_start_matches('\u{feff}').to_owned();
+    let name = path
+        .file_stem()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned();
+    let why_not = not_a_map();
     let drawing = std::thread::Builder::new()
         .stack_size(64 * 1024 * 1024)
-        .spawn(move || match ext.as_str() {
-            "drawio" | "dio" => drawio::read(&source),
-            "dot" | "gv" => one(written::graphviz(&source)),
-            _ => one(written::mermaid(&source)),
+        .spawn(move || {
+            let not_a_map_owned = || why_not.clone();
+            match ext.as_str() {
+                "drawio" | "dio" => drawio::read(&source),
+                "dot" | "gv" => one(written::graphviz(&source)),
+                "mm" => mindmap::freemind(&source).ok_or_else(not_a_map_owned),
+                "opml" => mindmap::opml(&source, &name).ok_or_else(not_a_map_owned),
+                _ => one(written::mermaid(&source)),
+            }
         });
     // The programs that place the shapes can give up on a strange one.
     let drawing = drawing.map_err(|e| e.to_string())?.join();
@@ -215,7 +237,7 @@ fn words(svg: &str) -> String {
 /// What is written, when it cannot be drawn: whoever writes it needs to see where it fails.
 fn as_source(path: &Path, why: &str) -> Option<Response> {
     let ext = path.extension()?.to_str()?.to_lowercase();
-    if !["mmd", "mermaid", "dot", "gv"].contains(&ext.as_str()) {
+    if !["mmd", "mermaid", "dot", "gv", "mm", "opml"].contains(&ext.as_str()) {
         return None;
     }
     let source = String::from_utf8(std::fs::read(path).ok()?).ok()?;
@@ -514,6 +536,25 @@ mod tests {
         std::fs::write(&word, [0xd0, 0xcf, 0x11, 0xe0, 0xa1]).unwrap();
         let why = Reader::default().answer("preview/render", &params(&word, true));
         assert_eq!(why.unwrap_err(), "It is a Word template, not a diagram");
+    }
+
+    #[test]
+    fn a_map_of_ideas_and_a_mm_that_is_code() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.mm");
+        std::fs::write(
+            &path,
+            "<map><node TEXT=\"kiwi\"><node TEXT=\"ñ\"/></node></map>",
+        )
+        .unwrap();
+        let (answer, pictures) = see(&path);
+        assert!(answer.text.unwrap().contains("kiwi"));
+        assert!(pictures[0].pixels().any(|p| p.0[0] < 120));
+        export("pdf", std::slice::from_ref(&path), "en").unwrap();
+        assert!(path.with_extension("pdf").is_file());
+        std::fs::write(&path, "#import <Foundation/Foundation.h>\n").unwrap();
+        let (answer, _) = see(&path);
+        assert_eq!(answer.blocks.len(), 2);
     }
 
     #[test]

@@ -4,6 +4,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
 mod czi;
+mod fits;
 mod nanoscope;
 mod paint;
 mod series;
@@ -60,6 +61,9 @@ fn render(path: &Path, lang: &str) -> Result<Response, String> {
     if nanoscope::is_one(&head) {
         return scan(&mut file, lang);
     }
+    if fits::is_one(&head) {
+        return sky(&mut file, lang);
+    }
     if czi::is_one(&head) {
         return zeiss(&mut file, lang);
     }
@@ -79,7 +83,7 @@ fn render(path: &Path, lang: &str) -> Result<Response, String> {
 
 fn is_picture(path: &Path) -> bool {
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-    ["tif", "tiff", "lsm", "czi"].contains(&ext.to_ascii_lowercase().as_str())
+    ["tif", "tiff", "lsm", "czi", "fits", "fts"].contains(&ext.to_ascii_lowercase().as_str())
 }
 
 /// A number with three figures that count.
@@ -218,6 +222,145 @@ fn scan(file: &mut File, lang: &str) -> Result<Response, String> {
             "Los colores van del valor más bajo al más alto.",
         )
     }));
+    Ok(Response {
+        blocks,
+        frames,
+        ..Default::default()
+    })
+}
+
+// --- Astronomy ------------------------------------------------------------------------------
+
+/// Brightens what is faint, as the programs of astronomy do: a star is thousands of times
+/// brighter than the nebula around it.
+fn stretch(plane: &mut Plane) {
+    const BEND: f32 = 10.0;
+    let range = fit([&*plane], SCAN_CUT);
+    for value in &mut plane.values {
+        let place = ((*value - range.low) / (range.high - range.low)).clamp(0.0, 1.0);
+        *value = (BEND * place).asinh() / BEND.asinh();
+    }
+}
+
+fn gray(plane: &Plane) -> DynamicImage {
+    let layer = Layer {
+        plane,
+        range: Range {
+            low: 0.0,
+            high: 1.0,
+        },
+        color: WHITE,
+    };
+    merge(&[layer])
+}
+
+fn sky(file: &mut File, lang: &str) -> Result<Response, String> {
+    let parts = fits::read(file);
+    let main = parts.first().ok_or_else(|| {
+        tr(
+            lang,
+            "This FITS file is damaged",
+            "Este archivo FITS está dañado",
+        )
+    })?;
+    let mut blocks = Vec::new();
+    let image = parts.iter().find_map(|p| p.image().map(|size| (p, size)));
+    if let Some((part, (w, h, planes))) = image {
+        let mut size = format!("{w} × {h} px");
+        if planes > 1 {
+            size = format!("{size} × {planes}");
+        }
+        blocks.push(PreviewBlock::field(tr(lang, "Size", "Tamaño"), size));
+        let bits = part.bits();
+        let depth = if bits < 0 {
+            let kind = tr(lang, "real numbers", "números reales");
+            format!("{} bits, {kind}", bits.unsigned_abs())
+        } else {
+            format!("{bits} bits")
+        };
+        blocks.push(PreviewBlock::field(tr(lang, "Depth", "Profundidad"), depth));
+    }
+    // What the telescope says of itself, in the first part that says it.
+    for (label, key) in [
+        (tr(lang, "Object", "Objeto"), "OBJECT"),
+        (tr(lang, "Telescope", "Telescopio"), "TELESCOP"),
+        (tr(lang, "Instrument", "Instrumento"), "INSTRUME"),
+        (tr(lang, "Filter", "Filtro"), "FILTER"),
+        (tr(lang, "Exposure (s)", "Exposición (s)"), "EXPTIME"),
+        (tr(lang, "Date", "Fecha"), "DATE-OBS"),
+    ] {
+        let found = parts
+            .iter()
+            .find_map(|p| p.get(key).filter(|v| !v.is_empty()));
+        if let Some(value) = found {
+            blocks.push(PreviewBlock::field(label, value));
+        }
+    }
+    let mut frames = Vec::new();
+    let mut shown = 0;
+    let mut total = 0;
+    for part in &parts {
+        let Some((w, h, planes)) = part.image() else {
+            continue;
+        };
+        total += planes;
+        let room = MOST - shown;
+        if room == 0 {
+            continue;
+        }
+        let step = step_of(w, h);
+        for at in spread(planes, room) {
+            let Ok(mut plane) = part.plane(file, at, step) else {
+                blocks.push(PreviewBlock::note(tr(
+                    lang,
+                    "The file is cut short: not every picture could be read.",
+                    "El archivo está cortado: no se pudieron leer todas las imágenes.",
+                )));
+                break;
+            };
+            stretch(&mut plane);
+            let mut label = part.get("EXTNAME").unwrap_or_default().to_owned();
+            if planes > 1 {
+                let number = format!("{}/{planes}", at + 1);
+                label = format!("{label} {number}").trim_start().to_owned();
+            }
+            let label = Some(label).filter(|l| !l.is_empty());
+            frames.push(image_frame("micro", frames.len(), gray(&plane), label)?);
+            shown += 1;
+        }
+    }
+    for part in &parts {
+        if let Some((rows, names)) = part.table() {
+            if part.compressed() {
+                blocks.push(PreviewBlock::note(tr(
+                    lang,
+                    "This file has compressed pictures, which cannot be shown yet.",
+                    "Este archivo tiene imágenes comprimidas, que todavía no se pueden mostrar.",
+                )));
+                continue;
+            }
+            let name = part.get("EXTNAME").unwrap_or(tr(lang, "Table", "Tabla"));
+            let count = tr(lang, "rows", "filas");
+            let value = format!("{rows} {count}: {}", names.join(", "));
+            blocks.push(PreviewBlock::field(name, value));
+        }
+    }
+    if shown < total && shown == MOST {
+        blocks.push(PreviewBlock::note(some_of(lang, shown, total)));
+    }
+    if shown > 0 {
+        blocks.push(PreviewBlock::note(tr(
+            lang,
+            "What is faint is brightened so that it can be seen. The file does not change.",
+            "Lo tenue se aclara para que se vea. El archivo no cambia.",
+        )));
+    } else if main.image().is_none() && blocks.is_empty() {
+        blocks.push(PreviewBlock::note(tr(
+            lang,
+            "This file has no pictures or tables.",
+            "Este archivo no tiene imágenes ni tablas.",
+        )));
+    }
     Ok(Response {
         blocks,
         frames,

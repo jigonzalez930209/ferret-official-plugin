@@ -1,15 +1,15 @@
 api = 2
 id = "official-micro"
 name = "Microscope Images"
-version = "0.15.1"
-description = "Shows the TIFF images of microscopes and cameras (16 and 32 bits, stacks, channels, OME-TIFF, ImageJ, LSM), the CZI files of Zeiss, and the scans of Bruker and Veeco atomic force microscopes."
+version = "0.17.0"
+description = "Shows the TIFF images of microscopes and cameras (16 and 32 bits, stacks, channels, OME-TIFF, ImageJ, LSM), the CZI files of Zeiss, the FITS files of astronomy, and the scans of Bruker and Veeco atomic force microscopes."
 command = ["ferret-plugin-micro"]
 requires = ["previewers", "blocks", "frames", "pages"]
 
 [[previewers]]
 # The scans of an atomic force microscope are numbered: sample.000, sample.001…
 extensions = [
-    "tif", "tiff", "lsm", "czi", "spm",
+    "tif", "tiff", "lsm", "czi", "spm", "fits", "fts",
     "000", "001", "002", "003", "004", "005", "006", "007", "008", "009", "010", "011", "012", "013", "014", "015", "016", "017", "018", "019",
     "020", "021", "022", "023", "024", "025", "026", "027", "028", "029", "030", "031", "032", "033", "034", "035", "036", "037", "038", "039",
     "040", "041", "042", "043", "044", "045", "046", "047", "048", "049", "050", "051", "052", "053", "054", "055", "056", "057", "058", "059",

@@ -3548,6 +3548,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "be1e0bca6c3637f992fc1cc7cbc52a78c1ef6db076dbf1059c4323d6a2048376"
 
 [[package]]
+name = "ddsfile"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8be425797f9962624aba78dee473dad28c15999e6ee6feb28ad3ee7928a3bc5b"
+dependencies = [
+ "bitflags 2.13.2",
+ "byteorder",
+ "enum-primitive-derive",
+ "num-traits",
+]
+
+[[package]]
 name = "debug_unsafe"
 version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4080,6 +4092,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "enum-primitive-derive"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ba7795da175654fe16979af73f81f26a8ea27638d8d9823d317016888a63dc4c"
+dependencies = [
+ "num-traits",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "enumn"
 version = "0.1.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4266,7 +4289,7 @@ checksum = "f01f72121f35ff82c86494a151be666e9f76c6614e4b30a98db901247630d908"
 
 [[package]]
 name = "ferret-plugin-assistant"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "base64 0.22.1",
  "ferret-plugin-sdk",
@@ -4282,7 +4305,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-audio"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "ferret-plugin-sdk",
  "fontdb 0.24.0",
@@ -4299,7 +4322,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-bills"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "base64 0.22.1",
  "ferret-plugin-sdk",
@@ -4314,7 +4337,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-binary"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "ferret-plugin-sdk",
  "object",
@@ -4323,7 +4346,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-cad"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "cadcraft-color",
  "cadcraft-doc",
@@ -4338,7 +4361,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-cert"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "base64 0.22.1",
  "ferret-plugin-sdk",
@@ -4351,7 +4374,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-code"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "ferret-plugin-sdk",
  "roxmltree 0.21.3",
@@ -4366,7 +4389,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-comic"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "ferret-plugin-sdk",
  "image",
@@ -4378,7 +4401,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-compare"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "craft-pdf 0.1.0 (git+https://github.com/storytold/craft-libs?rev=c09cc994ba803972cbf7ae7f0c911035a6f43ce4)",
  "ferret-plugin-sdk",
@@ -4391,7 +4414,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-csv"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "csv",
  "ferret-plugin-sdk",
@@ -4401,8 +4424,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "ferret-plugin-design"
+version = "0.17.0"
+dependencies = [
+ "base64 0.22.1",
+ "craft-pdf 0.1.0 (git+https://github.com/storytold/craft-libs?rev=c09cc994ba803972cbf7ae7f0c911035a6f43ce4)",
+ "ferret-plugin-sdk",
+ "image",
+ "tempfile",
+ "zip",
+]
+
+[[package]]
 name = "ferret-plugin-diagram"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "base64 0.22.1",
  "ferret-plugin-draw",
@@ -4417,11 +4452,12 @@ dependencies = [
  "tempfile",
  "tiny-skia 0.12.0",
  "usvg 0.51.0",
+ "zip",
 ]
 
 [[package]]
 name = "ferret-plugin-diskimg"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "ext4-view",
  "fatfs",
@@ -4434,7 +4470,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-docker"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "ferret-plugin-sdk",
  "serde",
@@ -4444,7 +4480,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-docs"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "base64 0.22.1",
  "ferret-plugin-sdk",
@@ -4460,7 +4496,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-download"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "ferret-plugin-sdk",
  "sha2 0.11.3",
@@ -4470,7 +4506,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-draw"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "fontdb 0.24.0",
  "image",
@@ -4483,7 +4519,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-encrypt"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "age",
  "ferret-plugin-sdk",
@@ -4493,7 +4529,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-epub"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "base64 0.22.1",
  "encoding_rs",
@@ -4506,7 +4542,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-font"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "ferret-plugin-sdk",
  "image",
@@ -4518,7 +4554,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-geo"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "ferret-plugin-sdk",
  "fontdb 0.24.0",
@@ -4534,7 +4570,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-git"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "ferret-plugin-sdk",
  "tempfile",
@@ -4542,7 +4578,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-html"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "base64 0.22.1",
  "encoding_rs",
@@ -4554,7 +4590,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-letters"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "craft-pdf 0.1.0 (git+https://github.com/storytold/craft-libs?rev=c09cc994ba803972cbf7ae7f0c911035a6f43ce4)",
  "kurbo 0.13.2",
@@ -4562,7 +4598,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-markdown"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "ferret-plugin-draw",
  "ferret-plugin-sdk",
@@ -4579,7 +4615,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-media"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "encoding_rs",
  "ferret-plugin-sdk",
@@ -4590,7 +4626,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-micro"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "base64 0.22.1",
  "ferret-plugin-sdk",
@@ -4605,7 +4641,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-model"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "base64 0.22.1",
  "ferret-plugin-sdk",
@@ -4620,7 +4656,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-nearby"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "ferret-plugin-sdk",
  "if-addrs",
@@ -4637,7 +4673,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-notebook"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "base64 0.22.1",
  "ferret-plugin-sdk",
@@ -4652,7 +4688,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-ocr"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "craft-pdf 0.1.0 (git+https://github.com/storytold/craft-libs?rev=c09cc994ba803972cbf7ae7f0c911035a6f43ce4)",
  "ferret-plugin-download",
@@ -4667,7 +4703,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-office"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "craft-pdf 0.1.0 (git+https://github.com/storytold/craft-libs?rev=c09cc994ba803972cbf7ae7f0c911035a6f43ce4)",
  "deckcraft-engine",
@@ -4691,7 +4727,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-origin"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "c2pa",
  "ferret-plugin-sdk",
@@ -4701,7 +4737,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-package"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "ferret-plugin-sdk",
  "flate2",
@@ -4719,7 +4755,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-parquet"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "apache-avro",
  "arrow-array",
@@ -4734,7 +4770,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-pdf"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "craft-pdf 0.1.0 (git+https://github.com/storytold/craft-libs?rev=c09cc994ba803972cbf7ae7f0c911035a6f43ce4)",
  "craft-pkcs7",
@@ -4749,7 +4785,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-pim"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "base64 0.22.1",
  "csv",
@@ -4762,7 +4798,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-psd"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "ferret-plugin-sdk",
  "flate2",
@@ -4774,7 +4810,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-qr"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "craft-pdf 0.1.0 (git+https://github.com/storytold/craft-libs?rev=c09cc994ba803972cbf7ae7f0c911035a6f43ce4)",
  "ferret-plugin-sdk",
@@ -4792,7 +4828,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-raw"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "craft-develop",
  "craft-raw",
@@ -4804,7 +4840,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-redact"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "craft-pdf 0.1.0 (git+https://github.com/storytold/craft-libs?rev=c09cc994ba803972cbf7ae7f0c911035a6f43ce4)",
  "ferret-plugin-letters",
@@ -4821,7 +4857,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-sdk"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "image",
  "serde",
@@ -4831,7 +4867,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-sqlite"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "ferret-plugin-sdk",
  "ferret-plugin-table",
@@ -4841,7 +4877,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-svg"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "ferret-plugin-sdk",
  "flate2",
@@ -4858,7 +4894,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-table"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "csv",
  "ferret-plugin-sdk",
@@ -4868,7 +4904,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-text"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "calamine",
  "encoding_rs",
@@ -4879,8 +4915,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "ferret-plugin-texture"
+version = "0.17.0"
+dependencies = [
+ "ddsfile",
+ "ferret-plugin-sdk",
+ "flate2",
+ "image",
+ "ktx2",
+ "ruzstd",
+ "tempfile",
+ "texture2ddecoder",
+]
+
+[[package]]
 name = "ferret-plugin-torrent"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "ferret-plugin-sdk",
  "sha1 0.11.0",
@@ -4890,7 +4940,7 @@ dependencies = [
 
 [[package]]
 name = "ferret-plugin-transcribe"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "ferret-plugin-download",
  "ferret-plugin-sdk",
@@ -6497,6 +6547,7 @@ dependencies = [
  "bytemuck",
  "byteorder-lite",
  "color_quant",
+ "exr",
  "gif 0.14.2",
  "image-webp",
  "moxcms",
@@ -7102,6 +7153,15 @@ dependencies = [
  "xmp-writer",
  "yoke",
  "zune-jpeg 0.5.15",
+]
+
+[[package]]
+name = "ktx2"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1d50be8a24c37debdf3170be6ca396d5b5b165f37f94837891adac735ca416b8"
+dependencies = [
+ "bitflags 2.13.2",
 ]
 
 [[package]]
@@ -11756,6 +11816,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5fed54709c5b3a53d09bb1c113ea4f5ceafd1e772ddcb0030a82e1d56c087b08"
 dependencies = [
  "new_debug_unreachable",
+]
+
+[[package]]
+name = "texture2ddecoder"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "427ae8ec7f2f0fdd3146b77cfa44bea880caf066f7e55398a8467afe2645c832"
+dependencies = [
+ "paste",
 ]
 
 [[package]]
