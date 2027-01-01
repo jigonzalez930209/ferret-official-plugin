@@ -210,7 +210,16 @@ fn compare(b: &mut Bench) {
 
 fn diagram(b: &mut Bench) {
     for ext in [
-        "drawio", "dio", "excalidraw", "mmd", "mermaid", "dot", "gv", "xmind", "mm", "opml",
+        "drawio",
+        "dio",
+        "excalidraw",
+        "mmd",
+        "mermaid",
+        "dot",
+        "gv",
+        "xmind",
+        "mm",
+        "opml",
     ] {
         // Each sheet is a picture: they are tried in a folder of their own.
         let inside = format!("{ext}/Plano ñ.{ext}");
