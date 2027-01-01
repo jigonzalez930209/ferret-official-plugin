@@ -523,6 +523,83 @@ put("sample.fits", fits())
 # The same with its short name.
 put("sample.fts", fits())
 
+# Games and 3D ----------------------------------------------------------------
+def dds():
+    """4 x 4 pixels, red above and blue below, in one DXT1 block."""
+    head = [124, 0x1007, 4, 4] + [0] * 14 + [32, 4] + [0] * 11
+    head[20] = struct.unpack("<I", b"DXT1")[0]
+    head[26] = 0x1000
+    return b"DDS " + struct.pack("<31I", *head) + bytes([0, 0xF8, 0x1F, 0, 0, 0, 0x55, 0x55])
+
+
+def ktx2():
+    """4 x 4 pixels of RGBA."""
+    identifier = b"\xabKTX 20\xbb\r\n\x1a\n"
+    header = struct.pack("<9I", 37, 1, 4, 4, 0, 0, 1, 1, 0)
+    # The description of the format: one basic block of four channels.
+    samples = b"".join(struct.pack("<HBBIII", i * 8, 7, c, 0, 0, 255) for i, c in enumerate((0, 1, 2, 15)))
+    block = struct.pack("<IHH4B4B8B", 0, 2, 24 + len(samples), 1, 1, 1, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0) + samples
+    dfd = struct.pack("<I", 4 + len(block)) + block
+    start = 12 + 36 + 32 + 24
+    index = struct.pack("<4I2Q", start, len(dfd), 0, 0, 0, 0)
+    pixels = bytes([0, 200, 0, 255]) * 8 + bytes([200, 0, 0, 255]) * 8
+    level = struct.pack("<3Q", start + len(dfd), len(pixels), len(pixels))
+    return identifier + header + index + level + dfd + pixels
+
+
+def hdr():
+    return b"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 4 +X 4\n" + bytes([128, 64, 32, 129]) * 8 + bytes([32, 64, 128, 129]) * 8
+
+
+def exr():
+    """4 x 4 pixels, without compression, as 32-bit real numbers."""
+    def attribute(name, kind, value):
+        return name + b"\0" + kind + b"\0" + struct.pack("<I", len(value)) + value
+
+    channels = b"".join(c + b"\0" + struct.pack("<iB3xii", 2, 0, 1, 1) for c in (b"B", b"G", b"R")) + b"\0"
+    window = struct.pack("<4i", 0, 0, 3, 3)
+    head = (struct.pack("<II", 20000630, 2)
+            + attribute(b"channels", b"chlist", channels)
+            + attribute(b"compression", b"compression", b"\0")
+            + attribute(b"dataWindow", b"box2i", window)
+            + attribute(b"displayWindow", b"box2i", window)
+            + attribute(b"lineOrder", b"lineOrder", b"\0")
+            + attribute(b"pixelAspectRatio", b"float", struct.pack("<f", 1))
+            + attribute(b"screenWindowCenter", b"v2f", struct.pack("<2f", 0, 0))
+            + attribute(b"screenWindowWidth", b"float", struct.pack("<f", 1))
+            + b"\0")
+    rows = [b"".join(struct.pack("<4f", *[v * (y + 1)] * 4) for v in (0.05, 0.1, 0.4)) for y in range(4)]
+    first = len(head) + 8 * 4
+    offsets = b"".join(struct.pack("<Q", first + y * (8 + len(rows[0]))) for y in range(4))
+    return head + offsets + b"".join(struct.pack("<iI", y, len(row)) + row for y, row in enumerate(rows))
+
+
+def aseprite():
+    """Two frames of 8 x 8, with one layer called kiwi."""
+    def chunk(kind, body):
+        return struct.pack("<IH", 6 + len(body), kind) + body
+
+    layer = chunk(0x2004, struct.pack("<6HB3xH", 1, 0, 0, 0, 0, 0, 255, 4) + b"kiwi")
+    def cel(color):
+        return chunk(0x2005, struct.pack("<HhhBHh5xHH", 0, 0, 0, 255, 2, 0, 8, 8) + zlib.compress(bytes(color) * 32 + bytes((255, 255, 255, 255)) * 32))
+
+    frames = b""
+    for chunks in ([layer, cel((0, 160, 0, 255))], [cel((160, 0, 0, 255))]):
+        body = b"".join(chunks)
+        frames += struct.pack("<IHHH2xI", 16 + len(body), 0xF1FA, len(chunks), 100, 0) + body
+    head = struct.pack("<IHHHHHI", 128 + len(frames), 0xA5E0, 2, 8, 8, 32, 1)
+    return head.ljust(128, b"\0") + frames
+
+
+put("sample.dds", dds())
+put("sample.ktx2", ktx2())
+put("sample.hdr", hdr())
+put("sample.exr", exr())
+put("sample.aseprite", aseprite())
+tga = Image.new("RGB", (8, 8), (0, 160, 0))
+tga.paste((0, 0, 160), (0, 0, 8, 4))
+tga.save(HERE / "sample.tga")
+
 # Programs and libraries ------------------------------------------------------
 WINDOWS = """#![no_std]
 #![no_main]

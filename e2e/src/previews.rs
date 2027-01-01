@@ -187,6 +187,7 @@ fn good(b: &mut Bench, id: &str, ext: &str, answer: &Response) {
             "lsm" => Some("Kiwi green"),
             _ => None,
         },
+        "official-texture" if ext != "aseprite" => None,
         "official-parquet" if ext == "parquet" => Some("bool_col"),
         "official-cert" if ext == "p12" => Some("password"),
         "official-cert" => Some("ferret-test"),
@@ -204,6 +205,8 @@ fn good(b: &mut Bench, id: &str, ext: &str, answer: &Response) {
         "official-svg" | "official-font" | "official-raw" | "official-psd" | "official-pdf"
         | "official-docs" | "official-cad" | "official-diagram" => 1,
         "official-comic" | "official-geo" => 2,
+        "official-texture" if ext == "aseprite" => 2,
+        "official-texture" => 1,
         "official-audio" if ext == "mp3" => 2,
         // The words have no picture, and nothing free reads the Opus sound.
         "official-audio" if !matches!(ext, "lrc" | "opus") => 1,

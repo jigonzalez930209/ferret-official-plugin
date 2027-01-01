@@ -48,6 +48,16 @@ pub fn run(b: &mut Bench) {
                 b.check(good, format!("the layers of .{ext}: {layers:?}"));
             }
         }
+        "official-texture" => {
+            for ext in ["dds", "ktx2", "tga", "hdr", "exr", "aseprite"] {
+                let file = b.sample(&format!("sample.{ext}"), &format!("Textura ñ {ext}.{ext}"));
+                b.makes("png", &[&file], "", b"\x89PNG");
+                if ext == "aseprite" {
+                    let folder = b.makes("frames", &[&file], "", b"");
+                    b.check(folder.join("0002.png").is_file(), "the frames".to_owned());
+                }
+            }
+        }
         "official-csv" => data(b, &["csv", "tsv", "jsonl"]),
         "official-sqlite" => data(b, &["sqlite", "sqlite3", "db"]),
         "official-parquet" => data(b, &["parquet", "arrow", "feather", "avro"]),
