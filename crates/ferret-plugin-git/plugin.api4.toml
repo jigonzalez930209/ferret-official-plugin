@@ -3,7 +3,7 @@
 api = 4
 id = "official-git"
 name = "Git"
-version = "0.14.0"
+version = "0.16.0"
 description = "The branches of a repository as a graph, the state of each file, and commit, pull, push, branches, merges, history and changes."
 command = ["ferret-plugin-git"]
 requires = ["previewers", "blocks", "directories", "actions", "graph", "marks", "repository", "input", "result-actions", "choices", "session"]
